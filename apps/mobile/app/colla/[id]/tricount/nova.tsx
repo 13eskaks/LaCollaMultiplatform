@@ -1,16 +1,16 @@
-import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet,
-  TextInput, Alert, ActivityIndicator,
-} from 'react-native'
+import { View, ScrollView, StyleSheet, Alert, ActivityIndicator } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState, useEffect } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { supabase } from '@/lib/supabase'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { getUsuari, supabase } from '@/lib/supabase'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { DatePicker } from '@/components/ui/DatePicker'
+import { Text, TextInput } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon, type IconName } from '@/components/ui/Icon'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -23,13 +23,13 @@ type Membre = {
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-const CATEGORIES = [
-  { key: 'general',     label: 'General',     icon: '💶' },
-  { key: 'menjar',      label: 'Menjar',       icon: '🍽️' },
-  { key: 'transport',   label: 'Transport',    icon: '🚗' },
-  { key: 'activitat',   label: 'Activitat',    icon: '🎭' },
-  { key: 'allotjament', label: 'Allotjament',  icon: '🏠' },
-  { key: 'altres',      label: 'Altres',       icon: '📦' },
+const CATEGORIES: { key: string; label: string; icon: IconName }[] = [
+  { key: 'general',     label: 'General',     icon: 'coins' },
+  { key: 'menjar',      label: 'Menjar',       icon: 'fork-knife' },
+  { key: 'transport',   label: 'Transport',    icon: 'car-profile' },
+  { key: 'activitat',   label: 'Activitat',    icon: 'mask-happy' },
+  { key: 'allotjament', label: 'Allotjament',  icon: 'house' },
+  { key: 'altres',      label: 'Altres',       icon: 'package' },
 ]
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -87,7 +87,7 @@ export default function NovaDespesaScreen() {
 
   async function loadMembres() {
     setLoadingMembres(true)
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getUsuari()
     setMyId(user?.id ?? null)
 
     const { data: rows } = await supabase
@@ -203,7 +203,7 @@ export default function NovaDespesaScreen() {
       return
     }
 
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getUsuari()
 
     // Insert expense
     const { data: despesa, error: despesaError } = await supabase
@@ -298,16 +298,16 @@ export default function NovaDespesaScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -spacing.screenH }}>
             <View style={styles.catRow}>
               {CATEGORIES.map(cat => (
-                <TouchableOpacity
+                <Tap
                   key={cat.key}
                   style={[styles.catBtn, categoria === cat.key && styles.catBtnActive]}
                   onPress={() => setCategoria(cat.key)}
                 >
-                  <Text style={styles.catIcon}>{cat.icon}</Text>
+                  <Icon name={cat.icon} size={24} color={categoria === cat.key ? colors.primary[600] : colors.gray[500]} />
                   <Text style={[styles.catLabel, categoria === cat.key && styles.catLabelActive]}>
                     {cat.label}
                   </Text>
-                </TouchableOpacity>
+                </Tap>
               ))}
             </View>
           </ScrollView>
@@ -324,7 +324,7 @@ export default function NovaDespesaScreen() {
           <Text style={styles.label}>Qui ha pagat *</Text>
           <View style={styles.memberGrid}>
             {membres.map(m => (
-              <TouchableOpacity
+              <Tap
                 key={m.user_id}
                 style={[styles.memberBtn, pagadorId === m.user_id && styles.memberBtnActive]}
                 onPress={() => setPagadorId(m.user_id)}
@@ -334,8 +334,8 @@ export default function NovaDespesaScreen() {
                   {nomCurt(m)}
                   {m.user_id === myId ? ' (tu)' : ''}
                 </Text>
-                {pagadorId === m.user_id && <Text style={styles.memberCheck}>✓</Text>}
-              </TouchableOpacity>
+                {pagadorId === m.user_id && <Icon name="check" size={16} color={colors.primary[600]} />}
+              </Tap>
             ))}
           </View>
         </View>
@@ -344,25 +344,25 @@ export default function NovaDespesaScreen() {
         <View style={styles.field}>
           <View style={styles.fieldHeader}>
             <Text style={styles.label}>Per a qui *</Text>
-            <TouchableOpacity onPress={() => setParticipants(new Set(membres.map(m => m.user_id)))}>
+            <Tap onPress={() => setParticipants(new Set(membres.map(m => m.user_id)))}>
               <Text style={styles.selectAll}>Tots</Text>
-            </TouchableOpacity>
+            </Tap>
           </View>
 
           {/* Split mode toggle */}
           <View style={styles.splitToggle}>
-            <TouchableOpacity
+            <Tap
               style={[styles.splitBtn, splitMode === 'equal' && styles.splitBtnActive]}
               onPress={() => setSplitMode('equal')}
             >
               <Text style={[styles.splitBtnText, splitMode === 'equal' && styles.splitBtnTextActive]}>Parts iguals</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
+            </Tap>
+            <Tap
               style={[styles.splitBtn, splitMode === 'custom' && styles.splitBtnActive]}
               onPress={() => setSplitMode('custom')}
             >
               <Text style={[styles.splitBtnText, splitMode === 'custom' && styles.splitBtnTextActive]}>Pesos custom</Text>
-            </TouchableOpacity>
+            </Tap>
           </View>
 
           {membres.map(m => {
@@ -377,12 +377,12 @@ export default function NovaDespesaScreen() {
 
             return (
               <View key={m.user_id} style={styles.participantRow}>
-                <TouchableOpacity
+                <Tap
                   style={[styles.participantCheck, selected && styles.participantCheckSelected]}
                   onPress={() => toggleParticipant(m.user_id)}
                 >
-                  {selected && <Text style={styles.participantCheckMark}>✓</Text>}
-                </TouchableOpacity>
+                  {selected && <Icon name="check" size={13} color={colors.white} />}
+                </Tap>
 
                 <Avatar name={`${m.nom} ${m.cognoms}`} uri={m.avatar_url} size="sm" />
 
@@ -477,14 +477,14 @@ const styles = StyleSheet.create({
   currencyText:{ ...typography.body, color: colors.gray[600], fontWeight: '700' },
 
   catRow:      { flexDirection: 'row', gap: spacing[2], paddingHorizontal: spacing.screenH },
-  catBtn:      { alignItems: 'center', gap: spacing[1], backgroundColor: colors.white, borderRadius: radius.md, paddingVertical: spacing[3], paddingHorizontal: spacing[3], minWidth: 80, borderWidth: 1.5, borderColor: 'transparent', ...shadows.sm },
+  catBtn:      { alignItems: 'center', gap: spacing[1], backgroundColor: colors.white, borderRadius: radius.md, paddingVertical: spacing[3], paddingHorizontal: spacing[3], minWidth: 80, borderWidth: 1.5, borderColor: 'transparent' },
   catBtnActive:{ borderColor: colors.primary[600], backgroundColor: colors.primary[50] },
   catIcon:     { fontSize: 24 },
   catLabel:    { ...typography.caption, color: colors.gray[600] },
   catLabelActive: { color: colors.primary[600], fontWeight: '700' },
 
   memberGrid:     { gap: spacing[2] },
-  memberBtn:      { flexDirection: 'row', alignItems: 'center', gap: spacing[3], backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[3], borderWidth: 1.5, borderColor: 'transparent', ...shadows.sm },
+  memberBtn:      { flexDirection: 'row', alignItems: 'center', gap: spacing[3], backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[3], borderWidth: 1.5, borderColor: 'transparent' },
   memberBtnActive:{ borderColor: colors.primary[600], backgroundColor: colors.primary[50] },
   memberName:     { ...typography.body, color: colors.gray[700], flex: 1 },
   memberNameActive:{ color: colors.primary[700], fontWeight: '600' },
@@ -492,7 +492,7 @@ const styles = StyleSheet.create({
 
   splitToggle:       { flexDirection: 'row', backgroundColor: colors.gray[100], borderRadius: radius.sm, padding: 3, alignSelf: 'flex-start', marginBottom: spacing[2] },
   splitBtn:          { paddingHorizontal: spacing[4], paddingVertical: 6, borderRadius: radius.sm - 2 },
-  splitBtnActive:    { backgroundColor: colors.white, ...shadows.sm },
+  splitBtnActive:    { backgroundColor: colors.white, ...surfaces.card },
   splitBtnText:      { fontSize: 13, fontWeight: '600', color: colors.gray[500] },
   splitBtnTextActive:{ color: colors.gray[900] },
 

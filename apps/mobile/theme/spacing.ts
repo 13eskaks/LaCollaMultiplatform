@@ -13,10 +13,10 @@ export const spacing = {
 } as const
 
 export const radius = {
-  xs:   6,
-  sm:   10,
-  md:   14,
-  lg:   20,
-  xl:   28,
+  xs:   3,
+  sm:   6,
+  md:   8,
+  lg:   12,
+  xl:   20,
   full: 999,
 } as const

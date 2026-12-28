@@ -1,11 +1,14 @@
 import { useState } from 'react'
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native'
+import { View, ScrollView, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { supabase } from '@/lib/supabase'
 import { colors, typography, spacing, radius } from '@/theme'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { IconText } from '@/components/ui/IconText'
 
 export default function LoginScreen() {
   const router = useRouter()
@@ -33,11 +36,11 @@ export default function LoginScreen() {
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <TouchableOpacity style={styles.back} onPress={() => router.back()}>
-            <Text style={styles.backText}>← Tornar</Text>
-          </TouchableOpacity>
+          <Tap style={styles.back} onPress={() => router.back()}>
+            <IconText icon="arrow-left" style={styles.backText}>Tornar</IconText>
+          </Tap>
 
-          <Text style={styles.title}>Benvingut/da de nou 👋</Text>
+          <Text style={styles.title}>Benvingut/da de nou</Text>
           <Text style={styles.subtitle}>Inicia sessió al teu compte de LaColla</Text>
 
           <View style={styles.form}>
@@ -49,12 +52,13 @@ export default function LoginScreen() {
                 onChangeText={setPassword}
                 placeholder="La teua contrasenya"
                 secureTextEntry={!showPass}
-                rightIcon={showPass ? '🙈' : '👁️'}
+                rightIcon={showPass ? 'eye-slash' : 'eye'}
+                rightIconLabel={showPass ? 'Amaga la contrasenya' : 'Mostra la contrasenya'}
                 onRightIconPress={() => setShowPass(!showPass)}
               />
-              <TouchableOpacity style={styles.forgot} onPress={() => router.push('/(auth)/forgot-password')}>
+              <Tap style={styles.forgot} onPress={() => router.push('/(auth)/forgot-password')}>
                 <Text style={styles.forgotText}>Has oblidat la contrasenya?</Text>
-              </TouchableOpacity>
+              </Tap>
             </View>
 
             {error ? (
@@ -68,9 +72,9 @@ export default function LoginScreen() {
 
           <View style={styles.footer}>
             <Text style={styles.footerText}>No tens compte? </Text>
-            <TouchableOpacity onPress={() => router.replace('/(auth)/register')}>
+            <Tap onPress={() => router.replace('/(auth)/register')}>
               <Text style={styles.footerLink}>Registra't</Text>
-            </TouchableOpacity>
+            </Tap>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

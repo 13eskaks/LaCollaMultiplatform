@@ -1,6 +1,9 @@
 import { useState, useRef } from 'react'
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native'
+import { View, StyleSheet, ActivityIndicator } from 'react-native'
 import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { Text, TextInput } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon } from '@/components/ui/Icon'
 
 interface NominatimResult {
   place_id: number
@@ -81,17 +84,17 @@ export function CityInput({ label, value, onChangeText, placeholder, error }: Pr
       {suggestions.length > 0 && (
         <View style={styles.dropdown}>
           {suggestions.map((item, idx) => (
-            <TouchableOpacity
+            <Tap
               key={item.place_id}
               style={[styles.row, idx < suggestions.length - 1 && styles.rowBorder]}
               onPress={() => { onChangeText(cityName(item)); setSuggestions([]) }}
             >
-              <Text style={styles.rowPin}>🏘</Text>
+              <Icon name="house-line" size={14} color={colors.gray[600]} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.rowNom}>{cityName(item)}</Text>
                 {subLabel(item) ? <Text style={styles.rowSub} numberOfLines={1}>{subLabel(item)}</Text> : null}
               </View>
-            </TouchableOpacity>
+            </Tap>
           ))}
         </View>
       )}

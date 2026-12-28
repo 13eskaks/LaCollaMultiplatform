@@ -1,24 +1,25 @@
-import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet,
-  ActivityIndicator, Alert, Modal,
-} from 'react-native'
+import { View, ScrollView, StyleSheet, ActivityIndicator, Alert, Modal } from 'react-native'
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router'
 import { useState, useCallback, useMemo } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { supabase } from '@/lib/supabase'
+import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { Avatar } from '@/components/ui/Avatar'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Button } from '@/components/ui/Button'
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon, type IconName } from '@/components/ui/Icon'
+import { Fab } from '@/components/ui/Fab'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 type Membre = {
   user_id: string
   nom: string
-  cognoms: string
+  cognoms: string | null
   avatar_url: string | null
 }
 
@@ -31,7 +32,7 @@ type Despesa = {
   nota: string | null
   pagador_id: string
   created_by: string | null
-  pagador: { nom: string; cognoms: string; avatar_url: string | null }
+  pagador: { nom: string; cognoms: string | null; avatar_url: string | null }
   parts: { user_id: string; pes: number }[]
 }
 
@@ -48,17 +49,17 @@ type Settlement = { from: string; to: string; amount: number }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-const CATEGORIES: Record<string, string> = {
-  general:      '💶',
-  menjar:       '🍽️',
-  transport:    '🚗',
-  activitat:    '🎭',
-  allotjament:  '🏠',
-  altres:       '📦',
+const CATEGORIES: Record<string, IconName> = {
+  general:      'coins',
+  menjar:       'fork-knife',
+  transport:    'car-profile',
+  activitat:    'mask-happy',
+  allotjament:  'house',
+  altres:       'package',
 }
 
-function nomCurt(m: { nom: string; cognoms: string }) {
-  return `${m.nom} ${m.cognoms.split(' ')[0]}`
+function nomCurt(m: { nom: string; cognoms: string | null }) {
+  return [m.nom, m.cognoms?.split(' ')[0]].filter(Boolean).join(' ')
 }
 
 function fmt(n: number) {
@@ -149,7 +150,7 @@ export default function TricountScreen() {
 
   async function loadAll() {
     setLoading(true)
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getUsuari()
     setMyId(user?.id ?? null)
 
     const [membresRes, despesesRes, liquidacionsRes] = await Promise.all([
@@ -169,13 +170,13 @@ export default function TricountScreen() {
 
     const mList: Membre[] = (membresRes.data ?? []).map((m: any) => ({
       user_id: m.user_id,
-      nom: m.profiles.nom,
-      cognoms: m.profiles.cognoms,
-      avatar_url: m.profiles.avatar_url,
+      nom: m.profiles?.nom ?? 'Membre',
+      cognoms: m.profiles?.cognoms ?? null,
+      avatar_url: m.profiles?.avatar_url ?? null,
     }))
 
     setMembres(mList)
-    setDespeses(despesesRes.data ?? [])
+    setDespeses((despesesRes.data ?? []) as unknown as Despesa[])
     setLiquidacions(liquidacionsRes.data ?? [])
     setLoading(false)
   }
@@ -238,14 +239,14 @@ export default function TricountScreen() {
   // ── Render helpers ────────────────────────────────────────────────────────
 
   function renderDespesa(d: Despesa) {
-    const icon = CATEGORIES[d.categoria] ?? '💶'
+    const icon = CATEGORIES[d.categoria] ?? 'coins'
     const nParts = d.parts.length
     const canModify = d.created_by === myId
 
     return (
       <View key={d.id} style={styles.card}>
         <View style={styles.cardLeft}>
-          <Text style={styles.cardIcon}>{icon}</Text>
+          <Icon name={icon} size={26} color={colors.primary[600]} />
         </View>
         <View style={styles.cardBody}>
           <Text style={styles.cardTitle}>{d.titol}</Text>
@@ -264,18 +265,18 @@ export default function TricountScreen() {
           )}
         </View>
         {canModify && (
-          <TouchableOpacity
+          <Tap
             onPress={() => router.push({ pathname: '/colla/[id]/tricount/nova', params: { id: collaId, eid: d.id } } as any)}
             hitSlop={8}
             style={{ paddingLeft: spacing[2] }}
           >
-            <Text style={{ color: colors.gray[400], fontSize: 15 }}>✏️</Text>
-          </TouchableOpacity>
+            <Icon name="pencil-simple" size={15} color={colors.gray[400]} />
+          </Tap>
         )}
         {canModify && (
-          <TouchableOpacity onPress={() => handleDeleteDespesa(d)} hitSlop={8} style={{ paddingLeft: spacing[1] }}>
-            <Text style={{ color: colors.gray[300], fontSize: 15 }}>🗑</Text>
-          </TouchableOpacity>
+          <Tap onPress={() => handleDeleteDespesa(d)} hitSlop={8} style={{ paddingLeft: spacing[1] }}>
+            <Icon name="trash" size={15} color={colors.gray[300]} />
+          </Tap>
         )}
       </View>
     )
@@ -301,7 +302,7 @@ export default function TricountScreen() {
               styles.myBalanceNum,
               { color: myBalance > 0.005 ? colors.success[600] : myBalance < -0.005 ? colors.danger[600] : colors.gray[500] },
             ]}>
-              {myBalance > 0.005 ? `+${fmt(myBalance)}` : myBalance < -0.005 ? `-${fmt(-myBalance)}` : 'Liquidat ✓'}
+              {myBalance > 0.005 ? `+${fmt(myBalance)}` : myBalance < -0.005 ? `-${fmt(-myBalance)}` : 'En paus'}
             </Text>
             {myBalance > 0.005 && <Text style={styles.myBalanceSub}>te deuen diners</Text>}
             {myBalance < -0.005 && <Text style={styles.myBalanceSub}>deus diners</Text>}
@@ -348,7 +349,7 @@ export default function TricountScreen() {
                   <View style={styles.settlementRow}>
                     <Avatar name={`${from.nom} ${from.cognoms}`} uri={from.avatar_url} size="sm" />
                     <View style={styles.settlementArrow}>
-                      <Text style={styles.settlementArrowText}>→</Text>
+                      <Icon name="arrow-right" size={20} color={colors.gray[400]} />
                       <Text style={styles.settlementAmount}>{fmt(s.amount)}</Text>
                     </View>
                     <Avatar name={`${to.nom} ${to.cognoms}`} uri={to.avatar_url} size="sm" />
@@ -375,7 +376,7 @@ export default function TricountScreen() {
 
         {settlements.length === 0 && membres.length > 0 && (
           <View style={styles.settledBox}>
-            <Text style={{ fontSize: 32 }}>✅</Text>
+            <Icon name="check-circle" size={32} color={colors.gray[600]} />
             <Text style={styles.settledText}>Tot liquidat!</Text>
             <Text style={styles.settledSub}>Ningú deu res a ningú</Text>
           </View>
@@ -420,7 +421,7 @@ export default function TricountScreen() {
       {/* Tabs */}
       <View style={styles.tabs}>
         {TABS.map(t => (
-          <TouchableOpacity
+          <Tap
             key={t}
             style={[styles.tab, tab === t && styles.tabActive]}
             onPress={() => setTab(t)}
@@ -431,7 +432,7 @@ export default function TricountScreen() {
                 <Text style={styles.tabBadgeText}>{settlements.length}</Text>
               </View>
             )}
-          </TouchableOpacity>
+          </Tap>
         ))}
       </View>
 
@@ -439,7 +440,7 @@ export default function TricountScreen() {
         <ActivityIndicator color={colors.primary[600]} style={{ marginTop: spacing[8] }} />
       ) : tab === 'Despeses' ? (
         despeses.length === 0 ? (
-          <EmptyState icon="💶" title="Cap despesa registrada" subtitle="Afegeix la primera despesa compartida" />
+          <EmptyState icon="coins" title="Cap despesa registrada" subtitle="Afegeix la primera despesa compartida" />
         ) : (
           <ScrollView contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
             {despeses.map(renderDespesa)}
@@ -451,12 +452,7 @@ export default function TricountScreen() {
       )}
 
       {/* FAB */}
-      <TouchableOpacity
-        style={styles.fab}
-        onPress={() => router.push(`/colla/${collaId}/tricount/nova` as any)}
-      >
-        <Text style={styles.fabText}>+</Text>
-      </TouchableOpacity>
+      <Fab label="Afegir" onPress={() => router.push(`/colla/${collaId}/tricount/nova` as any)} />
 
       {/* Confirm settlement modal */}
       <Modal visible={!!confirmModal} transparent animationType="fade">
@@ -514,7 +510,7 @@ const styles = StyleSheet.create({
   listContent:    { padding: spacing.screenH, gap: spacing[3] },
 
   // Despesa card
-  card:       { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[3], flexDirection: 'row', alignItems: 'center', gap: spacing[3], ...shadows.sm },
+  card:       { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[3], flexDirection: 'row', alignItems: 'center', gap: spacing[3], ...surfaces.card },
   cardLeft:   { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.gray[50], justifyContent: 'center', alignItems: 'center' },
   cardIcon:   { fontSize: 22 },
   cardBody:   { flex: 1, gap: 2 },
@@ -534,11 +530,11 @@ const styles = StyleSheet.create({
   sectionLabel:   { ...typography.label, color: colors.gray[400], fontSize: 11, letterSpacing: 0.5, marginBottom: spacing[2] },
   sectionSub:     { ...typography.caption, color: colors.gray[400], marginBottom: spacing[2], marginTop: -spacing[1] },
 
-  balRow:     { flexDirection: 'row', alignItems: 'center', gap: spacing[3], backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[3], ...shadows.sm },
+  balRow:     { flexDirection: 'row', alignItems: 'center', gap: spacing[3], backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[3], ...surfaces.card },
   balName:    { ...typography.body, color: colors.gray[800], flex: 1 },
   balAmount:  { ...typography.h3, fontWeight: '700' },
 
-  settlementCard: { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], gap: spacing[2], ...shadows.sm, borderLeftWidth: 3, borderLeftColor: colors.primary[400] },
+  settlementCard: { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], gap: spacing[2], ...surfaces.card, borderLeftWidth: 3, borderLeftColor: colors.primary[400] },
   settlementRow:  { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   settlementArrow:{ flex: 1, alignItems: 'center', gap: 2 },
   settlementArrowText: { fontSize: 20, color: colors.gray[400] },
@@ -549,11 +545,9 @@ const styles = StyleSheet.create({
   settledText: { ...typography.h2, color: colors.success[600] },
   settledSub:  { ...typography.body, color: colors.gray[400] },
 
-  fab:     { position: 'absolute', bottom: spacing[6], right: spacing.screenH, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primary[600], justifyContent: 'center', alignItems: 'center', ...shadows.lg },
-  fabText: { color: colors.white, fontSize: 28, fontWeight: '300', lineHeight: 32 },
 
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', paddingHorizontal: spacing.screenH },
-  modal:        { backgroundColor: colors.white, borderRadius: radius.xl, padding: spacing[5], gap: spacing[3] },
+  modalOverlay: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', paddingHorizontal: spacing.screenH },
+  modal:        { backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing[5], gap: spacing[3] },
   modalTitle:   { ...typography.h2, color: colors.gray[900], textAlign: 'center' },
   modalBody:    { ...typography.bodyLg, color: colors.gray[700], textAlign: 'center', lineHeight: 24 },
   modalSub:     { ...typography.caption, color: colors.gray[400], textAlign: 'center' },

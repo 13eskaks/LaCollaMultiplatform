@@ -1,18 +1,21 @@
-import { View, Text, StyleSheet, TouchableOpacity, Share, Alert } from 'react-native'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { View, StyleSheet, Share, Alert } from 'react-native'
+import { useLocalSearchParams } from 'expo-router'
 import { useState, useEffect } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Clipboard from 'expo-clipboard'
 import { supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { Button } from '@/components/ui/Button'
 import { Avatar } from '@/components/ui/Avatar'
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon } from '@/components/ui/Icon'
+import { IconText } from '@/components/ui/IconText'
 
 export default function InvitarScreen() {
   const { id: collaId } = useLocalSearchParams<{ id: string }>()
-  const router = useRouter()
   const { collaActiva } = useCollaStore()
   const [slug, setSlug] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -41,7 +44,7 @@ export default function InvitarScreen() {
   async function handleShare() {
     try {
       await Share.share({
-        message: `Uneix-te a ${collaActiva?.nom ?? 'la nostra colla'} a LaColla! 🌩\n${inviteUrl}`,
+        message: `Uneix-te a ${collaActiva?.nom ?? 'la nostra colla'} a LaColla!\n${inviteUrl}`,
         url: inviteUrl,
         title: `Uneix-te a ${collaActiva?.nom ?? 'la colla'}`,
       })
@@ -62,7 +65,7 @@ export default function InvitarScreen() {
           />
           <Text style={styles.collaNom}>{collaActiva?.nom}</Text>
           {collaActiva?.localitat && (
-            <Text style={styles.collaLoc}>📍 {collaActiva.localitat}</Text>
+            <IconText icon="map-pin" style={styles.collaLoc}>{collaActiva.localitat}</IconText>
           )}
         </View>
 
@@ -88,23 +91,23 @@ export default function InvitarScreen() {
         {/* Url box */}
         <View style={styles.urlBox}>
           <Text style={styles.urlLabel}>Enllaç d'invitació</Text>
-          <TouchableOpacity style={styles.urlRow} onPress={handleCopy}>
+          <Tap style={styles.urlRow} onPress={handleCopy}>
             <Text style={styles.urlText} numberOfLines={1}>{inviteUrl}</Text>
-            <Text style={styles.copyIcon}>📋</Text>
-          </TouchableOpacity>
+            <Icon name="clipboard-text" size={18} color={colors.gray[600]} />
+          </Tap>
         </View>
 
         {/* Actions */}
         <View style={styles.actions}>
           <Button
-            label="📋 Copiar enllaç"
+            icon="clipboard-text" label="Copiar enllaç"
             variant="secondary"
             size="lg"
             onPress={handleCopy}
             style={{ flex: 1 }}
           />
           <Button
-            label="📤 Compartir"
+            icon="share-network" label="Compartir"
             size="lg"
             onPress={handleShare}
             style={{ flex: 1 }}
@@ -121,14 +124,14 @@ const styles = StyleSheet.create({
   collaHeader:{ alignItems: 'center', gap: spacing[2], paddingVertical: spacing[4] },
   collaNom:   { ...typography.h2, color: colors.gray[900], textAlign: 'center' },
   collaLoc:   { ...typography.body, color: colors.gray[500] },
-  infoCard:   { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], ...shadows.sm, gap: spacing[3] },
+  infoCard:   { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], ...surfaces.card, gap: spacing[3] },
   infoTitle:  { ...typography.h3, color: colors.gray[900] },
   passos:     { gap: spacing[3] },
   pas:        { flexDirection: 'row', gap: spacing[3], alignItems: 'flex-start' },
   pasNum:     { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.primary[600], justifyContent: 'center', alignItems: 'center' },
   pasNumText: { color: colors.white, fontSize: 13, fontWeight: '700' },
   pasText:    { ...typography.body, color: colors.gray[600], flex: 1, lineHeight: 22 },
-  urlBox:     { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], ...shadows.sm, gap: spacing[2] },
+  urlBox:     { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], ...surfaces.card, gap: spacing[2] },
   urlLabel:   { ...typography.label, color: colors.gray[500] },
   urlRow:     { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.gray[50], borderRadius: radius.sm, padding: spacing[3], gap: spacing[2] },
   urlText:    { flex: 1, ...typography.bodySm, color: colors.primary[600], fontWeight: '600' },

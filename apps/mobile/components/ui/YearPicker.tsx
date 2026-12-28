@@ -1,6 +1,9 @@
 import { useState } from 'react'
-import { View, Text, TouchableOpacity, Modal, FlatList, StyleSheet } from 'react-native'
+import { View, Modal, FlatList, StyleSheet } from 'react-native'
+import { Icon } from './Icon'
 import { colors, typography, spacing, radius } from '@/theme'
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
 
 const CURRENT_YEAR = new Date().getFullYear()
 const MIN_YEAR = 1800
@@ -20,21 +23,21 @@ export function YearPicker({ label, value, onChange }: Props) {
   return (
     <View style={styles.wrap}>
       {label && <Text style={styles.label}>{label}</Text>}
-      <TouchableOpacity style={styles.trigger} onPress={() => setOpen(true)} activeOpacity={0.7}>
+      <Tap style={styles.trigger} onPress={() => setOpen(true)} activeOpacity={0.7}>
         <Text style={[styles.triggerText, !value && styles.placeholder]}>
           {value || 'Selecciona un any...'}
         </Text>
-        <Text style={styles.chevron}>▾</Text>
-      </TouchableOpacity>
+        <Icon name="caret-down" size={16} color={colors.gray[500]} />
+      </Tap>
 
       <Modal visible={open} transparent animationType="slide">
         <View style={styles.overlay}>
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>{label ?? 'Any de fundació'}</Text>
-              <TouchableOpacity onPress={() => setOpen(false)}>
-                <Text style={styles.closeBtn}>✕</Text>
-              </TouchableOpacity>
+              <Tap onPress={() => setOpen(false)}>
+                <Icon name="x" size={20} color={colors.gray[400]} />
+              </Tap>
             </View>
             <FlatList
               data={YEARS}
@@ -44,13 +47,13 @@ export function YearPicker({ label, value, onChange }: Props) {
               renderItem={({ item: year }) => {
                 const sel = String(year) === value
                 return (
-                  <TouchableOpacity
+                  <Tap
                     style={[styles.yearRow, sel && styles.yearRowSel]}
                     onPress={() => { onChange(String(year)); setOpen(false) }}
                   >
                     <Text style={[styles.yearText, sel && styles.yearTextSel]}>{year}</Text>
-                    {sel && <Text style={styles.check}>✓</Text>}
-                  </TouchableOpacity>
+                    {sel && <Icon name="check" size={16} color={colors.primary[600]} />}
+                  </Tap>
                 )
               }}
               showsVerticalScrollIndicator={false}
@@ -68,9 +71,8 @@ const styles = StyleSheet.create({
   trigger:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: colors.gray[200], borderRadius: radius.sm, backgroundColor: colors.white, paddingHorizontal: spacing[3], paddingVertical: spacing[3] },
   triggerText:  { ...typography.body, color: colors.gray[900] },
   placeholder:  { color: colors.gray[400] },
-  chevron:      { fontSize: 14, color: colors.gray[400] },
 
-  overlay:      { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
+  overlay:      { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
   sheet:        { backgroundColor: colors.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '65%' },
   sheetHeader:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing[5], paddingVertical: spacing[4], borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
   sheetTitle:   { ...typography.h3, color: colors.gray[900] },

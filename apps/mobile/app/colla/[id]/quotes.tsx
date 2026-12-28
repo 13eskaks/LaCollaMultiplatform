@@ -1,16 +1,19 @@
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, Modal, TextInput } from 'react-native'
-import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router'
+import { View, ScrollView, StyleSheet, ActivityIndicator, Alert, Modal } from 'react-native'
+import { useLocalSearchParams, useFocusEffect } from 'expo-router'
 import { useState, useCallback } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Button } from '@/components/ui/Button'
 import { DatePicker } from '@/components/ui/DatePicker'
+import { Text, TextInput } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon } from '@/components/ui/Icon'
 
 type Tab = 'Pendent' | 'Pagat' | 'Tots'
 const TABS: Tab[] = ['Pendent', 'Pagat', 'Tots']
@@ -136,20 +139,20 @@ export default function QuotesScreen() {
       {/* Tabs */}
       <View style={styles.tabsRow}>
         {TABS.map(t => (
-          <TouchableOpacity
+          <Tap
             key={t}
             style={[styles.tabBtn, tab === t && styles.tabBtnActive]}
             onPress={() => setTab(t)}
           >
             <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>{t}</Text>
-          </TouchableOpacity>
+          </Tap>
         ))}
       </View>
 
       {loading ? (
         <ActivityIndicator color={colors.primary[600]} style={{ marginTop: spacing[8] }} />
       ) : quotes.length === 0 ? (
-        <EmptyState icon="📋" title={`Cap quota ${tab.toLowerCase()}`} subtitle={isComissioActiva() ? 'Crea la primera quota amb el botó + Nova' : ''} />
+        <EmptyState icon="clipboard-text" title={`Cap quota ${tab.toLowerCase()}`} subtitle={isComissioActiva() ? 'Crea la primera quota amb el botó + Nova' : ''} />
       ) : (
         <ScrollView contentContainerStyle={styles.list}>
           {quotes.map(quota => (
@@ -173,16 +176,16 @@ export default function QuotesScreen() {
                 ) : (
                   isComissioActiva()
                     ? (
-                      <TouchableOpacity style={styles.pagarBtn} onPress={() => handleMarcarPagat(quota)}>
+                      <Tap style={styles.pagarBtn} onPress={() => handleMarcarPagat(quota)}>
                         <Text style={styles.pagarText}>Confirmar</Text>
-                      </TouchableOpacity>
+                      </Tap>
                     )
                     : <Badge label="Pendent" variant="warning" size="sm" />
                 )}
                 {isComissioActiva() && (
-                  <TouchableOpacity onPress={() => handleDelete(quota)} hitSlop={8}>
-                    <Text style={styles.deleteBtn}>🗑</Text>
-                  </TouchableOpacity>
+                  <Tap onPress={() => handleDelete(quota)} hitSlop={8}>
+                    <Icon name="trash" size={14} color={colors.gray[400]} />
+                  </Tap>
                 )}
               </View>
             </View>
@@ -200,7 +203,7 @@ export default function QuotesScreen() {
             <Text style={styles.fieldLabel}>Membre *</Text>
             <ScrollView style={styles.membersList} showsVerticalScrollIndicator={false}>
               {membres.map(m => (
-                <TouchableOpacity
+                <Tap
                   key={m.user_id}
                   style={[styles.memberRow, selUserId === m.user_id && styles.memberRowSel]}
                   onPress={() => setSelUserId(m.user_id)}
@@ -213,8 +216,8 @@ export default function QuotesScreen() {
                   <Text style={[styles.memberName, selUserId === m.user_id && { color: colors.primary[700], fontWeight: '700' }]}>
                     {m.profiles?.nom} {m.profiles?.cognoms}
                   </Text>
-                  {selUserId === m.user_id && <Text style={{ color: colors.primary[600], fontSize: 16 }}>✓</Text>}
-                </TouchableOpacity>
+                  {selUserId === m.user_id && <Icon name="check" size={16} color={colors.primary[600]} />}
+                </Tap>
               ))}
             </ScrollView>
 
@@ -257,12 +260,12 @@ const styles = StyleSheet.create({
   statLabel:    { ...typography.caption, color: colors.gray[500] },
   statDivider:  { width: 1, backgroundColor: colors.gray[200] },
   tabsRow:      { flexDirection: 'row', paddingHorizontal: spacing.screenH, paddingVertical: spacing[2], backgroundColor: colors.white, gap: spacing[2], borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
-  tabBtn:       { paddingHorizontal: spacing[4], paddingVertical: 7, borderRadius: radius.full, backgroundColor: colors.gray[100] },
+  tabBtn:       { paddingHorizontal: spacing[4], paddingVertical: 7, borderRadius: radius.xs, backgroundColor: colors.gray[100] },
   tabBtnActive: { backgroundColor: colors.primary[50], borderWidth: 1.5, borderColor: colors.primary[600] },
   tabText:      { ...typography.bodySm, color: colors.gray[500], fontWeight: '600' },
   tabTextActive:{ color: colors.primary[600] },
   list:         { padding: spacing.screenH, gap: spacing[3] },
-  card:         { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], flexDirection: 'row', alignItems: 'center', gap: spacing[3], ...shadows.sm },
+  card:         { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], flexDirection: 'row', alignItems: 'center', gap: spacing[3], ...surfaces.card },
   info:         { flex: 1, gap: 2 },
   nom:          { ...typography.body, color: colors.gray[900], fontWeight: '600' },
   concepte:     { ...typography.bodySm, color: colors.gray[500] },
@@ -273,8 +276,8 @@ const styles = StyleSheet.create({
   pagarText:    { ...typography.caption, color: colors.white, fontWeight: '600' },
   deleteBtn:    { fontSize: 14, color: colors.gray[400] },
   // Modal
-  overlay:      { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modal:        { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing[5], gap: spacing[3], maxHeight: '85%' },
+  overlay:      { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
+  modal:        { backgroundColor: colors.white, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing[5], gap: spacing[3], maxHeight: '85%' },
   modalTitle:   { ...typography.h2, color: colors.gray[900], textAlign: 'center' },
   fieldLabel:   { ...typography.label, color: colors.gray[600] },
   membersList:  { maxHeight: 180, borderWidth: 1, borderColor: colors.gray[200], borderRadius: radius.sm },

@@ -1,24 +1,32 @@
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, TextInput, Modal, Linking, Platform } from 'react-native'
-import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router'
+import { View, ScrollView, StyleSheet, ActivityIndicator, Alert, Modal, Linking, Platform } from 'react-native'
+import { useLocalSearchParams, useFocusEffect } from 'expo-router'
 import { useState, useCallback } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import WebView from 'react-native-webview'
-import { supabase } from '@/lib/supabase'
+import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Button } from '@/components/ui/Button'
 import { LocationInput } from '@/components/ui/LocationInput'
 import type { LocVal } from '@/components/ui/LocationInput'
+import { Text, TextInput } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon } from '@/components/ui/Icon'
+import { IconText } from '@/components/ui/IconText'
+
+// Els noms els escriu la gent: escapats, perquè no puguen colar HTML ni scripts al mapa
+const esc = (t: string) => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+const js = (t: string) => JSON.stringify(t).replace(/</g, '\\u003c')
 
 function buildMapHtml(llocs: any[]): string {
   const pts = llocs.filter(l => l.lat && l.lng)
-  const center = pts.length > 0 ? [pts[0].lat, pts[0].lng] : [41.3851, 2.1734]
+  const center = pts.length > 0 ? [pts[0].lat, pts[0].lng] : [39.4699, -0.3763]
   const markers = pts.map(l =>
     `L.marker([${l.lat},${l.lng}]).addTo(map)
-      .bindPopup(${JSON.stringify('<b>' + l.nom + '</b>' + (l.adreca ? '<br>' + l.adreca : ''))})
-      .bindTooltip(${JSON.stringify(l.nom)}, {permanent:true, direction:'top', offset:[-16,-10], className:'lloc-label'});`
+      .bindPopup(${js('<b>' + esc(l.nom) + '</b>' + (l.adreca ? '<br>' + esc(l.adreca) : ''))})
+      .bindTooltip(${js(esc(l.nom))}, {permanent:true, direction:'top', offset:[-16,-10], className:'lloc-label'});`
   ).join('\n')
   const fitBounds = pts.length > 1
     ? `const grp=L.featureGroup([${pts.map(l => `L.marker([${l.lat},${l.lng}])`).join(',')}]);map.fitBounds(grp.getBounds().pad(0.3));`
@@ -53,7 +61,6 @@ ${fitBounds}
 
 export default function LlocsScreen() {
   const { id: collaId } = useLocalSearchParams<{ id: string }>()
-  const router = useRouter()
   const { isComissioActiva } = useCollaStore()
   const [llocs, setLlocs] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -97,7 +104,7 @@ export default function LlocsScreen() {
     if (editItem) {
       await supabase.from('colla_llocs').update(payload).eq('id', editItem.id)
     } else {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getUsuari()
       await supabase.from('colla_llocs').insert({ ...payload, created_by: user?.id })
     }
     setSaving(false); setShowFormModal(false); loadLlocs()
@@ -135,16 +142,16 @@ export default function LlocsScreen() {
 
       {/* Map button */}
       {llocsAmbCoords.length > 0 && (
-        <TouchableOpacity style={styles.mapBtn} onPress={() => setShowMapModal(true)}>
-          <Text style={styles.mapBtnText}>🗺 Veure tots al mapa ({llocsAmbCoords.length})</Text>
-        </TouchableOpacity>
+        <Tap style={styles.mapBtn} onPress={() => setShowMapModal(true)}>
+          <IconText icon="map-trifold" style={styles.mapBtnText}>Veure tots al mapa ({llocsAmbCoords.length})</IconText>
+        </Tap>
       )}
 
       {loading ? (
         <ActivityIndicator color={colors.primary[600]} style={{ marginTop: spacing[8] }} />
       ) : llocs.length === 0 ? (
         <EmptyState
-          icon="📍"
+          icon="map-pin"
           title="Cap lloc guardat"
           subtitle={isComissioActiva() ? 'Afegeix llocs habituals de la colla' : 'La comissió encara no ha afegit llocs'}
         />
@@ -152,28 +159,28 @@ export default function LlocsScreen() {
         <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
           {llocs.map(lloc => (
             <View key={lloc.id} style={styles.card}>
-              <TouchableOpacity
+              <Tap
                 style={styles.cardMain}
                 onPress={() => openNativeMaps(lloc)}
                 disabled={!lloc.lat}
               >
                 <View style={styles.iconBox}>
-                  <Text style={{ fontSize: 22 }}>📍</Text>
+                  <Icon name="map-pin" size={22} color={colors.gray[600]} />
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={styles.nom}>{lloc.nom}</Text>
                   {lloc.adreca ? <Text style={styles.adreca} numberOfLines={1}>{lloc.adreca}</Text> : null}
-                  {lloc.lat ? <Text style={styles.mapLink}>🗺 Veure al mapa</Text> : null}
+                  {lloc.lat ? <IconText icon="map-trifold" style={styles.mapLink}>Veure al mapa</IconText> : null}
                 </View>
-              </TouchableOpacity>
+              </Tap>
               {isComissioActiva() && (
                 <View style={styles.actions}>
-                  <TouchableOpacity style={styles.actionBtn} onPress={() => openEdit(lloc)}>
-                    <Text>✏️</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.actionBtn} onPress={() => handleDelete(lloc)}>
-                    <Text>🗑</Text>
-                  </TouchableOpacity>
+                  <Tap style={styles.actionBtn} onPress={() => openEdit(lloc)}>
+                    <Icon name="pencil-simple" size={18} color={colors.gray[600]} />
+                  </Tap>
+                  <Tap style={styles.actionBtn} onPress={() => handleDelete(lloc)}>
+                    <Icon name="trash" size={18} color={colors.gray[600]} />
+                  </Tap>
                 </View>
               )}
             </View>
@@ -205,11 +212,11 @@ export default function LlocsScreen() {
               value={adreca}
               onChangeText={setAdreca}
               onSelect={(loc: LocVal) => { setAdreca(loc.nom); setLat(loc.lat); setLng(loc.lng) }}
-              placeholder="🔍 Busca l'adreça..."
+              placeholder="Busca l'adreça..."
             />
 
             {lat && lng && (
-              <Text style={styles.coordsOk}>✓ Coordenades obtingudes ({lat.toFixed(4)}, {lng.toFixed(4)})</Text>
+              <IconText icon="check" style={styles.coordsOk}>Coordenades obtingudes ({lat.toFixed(4)}, {lng.toFixed(4)})</IconText>
             )}
 
             <View style={styles.modalBtns}>
@@ -224,9 +231,9 @@ export default function LlocsScreen() {
       <Modal visible={showMapModal} animationType="slide">
         <SafeAreaView style={{ flex: 1 }} edges={['top']}>
           <View style={styles.mapHeader}>
-            <TouchableOpacity onPress={() => setShowMapModal(false)}>
-              <Text style={styles.mapClose}>✕ Tancar</Text>
-            </TouchableOpacity>
+            <Tap onPress={() => setShowMapModal(false)}>
+              <IconText icon="x" style={styles.mapClose}>Tancar</IconText>
+            </Tap>
             <Text style={styles.mapTitle}>Llocs de la colla</Text>
             <View style={{ width: 80 }} />
           </View>
@@ -247,7 +254,7 @@ const styles = StyleSheet.create({
   mapBtn:      { marginHorizontal: spacing.screenH, marginVertical: spacing[3], backgroundColor: colors.primary[600], borderRadius: radius.md, paddingVertical: spacing[3], flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
   mapBtnText:  { color: colors.white, fontWeight: '600', fontSize: 15 },
   list:        { padding: spacing.screenH, gap: spacing[3] },
-  card:        { backgroundColor: colors.white, borderRadius: radius.md, ...shadows.sm, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
+  card:        { backgroundColor: colors.white, borderRadius: radius.md, ...surfaces.card, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
   cardMain:    { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[3], padding: spacing[4] },
   iconBox:     { width: 44, height: 44, borderRadius: radius.sm, backgroundColor: colors.primary[50], justifyContent: 'center', alignItems: 'center' },
   nom:         { ...typography.h3, color: colors.gray[900] },
@@ -255,15 +262,15 @@ const styles = StyleSheet.create({
   mapLink:     { ...typography.caption, color: colors.primary[600], fontWeight: '600' },
   actions:     { flexDirection: 'row', paddingRight: spacing[2] },
   actionBtn:   { width: 36, height: 36, justifyContent: 'center', alignItems: 'center' },
-  overlay:     { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modal:       { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing[5], gap: spacing[4] },
+  overlay:     { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
+  modal:       { backgroundColor: colors.white, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing[5], gap: spacing[4] },
   modalTitle:  { ...typography.h2, color: colors.gray[900], textAlign: 'center' },
   field:       { gap: spacing[1] },
   fieldLabel:  { ...typography.label, color: colors.gray[500] },
   input:       { borderWidth: 1, borderColor: colors.gray[200], borderRadius: radius.sm, paddingHorizontal: spacing[3], paddingVertical: spacing[3], ...typography.body, color: colors.gray[900] },
-  inputError:  { borderColor: '#ef4444' },
-  errorText:   { ...typography.caption, color: '#ef4444' },
-  coordsOk:    { ...typography.caption, color: '#16a34a', fontWeight: '600' },
+  inputError:  { borderColor: colors.danger[500] },
+  errorText:   { ...typography.caption, color: colors.danger[500] },
+  coordsOk:    { ...typography.caption, color: colors.success[500], fontWeight: '600' },
   modalBtns:   { flexDirection: 'row', gap: spacing[2] },
   mapHeader:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.screenH, paddingVertical: spacing[3], borderBottomWidth: 1, borderBottomColor: colors.gray[100], backgroundColor: colors.white },
   mapClose:    { ...typography.body, color: colors.primary[600], fontWeight: '600' },

@@ -1,14 +1,17 @@
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert, Modal, TextInput } from 'react-native'
+import { View, ScrollView, StyleSheet, Alert, Modal } from 'react-native'
 import { useLocalSearchParams, useFocusEffect } from 'expo-router'
 import { useState, useCallback } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { Ionicons } from '@expo/vector-icons'
 import { supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { Text, TextInput } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon } from '@/components/ui/Icon'
+import { Fab } from '@/components/ui/Fab'
 
 const CATEGORIES = ['Events', 'Vestuari', 'Material', 'Local', 'Comunicació', 'Formació', 'Altres'] as const
 
@@ -111,13 +114,13 @@ export default function PressupostScreen() {
 
       {/* Any selector */}
       <View style={styles.anyRow}>
-        <TouchableOpacity onPress={() => setAny(a => a - 1)} style={styles.anyBtn}>
-          <Ionicons name="chevron-back" size={20} color={colors.primary[600]} />
-        </TouchableOpacity>
+        <Tap onPress={() => setAny(a => a - 1)} style={styles.anyBtn}>
+          <Icon name="arrow-left" size={20} color={colors.primary[600]} />
+        </Tap>
         <Text style={styles.anyText}>{any}</Text>
-        <TouchableOpacity onPress={() => setAny(a => a + 1)} style={styles.anyBtn}>
-          <Ionicons name="chevron-forward" size={20} color={colors.primary[600]} />
-        </TouchableOpacity>
+        <Tap onPress={() => setAny(a => a + 1)} style={styles.anyBtn}>
+          <Icon name="caret-right" size={20} color={colors.primary[600]} />
+        </Tap>
       </View>
 
       {/* Resum */}
@@ -148,7 +151,7 @@ export default function PressupostScreen() {
       )}
 
       {loading ? null : partides.length === 0 ? (
-        <EmptyState icon="🏷️" title="Cap partida pressupostada" subtitle="Crea el primer pressupost de la colla" />
+        <EmptyState icon="tag" title="Cap partida pressupostada" subtitle="Crea el primer pressupost de la colla" />
       ) : (
         <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
           {Object.entries(byCategoria).map(([cat, items]) => {
@@ -175,12 +178,12 @@ export default function PressupostScreen() {
                         </Text>
                         {isComissioActiva() && (
                           <View style={styles.partidaActions}>
-                            <TouchableOpacity onPress={() => openEdit(p)} hitSlop={6}>
-                              <Text style={styles.actionBtn}>✏️</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity onPress={() => handleDelete(p)} hitSlop={6}>
-                              <Text style={styles.actionBtn}>🗑</Text>
-                            </TouchableOpacity>
+                            <Tap onPress={() => openEdit(p)} hitSlop={6}>
+                              <Icon name="pencil-simple" size={13} color={colors.gray[600]} />
+                            </Tap>
+                            <Tap onPress={() => handleDelete(p)} hitSlop={6}>
+                              <Icon name="trash" size={13} color={colors.gray[600]} />
+                            </Tap>
                           </View>
                         )}
                       </View>
@@ -196,9 +199,7 @@ export default function PressupostScreen() {
       )}
 
       {isComissioActiva() && (
-        <TouchableOpacity style={styles.fab} onPress={() => setShowModal(true)}>
-          <Text style={styles.fabText}>+</Text>
-        </TouchableOpacity>
+        <Fab label="Afegir" onPress={() => setShowModal(true)} />
       )}
 
       <Modal visible={showModal} transparent animationType="slide">
@@ -210,13 +211,13 @@ export default function PressupostScreen() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing[3] }}>
               <View style={{ flexDirection: 'row', gap: spacing[2] }}>
                 {CATEGORIES.map(c => (
-                  <TouchableOpacity
+                  <Tap
                     key={c}
                     style={[styles.catBtn, categoria === c && styles.catBtnActive]}
                     onPress={() => setCategoria(c)}
                   >
                     <Text style={[styles.catBtnText, categoria === c && styles.catBtnTextActive]}>{c}</Text>
-                  </TouchableOpacity>
+                  </Tap>
                 ))}
               </View>
             </ScrollView>
@@ -259,7 +260,7 @@ const styles = StyleSheet.create({
   anyRow:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, paddingVertical: spacing[3], borderBottomWidth: 1, borderBottomColor: colors.gray[100], gap: spacing[6] },
   anyBtn:         { padding: spacing[2] },
   anyText:        { ...typography.h2, color: colors.gray[900], minWidth: 60, textAlign: 'center' },
-  resumCard:      { margin: spacing.screenH, backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], ...shadows.sm, gap: spacing[3] },
+  resumCard:      { margin: spacing.screenH, backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], ...surfaces.card, gap: spacing[3] },
   resumRow:       { flexDirection: 'row', justifyContent: 'space-around' },
   resumItem:      { alignItems: 'center', gap: 2 },
   resumNum:       { ...typography.h2, color: colors.gray[900] },
@@ -272,7 +273,7 @@ const styles = StyleSheet.create({
   catHeader:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   catLabel:       { ...typography.label, color: colors.gray[500] },
   catTotal:       { ...typography.caption, color: colors.gray[500] },
-  catCard:        { backgroundColor: colors.white, borderRadius: radius.md, ...shadows.sm, overflow: 'hidden' },
+  catCard:        { backgroundColor: colors.white, borderRadius: radius.md, ...surfaces.card, overflow: 'hidden' },
   partidaRow:     { flexDirection: 'row', alignItems: 'center', padding: spacing[4], gap: spacing[3] },
   partidaConcepte:{ ...typography.body, color: colors.gray[800], fontWeight: '600' },
   partidaImport:  { ...typography.caption, color: colors.gray[400], marginTop: 2 },
@@ -281,13 +282,11 @@ const styles = StyleSheet.create({
   partidaActions:   { flexDirection: 'row', gap: spacing[1] },
   actionBtn:        { fontSize: 13 },
   editConcepte:     { ...typography.body, color: colors.gray[600], textAlign: 'center' },
-  fab:            { position: 'absolute', bottom: spacing[6], right: spacing.screenH, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primary[600], justifyContent: 'center', alignItems: 'center', ...shadows.lg },
-  fabText:        { color: colors.white, fontSize: 28, fontWeight: '300', lineHeight: 32 },
-  modalOverlay:   { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modal:          { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing[5], gap: spacing[3] },
+  modalOverlay:   { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
+  modal:          { backgroundColor: colors.white, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing[5], gap: spacing[3] },
   modalTitle:     { ...typography.h2, color: colors.gray[900], textAlign: 'center' },
   modalLabel:     { ...typography.label, color: colors.gray[500] },
-  catBtn:         { paddingHorizontal: spacing[3], paddingVertical: spacing[2], borderRadius: radius.full, backgroundColor: colors.gray[100] },
+  catBtn:         { paddingHorizontal: spacing[3], paddingVertical: spacing[2], borderRadius: radius.xs, backgroundColor: colors.gray[100] },
   catBtnActive:   { backgroundColor: colors.primary[600] },
   catBtnText:     { ...typography.caption, color: colors.gray[600], fontWeight: '600' },
   catBtnTextActive:{ color: colors.white },

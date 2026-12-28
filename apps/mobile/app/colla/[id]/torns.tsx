@@ -1,16 +1,21 @@
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, Alert } from 'react-native'
-import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router'
+import { View, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native'
+import { useLocalSearchParams, useFocusEffect } from 'expo-router'
 import { useState, useCallback } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { supabase } from '@/lib/supabase'
+import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
 import { setmanaDeData } from '@lacolla/shared'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, shadows, surfaces } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
+import { Button, IconButton } from '@/components/ui/Button'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon } from '@/components/ui/Icon'
+import { IconText } from '@/components/ui/IconText'
+import { ScreenHeader } from '@/components/ui/ScreenHeader'
 
 type ViewMode = 'list' | 'config'
 type Periodicitat = 'setmanal' | 'quinzenal' | 'mensual'
@@ -35,7 +40,6 @@ function uuidv4(): string {
 
 export default function TornsScreen() {
   const { id: collaId } = useLocalSearchParams<{ id: string }>()
-  const router = useRouter()
   const { isComissioActiva } = useCollaStore()
   const [viewMode, setViewMode] = useState<ViewMode>('list')
   const [torns, setTorns] = useState<any[]>([])
@@ -55,7 +59,7 @@ export default function TornsScreen() {
 
   async function loadTorns() {
     setLoading(true)
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getUsuari()
     setUserId(user?.id ?? null)
 
     const oneMonthAgo = new Date(); oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1)
@@ -250,13 +254,7 @@ export default function TornsScreen() {
   if (viewMode === 'config') {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => setViewMode('list')}>
-            <Text style={styles.backText}>←</Text>
-          </TouchableOpacity>
-          <Text style={styles.title}>Configurar torns</Text>
-          <View style={{ width: 36 }} />
-        </View>
+        <ScreenHeader title="Configurar torns" onBack={() => setViewMode('list')} />
 
         {configLoading ? (
           <ActivityIndicator color={colors.primary[600]} style={{ marginTop: spacing[8] }} />
@@ -267,7 +265,7 @@ export default function TornsScreen() {
             <Text style={styles.sectionLabel}>Freqüència de rotació</Text>
             <View style={styles.optionRow}>
               {(Object.entries(PERIOD_LABELS) as [Periodicitat, string][]).map(([key, label]) => (
-                <TouchableOpacity
+                <Tap
                   key={key}
                   style={[styles.optionBtn, periodicitat === key && styles.optionBtnActive]}
                   onPress={() => setPeriodicitat(key)}
@@ -275,7 +273,7 @@ export default function TornsScreen() {
                   <Text style={[styles.optionText, periodicitat === key && styles.optionTextActive]}>
                     {label}
                   </Text>
-                </TouchableOpacity>
+                </Tap>
               ))}
             </View>
 
@@ -307,9 +305,9 @@ export default function TornsScreen() {
                         {grup.membres.length}/{totalMembres} membres
                       </Text>
                       {grups.length > 1 && (
-                        <TouchableOpacity onPress={() => removeGrup(grup.id)} hitSlop={8}>
-                          <Text style={styles.grupDeleteIcon}>🗑</Text>
-                        </TouchableOpacity>
+                        <Tap onPress={() => removeGrup(grup.id)} hitSlop={8}>
+                          <Icon name="trash" size={16} color={colors.gray[400]} />
+                        </Tap>
                       )}
                     </View>
                   </View>
@@ -319,7 +317,7 @@ export default function TornsScreen() {
                       const uid = m.user_id
                       const isIn = grup.membres.includes(uid)
                       return (
-                        <TouchableOpacity
+                        <Tap
                           key={uid}
                           style={[styles.membreChip, isIn && styles.membreChipActive]}
                           onPress={() => toggleGrupMembre(grup.id, uid)}
@@ -335,8 +333,8 @@ export default function TornsScreen() {
                           >
                             {m.profiles?.nom}
                           </Text>
-                          {isIn && <Text style={styles.membreChipCheck}>✓</Text>}
-                        </TouchableOpacity>
+                          {isIn && <Icon name="check" size={11} color={colors.primary[600]} />}
+                        </Tap>
                       )
                     })}
                   </View>
@@ -344,12 +342,12 @@ export default function TornsScreen() {
               )
             })}
 
-            <TouchableOpacity style={styles.addGrupBtn} onPress={addGrup}>
+            <Tap style={styles.addGrupBtn} onPress={addGrup}>
               <Text style={styles.addGrupText}>+ Afegir grup</Text>
-            </TouchableOpacity>
+            </Tap>
 
             <Button
-              label="Guardar i generar torns 🔄"
+              label="Guardar i generar torns"
               size="lg"
               loading={saving}
               onPress={handleSaveConfig}
@@ -372,19 +370,7 @@ export default function TornsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text style={styles.backText}>←</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>Torns de neteja</Text>
-        {isComissioActiva() ? (
-          <TouchableOpacity onPress={openConfig} hitSlop={8} style={styles.configIconBtn}>
-            <Text style={styles.configIconText}>⚙️</Text>
-          </TouchableOpacity>
-        ) : (
-          <View style={{ width: 36 }} />
-        )}
-      </View>
+      <ScreenHeader title="Torns de neteja" right={isComissioActiva() ? <IconButton icon="gear-six" label="Configurar torns" onPress={openConfig} /> : undefined} />
 
       {loading ? (
         <ActivityIndicator color={colors.primary[600]} style={{ marginTop: spacing[8] }} />
@@ -394,9 +380,9 @@ export default function TornsScreen() {
             <View style={[styles.tornActualCard, isMyTorn && styles.tornActualCardMe]}>
               <View style={styles.tornActualHeader}>
                 <Text style={styles.tornActualLabel}>
-                  {isMyTorn ? '⭐ Et toca a tu!' : 'Torn d\'aquesta setmana'}
+                  {isMyTorn ? 'Et toca a tu' : 'Torn d\'aquesta setmana'}
                 </Text>
-                {tornActual.estat === 'fet' && <Badge label="Fet ✓" variant="success" size="sm" />}
+                {tornActual.estat === 'fet' && <Badge label="Fet" variant="success" size="sm" />}
               </View>
               <Text style={styles.tornActualDates}>
                 {new Date(tornActual.data_inici + 'T00:00:00').toLocaleDateString('ca-ES', { day: 'numeric', month: 'short' })} –{' '}
@@ -411,9 +397,9 @@ export default function TornsScreen() {
                 ))}
               </View>
               {tornActual.estat !== 'fet' && (
-                <TouchableOpacity style={styles.tornActionBtn} onPress={() => marcarFet(tornActual.id)}>
-                  <Text style={styles.tornActionText}>✓ Marcar com a fet</Text>
-                </TouchableOpacity>
+                <Tap style={styles.tornActionBtn} onPress={() => marcarFet(tornActual.id)}>
+                  <IconText icon="check" style={styles.tornActionText}>Marcar com a fet</IconText>
+                </Tap>
               )}
             </View>
           ) : (
@@ -425,7 +411,7 @@ export default function TornsScreen() {
           <Text style={styles.sectionTitle}>Calendari de torns</Text>
 
           {torns.length === 0 ? (
-            <EmptyState icon="🧹" title="Cap torn configurat" subtitle="Prem ⚙️ per configurar la rotació" />
+            <EmptyState icon="broom" title="Cap torn configurat" subtitle="Configura la rotació amb la roda de dalt" />
           ) : (
             <View style={styles.tornsList}>
               {torns.map(t => {
@@ -452,7 +438,7 @@ export default function TornsScreen() {
                       ))}
                     </View>
                     <Badge
-                      label={t.estat === 'fet' ? 'Fet ✓' : esMyTorn ? '⭐ Tu' : 'Pendent'}
+                      label={t.estat === 'fet' ? 'Fet' : esMyTorn ? 'Tu' : 'Pendent'}
                       variant={t.estat === 'fet' ? 'success' : esMyTorn ? 'primary' : 'warning'}
                       size="sm"
                     />
@@ -491,7 +477,7 @@ const styles = StyleSheet.create({
   noTornText:        { ...typography.body, color: colors.gray[500] },
   configIconBtn:  { width: 36, alignItems: 'flex-end' },
   configIconText: { fontSize: 20 },
-  sectionTitle:   { ...typography.h3, color: colors.gray[700] },
+  sectionTitle:   { ...typography.h2, color: colors.gray[900] },
   tornsList:            { backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.gray[100] },
   tornRow:              { flexDirection: 'row', alignItems: 'center', padding: spacing[3], gap: spacing[3], borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
   tornRowCurrent:       { backgroundColor: 'rgba(99,102,241,0.06)' },
@@ -512,7 +498,7 @@ const styles = StyleSheet.create({
   optionText:         { ...typography.bodySm, color: colors.gray[500], fontWeight: '600' },
   optionTextActive:   { color: colors.primary[600] },
 
-  grupCard:         { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], gap: spacing[3], ...shadows.sm },
+  grupCard:         { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], gap: spacing[3], ...surfaces.card },
   grupCardHeader:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   grupTitol:        { ...typography.h3, color: colors.gray[900] },
   grupHeaderRight:  { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
@@ -520,7 +506,7 @@ const styles = StyleSheet.create({
   grupDeleteIcon:   { fontSize: 16, color: colors.gray[400] },
 
   grupMembres:         { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
-  membreChip:          { flexDirection: 'row', alignItems: 'center', gap: spacing[1], paddingHorizontal: spacing[2], paddingVertical: 6, borderRadius: radius.full, backgroundColor: colors.gray[100], borderWidth: 1.5, borderColor: 'transparent' },
+  membreChip:          { flexDirection: 'row', alignItems: 'center', gap: spacing[1], paddingHorizontal: spacing[2], paddingVertical: 6, borderRadius: radius.xs, backgroundColor: colors.gray[100], borderWidth: 1.5, borderColor: 'transparent' },
   membreChipActive:    { backgroundColor: colors.primary[50], borderColor: colors.primary[500] },
   membreChipText:      { ...typography.caption, color: colors.gray[600], fontWeight: '600', maxWidth: 80 },
   membreChipTextActive:{ color: colors.primary[700] },

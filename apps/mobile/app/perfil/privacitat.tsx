@@ -1,12 +1,13 @@
-import { View, Text, ScrollView, Switch, StyleSheet, Alert } from 'react-native'
+import { View, ScrollView, Switch, StyleSheet, Alert } from 'react-native'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { supabase } from '@/lib/supabase'
+import { getUsuari, supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/auth'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { Button } from '@/components/ui/Button'
+import { Text } from '@/components/ui/Text'
 
 export default function PrivacitatScreen() {
   const router = useRouter()
@@ -27,7 +28,7 @@ export default function PrivacitatScreen() {
 
   async function handleSave() {
     setSaving(true)
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getUsuari()
     if (!user) return
 
     const { error } = await supabase.from('profiles').update({
@@ -83,7 +84,7 @@ export default function PrivacitatScreen() {
                 <Switch
                   value={row.value}
                   onValueChange={row.onChange}
-                  trackColor={{ true: colors.primary[600] }}
+                  trackColor={{ true: colors.primary[600], false: colors.gray[300] }} thumbColor={colors.white}
                 />
               </View>
               {idx < rows.length - 1 && <View style={styles.divider} />}
@@ -108,7 +109,7 @@ const styles = StyleSheet.create({
   safe:         { flex: 1, backgroundColor: colors.gray[50] },
   content:      { padding: spacing.screenH, gap: spacing[3] },
   sectionTitle: { ...typography.label, color: colors.gray[500] },
-  card:         { backgroundColor: colors.white, borderRadius: radius.md, ...shadows.sm, overflow: 'hidden' },
+  card:         { backgroundColor: colors.white, borderRadius: radius.md, ...surfaces.card, overflow: 'hidden' },
   row:          { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing[4], paddingVertical: spacing[4], gap: spacing[3] },
   rowText:      { flex: 1 },
   rowLabel:     { ...typography.body, color: colors.gray[800], fontWeight: '600' },

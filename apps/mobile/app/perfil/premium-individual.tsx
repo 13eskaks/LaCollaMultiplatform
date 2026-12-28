@@ -1,17 +1,21 @@
 import React, { useState } from 'react'
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native'
+import { View, ScrollView, StyleSheet } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius } from '@/theme'
 import { Button } from '@/components/ui/Button'
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon, type IconName } from '@/components/ui/Icon'
+import { IconText } from '@/components/ui/IconText'
 
-const BENEFICIS = [
-  { icon: '🚫', text: 'Sense publicitat' },
-  { icon: '📊', text: 'Estadístiques avançades' },
-  { icon: '🗂', text: 'Arxiu il·limitat de fotos' },
-  { icon: '👥', text: 'Fins a 5 colles simultànies' },
-  { icon: '⚡', text: 'Funcions prioritàries' },
-  { icon: '📧', text: 'Suport prioritari' },
+const BENEFICIS: { icon: IconName; text: string }[] = [
+  { icon: 'prohibit', text: 'Sense publicitat' },
+  { icon: 'chart-bar', text: 'Estadístiques avançades' },
+  { icon: 'folders', text: 'Arxiu il·limitat de fotos' },
+  { icon: 'users-three', text: 'Fins a 5 colles simultànies' },
+  { icon: 'lightning', text: 'Funcions prioritàries' },
+  { icon: 'envelope-simple', text: 'Suport prioritari' },
 ]
 
 export default function PremiumIndividualScreen() {
@@ -21,15 +25,15 @@ export default function PremiumIndividualScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
-          <Text style={styles.closeBtnText}>✕</Text>
-        </TouchableOpacity>
+        <Tap onPress={() => router.back()} style={styles.closeBtn}>
+          <Icon name="x" size={14} color={colors.gray[600]} />
+        </Tap>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* Hero */}
         <View style={styles.hero}>
-          <Text style={styles.heroIcon}>⭐</Text>
+          <Icon name="star" size={64} color={colors.gold[500]} />
           <Text style={styles.heroTitle}>LaColla Premium</Text>
           <Text style={styles.heroSub}>La teua colla, sense límits ni interrupcions</Text>
         </View>
@@ -40,7 +44,7 @@ export default function PremiumIndividualScreen() {
             { key: 'mensual', label: 'Mensual', preu: '4,99€/mes', badge: null },
             { key: 'anual', label: 'Anual', preu: '39,99€/any', badge: '-33%' },
           ] as const).map(pla => (
-            <TouchableOpacity
+            <Tap
               key={pla.key}
               style={[styles.planCard, selected === pla.key && styles.planCardActive]}
               onPress={() => setSelected(pla.key)}
@@ -52,19 +56,19 @@ export default function PremiumIndividualScreen() {
               )}
               <Text style={[styles.planLabel, selected === pla.key && styles.planLabelActive]}>{pla.label}</Text>
               <Text style={[styles.planPreu, selected === pla.key && styles.planPreuActive]}>{pla.preu}</Text>
-            </TouchableOpacity>
+            </Tap>
           ))}
         </View>
 
         {selected === 'anual' && (
-          <Text style={styles.savings}>🎉 Estalvia 20€ a l'any respecte al pla mensual</Text>
+          <IconText icon="confetti" style={styles.savings}>Estalvia 20€ a l'any respecte al pla mensual</IconText>
         )}
 
         {/* Beneficis */}
         <View style={styles.beneficis}>
           {BENEFICIS.map(b => (
             <View key={b.text} style={styles.beneficiRow}>
-              <Text style={styles.beneficiIcon}>{b.icon}</Text>
+              <Icon name={b.icon} size={24} color={colors.primary[600]} />
               <Text style={styles.beneficiText}>{b.text}</Text>
             </View>
           ))}
@@ -84,9 +88,9 @@ export default function PremiumIndividualScreen() {
           Renova automàticament cada {selected === 'mensual' ? 'mes' : 'any'}
         </Text>
 
-        <TouchableOpacity>
+        <Tap>
           <Text style={styles.restore}>Restaurar compra</Text>
-        </TouchableOpacity>
+        </Tap>
 
         <View style={{ height: spacing[8] }} />
       </ScrollView>
@@ -97,7 +101,7 @@ export default function PremiumIndividualScreen() {
 const styles = StyleSheet.create({
   safe:            { flex: 1, backgroundColor: colors.white },
   header:          { paddingHorizontal: spacing.screenH, paddingTop: spacing[3], alignItems: 'flex-end' },
-  closeBtn:        { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.gray[100], justifyContent: 'center', alignItems: 'center' },
+  closeBtn:        { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.gray[100], justifyContent: 'center', alignItems: 'center' },
   closeBtnText:    { fontSize: 14, color: colors.gray[600] },
   content:         { paddingHorizontal: spacing.screenH, gap: spacing[5] },
   hero:            { alignItems: 'center', gap: spacing[2], paddingTop: spacing[4] },

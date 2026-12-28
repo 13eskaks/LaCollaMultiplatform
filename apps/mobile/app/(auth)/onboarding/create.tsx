@@ -1,16 +1,22 @@
 import { useState } from 'react'
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Switch, Share, Image, ActivityIndicator, Alert } from 'react-native'
+import { View, ScrollView, StyleSheet, Switch, Share, Alert } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
 import { useRouter } from 'expo-router'
 import * as ImagePicker from 'expo-image-picker'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { supabase } from '@/lib/supabase'
+import { getUsuari, supabase } from '@/lib/supabase'
+import { uuid } from '@/lib/uuid'
+import { pujaImatge } from '@/lib/upload'
 import { useCollaStore } from '@/stores/colla'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { CityInput } from '@/components/ui/CityInput'
 import { YearPicker } from '@/components/ui/YearPicker'
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Image } from '@/components/ui/Image'
+import { IconText } from '@/components/ui/IconText'
 
 const COMARQUES = [
   'L\'Alacantí','L\'Alcalatén','L\'Alt Maestrat','L\'Alt Millars','L\'Alt Palància','L\'Alt Vinalopó',
@@ -20,13 +26,6 @@ const COMARQUES = [
   'El Rincón de Ademuz','La Serranía','La Vall d\'Albaida','El Vinalopó Mitjà','El Camp de Morvedre',
   'El Camp de Túria','L\'Horta Nord','L\'Horta Oest','L\'Horta Sud','València',
 ]
-
-function randomUUID(): string {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
-    const r = Math.random() * 16 | 0
-    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16)
-  })
-}
 
 function StepIndicator({ current, total }: { current: number; total: number }) {
   return (
@@ -95,11 +94,11 @@ export default function CreateCollaScreen() {
   async function handleCreate() {
     setLoading(true)
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getUsuari()
       if (!user) return
 
       // Generem l'ID al client per evitar problemes de RLS en el RETURNING
-      const collaId = randomUUID()
+      const collaId = uuid()
       const slug = nom.trim().toLowerCase()
         .normalize('NFD').replace(/[̀-ͯ]/g, '')
         .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -136,18 +135,18 @@ export default function CreateCollaScreen() {
       })
       if (configRes.error) throw configRes.error
 
-      // Pujar imatges si n'hi ha
-      if (avatarUri) {
-        const ext = avatarUri.split('.').pop()
-        const path = `${collaId}/avatar.${ext}`
-        const blob = await (await fetch(avatarUri)).blob()
-        await supabase.storage.from('colles').upload(path, blob, { upsert: true })
-        const { data: { publicUrl } } = supabase.storage.from('colles').getPublicUrl(path)
-        await supabase.from('colles').update({ avatar_url: publicUrl }).eq('id', collaId)
+      // Si una foto falla, la colla ja està creada: es pot tornar a provar des de la configuració
+      const fotos: Record<string, string> = {}
+      try {
+        if (avatarUri) fotos.avatar_url = await pujaImatge('colla-fotos', `${collaId}/avatar`, avatarUri)
+        if (portadaUri) fotos.portada_url = await pujaImatge('colla-fotos', `${collaId}/portada`, portadaUri)
+      } catch {
+        Alert.alert('No s\'ha pogut pujar la foto', 'La colla ja està creada. Pots afegir-la més tard a Configuració.')
       }
+      if (Object.keys(fotos).length) await supabase.from('colles').update(fotos).eq('id', collaId)
 
-      await loadColles()
-      router.replace('/(tabs)/' as any)
+      setCollaId(collaId)
+      setStep(3)
     } catch (e: any) {
       setErrors({ general: e.message })
     } finally {
@@ -176,39 +175,24 @@ export default function CreateCollaScreen() {
       <Text style={styles.stepSubtitle}>Podeu afegir-les més tard si voleu</Text>
       <View style={styles.stepForm}>
         <Text style={styles.imgLabel}>Foto de perfil (circular)</Text>
-        <TouchableOpacity style={styles.imgPicker} onPress={() => pickImage('avatar')}>
+        <Tap style={styles.imgPicker} onPress={() => pickImage('avatar')}>
           {avatarUri
             ? <Image source={{ uri: avatarUri }} style={styles.avatarPreview} />
-            : <Text style={styles.imgPickerText}>📷 Tocar per seleccionar</Text>
+            : <IconText icon="camera" style={styles.imgPickerText}>Tocar per seleccionar</IconText>
           }
-        </TouchableOpacity>
+        </Tap>
         <Text style={styles.imgLabel}>Foto de portada (16:9, opcional)</Text>
-        <TouchableOpacity style={[styles.imgPicker, styles.portadaPicker]} onPress={() => pickImage('portada')}>
+        <Tap style={[styles.imgPicker, styles.portadaPicker]} onPress={() => pickImage('portada')}>
           {portadaUri
             ? <Image source={{ uri: portadaUri }} style={styles.portadaPreview} />
-            : <Text style={styles.imgPickerText}>📷 Tocar per seleccionar</Text>
+            : <IconText icon="camera" style={styles.imgPickerText}>Tocar per seleccionar</IconText>
           }
-        </TouchableOpacity>
+        </Tap>
       </View>
     </ScrollView>,
 
     // PAS 3
-    <View key="3" style={styles.stepScroll}>
-      <Text style={styles.stepTitle}>Convida membres 🎉</Text>
-      <Text style={styles.stepSubtitle}>Comparteix el link per convidar els primers membres</Text>
-      <View style={[styles.linkBox, { marginTop: spacing[6] }]}>
-        <Text style={styles.linkUrl}>{inviteLink}</Text>
-      </View>
-      <View style={styles.shareActions}>
-        <Button label="📋 Copiar link" variant="secondary" size="md" style={{ flex: 1 }}
-          onPress={async () => { await Clipboard.setStringAsync(inviteLink); Alert.alert('✓ Copiat!', 'L\'enllaç ha sigut copiat al porta-retalls') }} />
-        <Button label="🔗 Compartir" size="md" style={{ flex: 1 }}
-          onPress={() => Share.share({ message: `Uneix-te a la nostra colla a LaColla: ${inviteLink}` })} />
-      </View>
-    </View>,
-
-    // PAS 4
-    <ScrollView key="4" contentContainerStyle={styles.stepScroll}>
+    <ScrollView key="3" contentContainerStyle={styles.stepScroll}>
       <Text style={styles.stepTitle}>Configuració</Text>
       <View style={styles.stepForm}>
         {[
@@ -217,51 +201,66 @@ export default function CreateCollaScreen() {
         ].map(({ label, value, onChange }) => (
           <View key={label} style={styles.toggle}>
             <Text style={styles.toggleLabel}>{label}</Text>
-            <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary[600] }} />
+            <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary[600], false: colors.gray[300] }} thumbColor={colors.white} />
           </View>
         ))}
 
         <Text style={styles.configLabel}>Qui pot crear events</Text>
         <View style={styles.segmented}>
           {(['membres', 'comissio'] as const).map(opt => (
-            <TouchableOpacity key={opt} style={[styles.segBtn, quiCreaEvents === opt && styles.segBtnActive]} onPress={() => setQuiCreaEvents(opt)}>
+            <Tap key={opt} style={[styles.segBtn, quiCreaEvents === opt && styles.segBtnActive]} onPress={() => setQuiCreaEvents(opt)}>
               <Text style={[styles.segBtnText, quiCreaEvents === opt && styles.segBtnTextActive]}>
                 {opt === 'membres' ? 'Tots els membres' : 'Només comissió'}
               </Text>
-            </TouchableOpacity>
+            </Tap>
           ))}
         </View>
 
         <Text style={styles.configLabel}>Qui pot crear votacions</Text>
         <View style={styles.segmented}>
           {(['membres', 'comissio'] as const).map(opt => (
-            <TouchableOpacity key={opt} style={[styles.segBtn, quiCreaVotacions === opt && styles.segBtnActive]} onPress={() => setQuiCreaVotacions(opt)}>
+            <Tap key={opt} style={[styles.segBtn, quiCreaVotacions === opt && styles.segBtnActive]} onPress={() => setQuiCreaVotacions(opt)}>
               <Text style={[styles.segBtnText, quiCreaVotacions === opt && styles.segBtnTextActive]}>
                 {opt === 'membres' ? 'Tots els membres' : 'Només comissió'}
               </Text>
-            </TouchableOpacity>
+            </Tap>
           ))}
         </View>
       </View>
     </ScrollView>,
+    // PAS 4 — la colla ja existeix, i l'enllaç també
+    <View key="4" style={styles.stepScroll}>
+      <Text style={styles.stepTitle}>Convida membres</Text>
+      <Text style={styles.stepSubtitle}>Comparteix el link per convidar els primers membres</Text>
+      <View style={[styles.linkBox, { marginTop: spacing[6] }]}>
+        <Text style={styles.linkUrl}>{inviteLink}</Text>
+      </View>
+      <View style={styles.shareActions}>
+        <Button icon="clipboard-text" label="Copiar link" variant="secondary" size="md" style={{ flex: 1 }}
+          onPress={async () => { await Clipboard.setStringAsync(inviteLink); Alert.alert('Copiat', 'L\'enllaç ha sigut copiat al porta-retalls') }} />
+        <Button icon="link" label="Compartir" size="md" style={{ flex: 1 }}
+          onPress={() => Share.share({ message: `Uneix-te a la nostra colla a LaColla: ${inviteLink}` })} />
+      </View>
+    </View>,
+
   ]
 
-  function handleNext() {
+  async function handleNext() {
     if (step === 0 && !validateStep1()) return
-    if (step === 1) { handleCreate(); return }
-    if (step === steps.length - 1) { router.replace('/(tabs)/' as any); return }
+    if (step === 2) { handleCreate(); return }
+    if (step === 3) { await loadColles(); router.replace('/(tabs)/' as any); return }
     setStep(s => s + 1)
   }
 
-  const btnLabel = step === 1 ? (loading ? 'Creant...' : 'Crear la colla! 🎉') : step === steps.length - 1 ? 'Anar a la colla' : 'Continuar'
+  const btnLabel = step === 2 ? 'Crear la colla' : step === 3 ? 'Anar a la colla' : 'Continuar'
 
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.header}>
-        {step > 0 && step < 2 && (
-          <TouchableOpacity onPress={() => setStep(s => s - 1)}>
-            <Text style={styles.backText}>← Enrere</Text>
-          </TouchableOpacity>
+        {step > 0 && step < 3 && (
+          <Tap onPress={() => setStep(s => s - 1)}>
+            <IconText icon="arrow-left" style={styles.backText}>Enrere</IconText>
+          </Tap>
         )}
         <Text style={styles.progress}>Pas {step + 1} de {steps.length}</Text>
       </View>
@@ -271,9 +270,6 @@ export default function CreateCollaScreen() {
       <View style={{ flex: 1 }}>{steps[step]}</View>
 
       <View style={styles.footer}>
-        {step === 2 && (
-          <Button label="Ometre per ara" variant="ghost" onPress={() => setStep(3)} style={styles.skipBtn} />
-        )}
         <Button
           label={btnLabel}
           size="lg"
@@ -310,10 +306,9 @@ const styles = StyleSheet.create({
   configLabel:    { ...typography.label, color: colors.gray[700], marginTop: spacing[4], marginBottom: spacing[2] },
   segmented:      { flexDirection: 'row', backgroundColor: colors.gray[100], borderRadius: radius.sm, padding: 3 },
   segBtn:         { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: radius.xs },
-  segBtnActive:   { backgroundColor: colors.white, ...shadows.sm },
+  segBtnActive:   { backgroundColor: colors.white, ...surfaces.card },
   segBtnText:     { fontSize: 13, color: colors.gray[500] },
   segBtnTextActive:{ color: colors.gray[900], fontWeight: '600' },
   footer:         { paddingHorizontal: spacing.screenH, paddingBottom: spacing[6], gap: spacing[3] },
-  skipBtn:        { width: '100%' },
   nextBtn:        { width: '100%' },
 })

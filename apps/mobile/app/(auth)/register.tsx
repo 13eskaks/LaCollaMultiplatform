@@ -1,11 +1,14 @@
 import { useState } from 'react'
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native'
+import { View, ScrollView, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { supabase } from '@/lib/supabase'
 import { colors, typography, spacing, radius } from '@/theme'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { IconText } from '@/components/ui/IconText'
 
 export default function RegisterScreen() {
   const router = useRouter()
@@ -52,12 +55,12 @@ export default function RegisterScreen() {
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <TouchableOpacity style={styles.back} onPress={() => router.back()}>
-            <Text style={styles.backText}>← Tornar</Text>
-          </TouchableOpacity>
+          <Tap style={styles.back} onPress={() => router.back()}>
+            <IconText icon="arrow-left" style={styles.backText}>Tornar</IconText>
+          </Tap>
 
           <Text style={styles.title}>Crea el teu compte</Text>
-          <Text style={styles.subtitle}>Uneix-te a milers de colles valencianes</Text>
+          <Text style={styles.subtitle}>Un compte per a totes les teues colles</Text>
 
           <View style={styles.form}>
             <Input label="Nom *" value={nom} onChangeText={setNom} placeholder="El teu nom" autoCapitalize="words" error={errors.nom} />
@@ -69,7 +72,8 @@ export default function RegisterScreen() {
               onChangeText={setPassword}
               placeholder="Mínim 8 caràcters"
               secureTextEntry={!showPass}
-              rightIcon={showPass ? '🙈' : '👁️'}
+              rightIcon={showPass ? 'eye-slash' : 'eye'}
+                rightIconLabel={showPass ? 'Amaga la contrasenya' : 'Mostra la contrasenya'}
               onRightIconPress={() => setShowPass(!showPass)}
               error={errors.password}
             />
@@ -92,9 +96,9 @@ export default function RegisterScreen() {
 
           <View style={styles.footer}>
             <Text style={styles.footerText}>Ja tens compte? </Text>
-            <TouchableOpacity onPress={() => router.replace('/(auth)/login')}>
+            <Tap onPress={() => router.replace('/(auth)/login')}>
               <Text style={styles.footerLink}>Inicia sessió</Text>
-            </TouchableOpacity>
+            </Tap>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

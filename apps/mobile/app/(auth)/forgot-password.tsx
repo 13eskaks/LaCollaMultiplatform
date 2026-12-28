@@ -1,11 +1,15 @@
 import { useState } from 'react'
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native'
+import { View, StyleSheet } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { supabase } from '@/lib/supabase'
-import { colors, typography, spacing, radius } from '@/theme'
+import { colors, typography, spacing } from '@/theme'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon } from '@/components/ui/Icon'
+import { IconText } from '@/components/ui/IconText'
 
 export default function ForgotPasswordScreen() {
   const router = useRouter()
@@ -31,20 +35,20 @@ export default function ForgotPasswordScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <TouchableOpacity style={styles.back} onPress={() => router.back()}>
-        <Text style={styles.backText}>← Tornar</Text>
-      </TouchableOpacity>
+      <Tap style={styles.back} onPress={() => router.back()}>
+        <IconText icon="arrow-left" style={styles.backText}>Tornar</IconText>
+      </Tap>
 
       {sent ? (
         <View style={styles.success}>
-          <Text style={styles.successIcon}>📬</Text>
+          <Icon name="envelope-open" size={64} color={colors.gray[600]} />
           <Text style={styles.successTitle}>Correu enviat!</Text>
           <Text style={styles.successText}>T'hem enviat un link de recuperació a <Text style={{ fontWeight: '600' }}>{email}</Text>. Comprova la safata d'entrada.</Text>
           <Button label="Tornar a l'inici" onPress={() => router.replace('/(auth)/login')} style={{ marginTop: spacing[6] }} />
         </View>
       ) : (
         <View style={styles.content}>
-          <Text style={styles.icon}>🔑</Text>
+          <Icon name="key" size={48} color={colors.primary[600]} />
           <Text style={styles.title}>Recupera la contrasenya</Text>
           <Text style={styles.subtitle}>Introdueix el teu email i t'enviarem un link per restablir-la</Text>
 

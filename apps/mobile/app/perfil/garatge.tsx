@@ -1,12 +1,15 @@
 import { useState, useEffect } from 'react'
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Modal, TextInput, Alert, ActivityIndicator } from 'react-native'
+import { View, ScrollView, StyleSheet, Modal, Alert, ActivityIndicator } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { useRouter } from 'expo-router'
-import { Ionicons } from '@expo/vector-icons'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/auth'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { Button } from '@/components/ui/Button'
+import { Text, TextInput } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon } from '@/components/ui/Icon'
+import { ScreenHeader } from '@/components/ui/ScreenHeader'
+import { EmptyState } from '@/components/ui/EmptyState'
 
 const CAR_PALETTE = ['#3b82f6', '#ef4444', '#22c55e', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#f97316']
 
@@ -18,7 +21,6 @@ type GarageEntry = {
 }
 
 export default function GaratgeScreen() {
-  const router = useRouter()
   const { profile } = useAuthStore()
   const [cars, setCars] = useState<GarageEntry[]>([])
   const [loading, setLoading] = useState(true)
@@ -81,36 +83,23 @@ export default function GaratgeScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={24} color={colors.gray[700]} />
-        </TouchableOpacity>
-        <Text style={styles.topTitle}>El meu garatge 🚗</Text>
-        <TouchableOpacity style={styles.addBtn} onPress={openAdd}>
-          <Text style={styles.addBtnText}>+ Afegir</Text>
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader title="El meu garatge" rightAction={{ icon: 'plus', label: 'Afegir', onPress: openAdd }} />
 
       <ScrollView contentContainerStyle={styles.list}>
         {loading ? (
           <ActivityIndicator color={colors.primary[600]} style={{ marginTop: spacing[8] }} />
         ) : cars.length === 0 ? (
-          <View style={styles.empty}>
-            <Text style={styles.emptyEmoji}>🚗</Text>
-            <Text style={styles.emptyTitle}>Cap cotxe desat</Text>
-            <Text style={styles.emptySub}>Desa els teus cotxes per afegir-los ràpidament als events</Text>
-            <Button label="Afegir primer cotxe" size="md" onPress={openAdd} style={{ marginTop: spacing[4] }} />
-          </View>
+          <EmptyState icon="car-profile" title="Cap cotxe desat" subtitle="Desa els teus cotxes per a afegir-los de pressa als events" actionLabel="Afegir cotxe" onAction={openAdd} />
         ) : (
           cars.map(car => (
             <View key={car.id} style={[styles.card, { borderLeftColor: car.color, borderLeftWidth: 5 }]}>
               <View style={styles.cardInfo}>
                 <Text style={styles.carModel}>{car.model || 'Cotxe sense nom'}</Text>
-                <Text style={styles.carMeta}>{car.places_totals} places · <Text style={{ color: car.color }}>●</Text></Text>
+                <Text style={styles.carMeta}>{car.places_totals} places</Text>
               </View>
-              <TouchableOpacity onPress={() => handleDelete(car.id)} style={styles.deleteBtn}>
-                <Ionicons name="trash-outline" size={18} color={colors.danger[400]} />
-              </TouchableOpacity>
+              <Tap onPress={() => handleDelete(car.id)} style={styles.deleteBtn}>
+                <Icon name="trash" size={18} color={colors.danger[400]} />
+              </Tap>
             </View>
           ))
         )}
@@ -136,9 +125,9 @@ export default function GaratgeScreen() {
               <Text style={styles.fieldLabel}>Places per a passatgers</Text>
               <View style={styles.row}>
                 {[1, 2, 3, 4, 5, 6].map(n => (
-                  <TouchableOpacity key={n} style={[styles.placeBtn, places === n && styles.placeBtnOn]} onPress={() => setPlaces(n)}>
+                  <Tap key={n} style={[styles.placeBtn, places === n && styles.placeBtnOn]} onPress={() => setPlaces(n)}>
                     <Text style={[styles.placeBtnTxt, places === n && styles.placeBtnTxtOn]}>{n}</Text>
-                  </TouchableOpacity>
+                  </Tap>
                 ))}
               </View>
             </View>
@@ -147,7 +136,7 @@ export default function GaratgeScreen() {
               <Text style={styles.fieldLabel}>Color</Text>
               <View style={styles.row}>
                 {CAR_PALETTE.map(col => (
-                  <TouchableOpacity key={col} style={[styles.colorDot, { backgroundColor: col }, color === col && styles.colorDotOn]} onPress={() => setColor(col)} />
+                  <Tap key={col} style={[styles.colorDot, { backgroundColor: col }, color === col && styles.colorDotOn]} onPress={() => setColor(col)} />
                 ))}
               </View>
             </View>
@@ -168,7 +157,7 @@ const styles = StyleSheet.create({
   topBar:       { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.screenH, paddingVertical: spacing[3], borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
   backBtn:      { marginRight: spacing[2] },
   topTitle:     { ...typography.h3, color: colors.gray[900], flex: 1 },
-  addBtn:       { backgroundColor: colors.primary[600], borderRadius: radius.full, paddingHorizontal: spacing[3], paddingVertical: 6 },
+  addBtn:       { backgroundColor: colors.primary[600], borderRadius: radius.xs, paddingHorizontal: spacing[3], paddingVertical: 6 },
   addBtnText:   { ...typography.caption, color: colors.white, fontWeight: '700' },
 
   list:         { padding: spacing.screenH, gap: spacing[3] },
@@ -177,14 +166,14 @@ const styles = StyleSheet.create({
   emptyTitle:   { ...typography.h3, color: colors.gray[600] },
   emptySub:     { ...typography.bodySm, color: colors.gray[400], textAlign: 'center' },
 
-  card:         { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], flexDirection: 'row', alignItems: 'center', ...shadows.sm },
+  card:         { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], flexDirection: 'row', alignItems: 'center', ...surfaces.card },
   cardInfo:     { flex: 1, gap: 4 },
   carModel:     { ...typography.body, color: colors.gray[900], fontWeight: '600' },
   carMeta:      { ...typography.bodySm, color: colors.gray[500] },
   deleteBtn:    { padding: spacing[2] },
 
-  overlay:      { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modal:        { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing[5], gap: spacing[4] },
+  overlay:      { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
+  modal:        { backgroundColor: colors.white, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing[5], gap: spacing[4] },
   modalTitle:   { ...typography.h2, color: colors.gray[900], textAlign: 'center' },
   field:        { gap: spacing[1] },
   fieldLabel:   { ...typography.label, color: colors.gray[500], marginBottom: spacing[1] },

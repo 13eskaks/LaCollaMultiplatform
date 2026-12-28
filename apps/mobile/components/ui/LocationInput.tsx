@@ -1,7 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native'
+import { View, StyleSheet, ActivityIndicator } from 'react-native'
 import { supabase } from '@/lib/supabase'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius } from '@/theme'
+import { Text, TextInput } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon } from '@/components/ui/Icon'
+import { IconText } from '@/components/ui/IconText'
 
 interface NominatimResult {
   place_id: number
@@ -99,7 +103,7 @@ export function LocationInput({ label, value, onChangeText, onSelect, placeholde
             if (!isSelectingRef.current) setFocused(false)
             isSelectingRef.current = false
           }, 150)}
-          placeholder={placeholder ?? '🔍 Busca una adreça...'}
+          placeholder={placeholder ?? 'Busca una adreça...'}
           placeholderTextColor={colors.gray[400]}
         />
         {searching && (
@@ -112,35 +116,35 @@ export function LocationInput({ label, value, onChangeText, onSelect, placeholde
         <View style={styles.dropdown}>
           {showCollaSection && (
             <>
-              <Text style={styles.sectionHeader}>📌 Llocs de la colla</Text>
+              <IconText icon="push-pin" style={styles.sectionHeader}>Llocs de la colla</IconText>
               {filteredCollaLlocs.map((lloc, idx) => (
-                <TouchableOpacity
+                <Tap
                   key={lloc.id}
                   style={[styles.row, (idx < filteredCollaLlocs.length - 1 || showNominatimSection) && styles.rowBorder]}
                   onPressIn={() => selectSaved(lloc)}
                 >
-                  <Text style={styles.rowPin}>📌</Text>
+                  <Icon name="push-pin" size={14} color={colors.gray[600]} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.rowNom}>{lloc.nom}</Text>
                     {lloc.adreca ? <Text style={styles.rowAdreca} numberOfLines={1}>{lloc.adreca}</Text> : null}
                   </View>
-                </TouchableOpacity>
+                </Tap>
               ))}
             </>
           )}
 
           {showNominatimSection && (
             <>
-              <Text style={styles.sectionHeader}>🔍 Resultats de cerca</Text>
+              <IconText icon="magnifying-glass" style={styles.sectionHeader}>Resultats de cerca</IconText>
               {suggestions.map((item, idx) => (
-                <TouchableOpacity
+                <Tap
                   key={item.place_id}
                   style={[styles.row, idx < suggestions.length - 1 && styles.rowBorder]}
                   onPressIn={() => selectNominatim(item)}
                 >
-                  <Text style={styles.rowPin}>📍</Text>
+                  <Icon name="map-pin" size={14} color={colors.gray[600]} />
                   <Text style={styles.rowText} numberOfLines={2}>{item.display_name}</Text>
-                </TouchableOpacity>
+                </Tap>
               ))}
             </>
           )}
@@ -157,7 +161,7 @@ const styles = StyleSheet.create({
   inputRowError:  { borderColor: '#ef4444' },
   input:          { flex: 1, paddingHorizontal: spacing[3], paddingVertical: spacing[3], ...typography.body, color: colors.gray[900] },
   errorText:      { ...typography.caption, color: '#ef4444' },
-  dropdown:       { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.gray[200], borderRadius: radius.sm, ...shadows.sm, marginTop: 2 },
+  dropdown:       { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.gray[200], borderRadius: radius.sm, marginTop: 2 },
   sectionHeader:  { ...typography.caption, color: colors.gray[400], fontWeight: '700', paddingHorizontal: spacing[3], paddingTop: spacing[2], paddingBottom: spacing[1], backgroundColor: colors.gray[50] },
   row:            { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2], padding: spacing[3] },
   rowBorder:      { borderBottomWidth: 1, borderBottomColor: colors.gray[100] },

@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
-import {
-  View, Text, Image, TouchableOpacity, StyleSheet,
-  ScrollView, Modal, ActivityIndicator, Alert,
-} from 'react-native'
+import { View, StyleSheet, ScrollView, Modal, ActivityIndicator, Alert } from 'react-native'
 import * as ImagePicker from 'expo-image-picker'
-import { supabase } from '@/lib/supabase'
+import { getUsuari, supabase } from '@/lib/supabase'
 import { colors, spacing, radius } from '@/theme'
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Image } from '@/components/ui/Image'
+import { Icon } from '@/components/ui/Icon'
 
 export type EntityType = 'votacio' | 'anunci' | 'acta' | 'event'
 
@@ -101,7 +102,7 @@ export function ImagesSection({ entityType, entityId, canEdit, pendingUris = [],
       onPendingChange?.([...pendingUris, ...uris])
     } else {
       setUploading(true)
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getUsuari()
       if (!user) { setUploading(false); return }
       await saveImages(entityType, entityId!, uris, user.id)
       await load()
@@ -134,33 +135,33 @@ export function ImagesSection({ entityType, entityId, canEdit, pendingUris = [],
     <View style={styles.wrap}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         {allImages.map(img => (
-          <TouchableOpacity key={img.key} style={styles.thumb} onPress={() => setFullscreen(img.uri)} activeOpacity={0.85}>
+          <Tap key={img.key} style={styles.thumb} onPress={() => setFullscreen(img.uri)} activeOpacity={0.85}>
             <Image source={{ uri: img.uri }} style={styles.thumbImg} />
             {canEdit && (
-              <TouchableOpacity
+              <Tap
                 style={styles.deleteBtn}
                 onPress={() => img.saved ? deleteImage(img.saved!) : removePending(img.uri)}
               >
-                <Text style={styles.deleteBtnText}>✕</Text>
-              </TouchableOpacity>
+                <Icon name="x" size={11} color={colors.white} />
+              </Tap>
             )}
-          </TouchableOpacity>
+          </Tap>
         ))}
 
         {canEdit && (
-          <TouchableOpacity style={styles.addBtn} onPress={pickAndAdd} disabled={uploading}>
+          <Tap style={styles.addBtn} onPress={pickAndAdd} disabled={uploading}>
             {uploading
               ? <ActivityIndicator color={colors.primary[600]} />
               : <Text style={styles.addBtnIcon}>+</Text>
             }
-          </TouchableOpacity>
+          </Tap>
         )}
       </ScrollView>
 
       <Modal visible={!!fullscreen} transparent animationType="fade" onRequestClose={() => setFullscreen(null)}>
-        <TouchableOpacity style={styles.fsOverlay} onPress={() => setFullscreen(null)} activeOpacity={1}>
+        <Tap style={styles.fsOverlay} onPress={() => setFullscreen(null)} activeOpacity={1}>
           {fullscreen && <Image source={{ uri: fullscreen }} style={styles.fsImg} resizeMode="contain" />}
-        </TouchableOpacity>
+        </Tap>
       </Modal>
     </View>
   )

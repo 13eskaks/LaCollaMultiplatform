@@ -1,9 +1,11 @@
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native'
+import { View, StyleSheet } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { Ionicons } from '@expo/vector-icons'
 import { useAuthStore } from '@/stores/auth'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius } from '@/theme'
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon } from '@/components/ui/Icon'
 
 export default function OnboardingIndexScreen() {
   const router = useRouter()
@@ -12,12 +14,12 @@ export default function OnboardingIndexScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.content}>
-        <TouchableOpacity style={styles.logout} onPress={signOut}>
+        <Tap style={styles.logout} onPress={signOut}>
           <Text style={styles.logoutText}>Tancar sessió</Text>
-        </TouchableOpacity>
+        </Tap>
 
         <View style={styles.header}>
-          <Text style={styles.wave}>👋</Text>
+          <Icon name="hand-waving" size={40} color={colors.primary[600]} />
           <Text style={styles.title}>
             Benvingut/da,{'\n'}
             <Text style={styles.name}>{profile?.nom ?? ''}!</Text>
@@ -26,27 +28,27 @@ export default function OnboardingIndexScreen() {
         </View>
 
         <View style={styles.options}>
-          <TouchableOpacity
+          <Tap
             style={styles.card}
             onPress={() => router.push('/(auth)/onboarding/join')}
             activeOpacity={0.85}
           >
-            <Text style={styles.cardIcon}>🔍</Text>
+            <Icon name="magnifying-glass" size={36} color={colors.primary[600]} />
             <Text style={styles.cardTitle}>Unir-me a una colla</Text>
             <Text style={styles.cardDesc}>Busca la teua colla i sol·licita l'entrada</Text>
-            <Ionicons name="arrow-forward" size={20} color={colors.primary[600]} style={{ marginTop: spacing[2] }} />
-          </TouchableOpacity>
+            <Icon name="arrow-right" size={20} color={colors.primary[600]} style={{ marginTop: spacing[2] }} />
+          </Tap>
 
-          <TouchableOpacity
+          <Tap
             style={[styles.card, styles.cardAccent]}
             onPress={() => router.push('/(auth)/onboarding/create')}
             activeOpacity={0.85}
           >
-            <Text style={styles.cardIcon}>✨</Text>
+            <Icon name="sparkle" size={36} color={colors.gold[300]} />
             <Text style={[styles.cardTitle, styles.cardTitleAccent]}>Crear una colla nova</Text>
             <Text style={[styles.cardDesc, styles.cardDescAccent]}>Funda la teua pròpia colla</Text>
-            <Ionicons name="arrow-forward" size={20} color={colors.white} style={{ marginTop: spacing[2] }} />
-          </TouchableOpacity>
+            <Icon name="arrow-right" size={20} color={colors.white} style={{ marginTop: spacing[2] }} />
+          </Tap>
         </View>
       </View>
     </SafeAreaView>
@@ -64,7 +66,7 @@ const styles = StyleSheet.create({
   name:             { color: colors.primary[600] },
   subtitle:         { ...typography.bodyLg, color: colors.gray[500] },
   options:          { gap: spacing[4] },
-  card:             { padding: spacing[6], borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.gray[300], backgroundColor: colors.white, gap: spacing[2], ...shadows.sm },
+  card:             { padding: spacing[6], borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.gray[300], backgroundColor: colors.white, gap: spacing[2] },
   cardAccent:       { backgroundColor: colors.primary[600], borderColor: colors.primary[600] },
   cardIcon:         { fontSize: 36 },
   cardTitle:        { ...typography.h2, color: colors.gray[900] },

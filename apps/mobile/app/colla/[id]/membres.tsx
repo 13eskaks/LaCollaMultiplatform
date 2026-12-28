@@ -1,5 +1,5 @@
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, TextInput, Modal, KeyboardAvoidingView, Platform, Alert } from 'react-native'
-import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router'
+import { View, ScrollView, StyleSheet, ActivityIndicator, Modal, KeyboardAvoidingView, Platform, Alert } from 'react-native'
+import { useLocalSearchParams, useFocusEffect } from 'expo-router'
 import { useState, useCallback, useEffect } from 'react'
 import { useDataCache } from '@/stores/dataCache'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -7,9 +7,13 @@ import { useTranslation } from 'react-i18next'
 import { supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
 import { isComissio } from '@lacolla/shared'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
+import { Text, TextInput } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon } from '@/components/ui/Icon'
+import { ScreenHeader } from '@/components/ui/ScreenHeader'
 
 const ROL_CONFIG: Record<string, { label: string; variant: any }> = {
   president:  { label: 'President', variant: 'premium' },
@@ -24,7 +28,6 @@ type Tab = typeof TABS[number]
 
 export default function MembresScreen() {
   const { id: collaId, tab: tabParam } = useLocalSearchParams<{ id: string; tab?: string }>()
-  const router = useRouter()
   const { t } = useTranslation()
   const dc = useDataCache()
   const { isComissioActiva } = useCollaStore()
@@ -156,31 +159,25 @@ export default function MembresScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text style={styles.backText}>←</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>{t('modul.membres')} ({membres.length})</Text>
-        <View style={{ width: 36 }} />
-      </View>
+      <ScreenHeader title={`${t('modul.membres')} (${membres.length})`} />
 
       <View style={styles.searchRow}>
         <TextInput
           style={styles.searchInput}
           value={query}
           onChangeText={setQuery}
-          placeholder={`🔍 ${t('membres.search.ph')}`}
+          placeholder={`${t('membres.search.ph')}`}
           placeholderTextColor={colors.gray[400]}
         />
       </View>
 
       <View style={styles.tabsRow}>
         {tabs.map(tabKey => (
-          <TouchableOpacity key={tabKey} style={[styles.tabBtn, tab === tabKey && styles.tabBtnActive]} onPress={() => setTab(tabKey as Tab)}>
+          <Tap key={tabKey} style={[styles.tabBtn, tab === tabKey && styles.tabBtnActive]} onPress={() => setTab(tabKey as Tab)}>
             <Text style={[styles.tabText, tab === tabKey && styles.tabTextActive]}>
               {TAB_LABELS[tabKey] ?? tabKey}{tabKey === 'Pendents' && pendents.length > 0 ? ` (${pendents.length})` : ''}
             </Text>
-          </TouchableOpacity>
+          </Tap>
         ))}
       </View>
 
@@ -199,12 +196,12 @@ export default function MembresScreen() {
                   <Text style={styles.membreNom}>{m.profiles?.nom} {m.profiles?.cognoms}</Text>
                   <Text style={styles.membreMeta}>{t('membres.pending')}</Text>
                 </View>
-                <TouchableOpacity style={styles.aprovarBtn} onPress={() => aprovar(m.id)}>
-                  <Text style={styles.aprovarText}>✓</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.rebutjarBtn} onPress={() => rebutjar(m.id)}>
-                  <Text style={styles.rebutjarText}>✕</Text>
-                </TouchableOpacity>
+                <Tap style={styles.aprovarBtn} onPress={() => aprovar(m.id)}>
+                  <Icon name="check" size={18} color={colors.white} />
+                </Tap>
+                <Tap style={styles.rebutjarBtn} onPress={() => rebutjar(m.id)}>
+                  <Icon name="x" size={18} color={colors.gray[600]} />
+                </Tap>
               </View>
             ))
           )}
@@ -215,7 +212,7 @@ export default function MembresScreen() {
               <Text style={styles.sectionLabel}>Junta Directiva</Text>
               <View style={styles.juntaGrid}>
                 {junta.map(m => (
-                  <TouchableOpacity
+                  <Tap
                     key={m.id}
                     style={styles.juntaCard}
                     onPress={amComissio ? () => setRolModal({ id: m.id, nom: `${m.profiles?.nom ?? ''}` }) : undefined}
@@ -225,7 +222,7 @@ export default function MembresScreen() {
                     <Text style={styles.juntaNom} numberOfLines={1}>{m.profiles?.nom}</Text>
                     <Badge label={t(`membres.rol.${m.rol}`, { defaultValue: m.rol })} variant={ROL_CONFIG[m.rol]?.variant ?? 'default'} size="sm" />
                     {amComissio && <Text style={styles.juntaEditHint}>···</Text>}
-                  </TouchableOpacity>
+                  </Tap>
                 ))}
               </View>
               <Text style={styles.sectionLabel}>Tots els membres</Text>
@@ -241,9 +238,9 @@ export default function MembresScreen() {
                 <Text style={styles.membreMeta}>{t('perfil.memberSince', { year: new Date(m.data_ingres).getFullYear() })}</Text>
               </View>
               {amComissio ? (
-                <TouchableOpacity onPress={() => setRolModal({ id: m.id, nom: `${m.profiles?.nom ?? ''}` })} style={styles.rolBtn}>
+                <Tap onPress={() => setRolModal({ id: m.id, nom: `${m.profiles?.nom ?? ''}` })} style={styles.rolBtn}>
                   <Text style={styles.rolBtnText}>{t(`membres.rol.${m.rol}`, { defaultValue: m.rol })}</Text>
-                </TouchableOpacity>
+                </Tap>
               ) : (
                 isComissio(m.rol) && <Badge label={t(`membres.rol.${m.rol}`, { defaultValue: m.rol })} variant={ROL_CONFIG[m.rol]?.variant ?? 'default'} size="sm" />
               )}
@@ -256,32 +253,32 @@ export default function MembresScreen() {
 
       {/* Role modal */}
       <Modal visible={!!rolModal} transparent animationType="slide" onRequestClose={() => setRolModal(null)}>
-        <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setRolModal(null)}>
+        <Tap style={styles.modalOverlay} activeOpacity={1} onPress={() => setRolModal(null)}>
           <View style={styles.modalSheet}>
             <Text style={styles.modalTitle}>{rolModal?.nom}</Text>
             {Object.keys(ROL_CONFIG).map(rol => (
-              <TouchableOpacity key={rol} style={styles.modalOption} onPress={() => canviarRol(rolModal!.id, rol)}>
+              <Tap key={rol} style={styles.modalOption} onPress={() => canviarRol(rolModal!.id, rol)}>
                 <Text style={styles.modalOptionText}>{t(`membres.rol.${rol}`, { defaultValue: rol })}</Text>
-              </TouchableOpacity>
+              </Tap>
             ))}
             <View style={styles.modalDivider} />
-            <TouchableOpacity
+            <Tap
               style={styles.modalOption}
               onPress={() => openKick({ id: rolModal!.id, nom: rolModal!.nom })}
             >
               <Text style={styles.modalExpulsarText}>{t('membres.kick.title')}...</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.modalCancel} onPress={() => setRolModal(null)}>
+            </Tap>
+            <Tap style={styles.modalCancel} onPress={() => setRolModal(null)}>
               <Text style={styles.modalCancelText}>{t('common.cancel')}</Text>
-            </TouchableOpacity>
+            </Tap>
           </View>
-        </TouchableOpacity>
+        </Tap>
       </Modal>
 
       {/* Kick modal */}
       <Modal visible={!!kickModal} transparent animationType="slide" onRequestClose={() => setKickModal(null)}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setKickModal(null)}>
+          <Tap style={styles.modalOverlay} activeOpacity={1} onPress={() => setKickModal(null)}>
             <View style={styles.modalSheet}>
               <Text style={styles.modalTitle}>{t('membres.kick.title')}: {kickModal?.nom}</Text>
               <Text style={styles.kickSubtitle}>{t('membres.kick.reason')}</Text>
@@ -295,7 +292,7 @@ export default function MembresScreen() {
                 numberOfLines={3}
                 autoFocus
               />
-              <TouchableOpacity
+              <Tap
                 style={[styles.kickConfirmBtn, (!kickMotiu.trim() || kickando) && styles.kickConfirmBtnDisabled]}
                 onPress={expulsarMembre}
                 disabled={!kickMotiu.trim() || kickando}
@@ -304,12 +301,12 @@ export default function MembresScreen() {
                   ? <ActivityIndicator size="small" color={colors.white} />
                   : <Text style={styles.kickConfirmText}>Confirmar expulsió</Text>
                 }
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.modalCancel} onPress={() => setKickModal(null)}>
+              </Tap>
+              <Tap style={styles.modalCancel} onPress={() => setKickModal(null)}>
                 <Text style={styles.modalCancelText}>Cancel·lar</Text>
-              </TouchableOpacity>
+              </Tap>
             </View>
-          </TouchableOpacity>
+          </Tap>
         </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
@@ -324,29 +321,29 @@ const styles = StyleSheet.create({
   searchRow:   { paddingHorizontal: spacing.screenH, paddingVertical: spacing[2], backgroundColor: colors.white },
   searchInput: { height: 44, backgroundColor: colors.gray[100], borderRadius: radius.sm, paddingHorizontal: spacing[3], ...typography.body, color: colors.gray[900] },
   tabsRow:     { flexDirection: 'row', paddingHorizontal: spacing.screenH, paddingVertical: spacing[2], backgroundColor: colors.white, gap: spacing[2], borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
-  tabBtn:      { paddingHorizontal: spacing[3], paddingVertical: 6, borderRadius: radius.full, backgroundColor: colors.gray[100] },
+  tabBtn:      { paddingHorizontal: spacing[3], paddingVertical: 6, borderRadius: radius.xs, backgroundColor: colors.gray[100] },
   tabBtnActive:{ backgroundColor: colors.primary[50], borderWidth: 1.5, borderColor: colors.primary[600] },
   tabText:     { ...typography.caption, color: colors.gray[500], fontWeight: '600' },
   tabTextActive:{ color: colors.primary[600] },
   list:        { padding: spacing.screenH, gap: spacing[2] },
-  sectionLabel:{ ...typography.label, color: colors.gray[500], marginTop: spacing[3], marginBottom: spacing[2] },
+  sectionLabel:{ ...typography.h2, color: colors.gray[900], marginTop: spacing[3], marginBottom: spacing[2] },
   juntaGrid:   { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[3], marginBottom: spacing[3] },
-  juntaCard:   { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[3], alignItems: 'center', gap: spacing[2], width: '30%', ...shadows.sm },
+  juntaCard:   { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[3], alignItems: 'center', gap: spacing[2], width: '30%', ...surfaces.card },
   juntaNom:    { ...typography.caption, color: colors.gray[800], fontWeight: '600', textAlign: 'center' },
   juntaEditHint: { ...typography.caption, color: colors.gray[300], letterSpacing: 1 },
-  membreCard:  { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[3], flexDirection: 'row', alignItems: 'center', gap: spacing[3], ...shadows.sm },
+  membreCard:  { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[3], flexDirection: 'row', alignItems: 'center', gap: spacing[3], ...surfaces.card },
   membreNom:   { ...typography.body, color: colors.gray[900], fontWeight: '600' },
   membreMeta:  { ...typography.caption, color: colors.gray[400], marginTop: 2 },
-  aprovarBtn:  { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primary[600], justifyContent: 'center', alignItems: 'center' },
+  aprovarBtn:  { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.primary[600], justifyContent: 'center', alignItems: 'center' },
   aprovarText: { color: colors.white, fontWeight: '700' },
-  rebutjarBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.gray[200], justifyContent: 'center', alignItems: 'center' },
+  rebutjarBtn: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.gray[200], justifyContent: 'center', alignItems: 'center' },
   rebutjarText:{ color: colors.gray[600], fontWeight: '700' },
   emptyText:   { ...typography.body, color: colors.gray[400], textAlign: 'center', paddingVertical: spacing[6] },
   rolBtn:      { backgroundColor: colors.gray[100], borderRadius: radius.sm, paddingHorizontal: spacing[2], paddingVertical: 4 },
   rolBtnText:  { ...typography.caption, color: colors.gray[600], fontWeight: '600' },
 
   // Modals
-  modalOverlay:      { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+  modalOverlay:      { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
   modalSheet:        { backgroundColor: colors.white, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing[6], gap: spacing[2] },
   modalTitle:        { ...typography.h3, color: colors.gray[900], marginBottom: spacing[2] },
   modalOption:       { paddingVertical: spacing[3], borderBottomWidth: 1, borderBottomColor: colors.gray[100] },

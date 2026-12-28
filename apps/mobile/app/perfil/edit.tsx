@@ -1,18 +1,21 @@
 import { useState } from 'react'
-import {
-  View, Text, StyleSheet, ScrollView, Switch, Alert,
-  Modal, FlatList, TouchableOpacity, Image, Dimensions,
-} from 'react-native'
+import { View, StyleSheet, ScrollView, Switch, Alert, Modal, FlatList, Dimensions } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as ImagePicker from 'expo-image-picker'
 import { useTranslation } from 'react-i18next'
-import { supabase } from '@/lib/supabase'
+import { getUsuari, supabase } from '@/lib/supabase'
+import { pujaImatge } from '@/lib/upload'
 import { useAuthStore } from '@/stores/auth'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Avatar } from '@/components/ui/Avatar'
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Image } from '@/components/ui/Image'
+import { Icon } from '@/components/ui/Icon'
+import { ScreenHeader } from '@/components/ui/ScreenHeader'
 
 const SCREEN_W = Dimensions.get('window').width
 const AVATAR_COLS = 4
@@ -96,18 +99,13 @@ export default function EditPerfilScreen() {
     if (!validate()) return
     setLoading(true)
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getUsuari()
       if (!user) return
 
       let avatar_url = profile?.avatar_url
 
       if (localAvatarUri) {
-        const ext = localAvatarUri.split('.').pop()
-        const path = `${user.id}/avatar.${ext}`
-        const blob = await (await fetch(localAvatarUri)).blob()
-        await supabase.storage.from('avatars').upload(path, blob, { upsert: true })
-        const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(path)
-        avatar_url = publicUrl
+        avatar_url = await pujaImatge('avatars', `${user.id}/avatar`, localAvatarUri)
       } else if (presetAvatarUrl) {
         avatar_url = presetAvatarUrl
       }
@@ -139,11 +137,7 @@ export default function EditPerfilScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Button label="✕" variant="ghost" size="sm" onPress={() => router.back()} style={{ width: 44 }} />
-        <Text style={styles.headerTitle}>{t('perfil.edit.title')}</Text>
-        <Button label={t('common.save')} size="sm" loading={loading} onPress={handleGuardar} style={{ minWidth: 80 }} />
-      </View>
+      <ScreenHeader backIcon="x" title={t('perfil.edit.title')} right={<Button label={t('common.save')} size="sm" loading={loading} onPress={handleGuardar} />} />
 
       <ScrollView contentContainerStyle={styles.form} showsVerticalScrollIndicator={false}>
         {/* Avatar */}
@@ -183,7 +177,7 @@ export default function EditPerfilScreen() {
         ].map(({ label, value, onChange }) => (
           <View key={label} style={styles.toggle}>
             <Text style={styles.toggleLabel}>{label}</Text>
-            <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary[600] }} />
+            <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary[600], false: colors.gray[300] }} thumbColor={colors.white} />
           </View>
         ))}
 
@@ -194,19 +188,19 @@ export default function EditPerfilScreen() {
       <Modal visible={showAvatarPicker} animationType="slide" onRequestClose={() => setShowAvatarPicker(false)}>
         <SafeAreaView style={styles.pickerSafe} edges={['top']}>
           <View style={styles.pickerHeader}>
-            <TouchableOpacity onPress={() => setShowAvatarPicker(false)}>
-              <Text style={styles.pickerClose}>✕</Text>
-            </TouchableOpacity>
+            <Tap onPress={() => setShowAvatarPicker(false)}>
+              <Icon name="x" size={18} color={colors.gray[500]} />
+            </Tap>
             <Text style={styles.pickerTitle}>{t('perfil.edit.avatar.pick')}</Text>
-            <TouchableOpacity onPress={pickFromGallery}>
+            <Tap onPress={pickFromGallery}>
               <Text style={styles.pickerGallery}>{t('perfil.edit.avatar.gallery')}</Text>
-            </TouchableOpacity>
+            </Tap>
           </View>
 
           {/* Style tabs */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.styleTabs} contentContainerStyle={styles.styleTabsContent}>
             {STYLES.map(s => (
-              <TouchableOpacity
+              <Tap
                 key={s}
                 style={[styles.styleTab, activeStyle === s && styles.styleTabActive]}
                 onPress={() => setActiveStyle(s)}
@@ -214,7 +208,7 @@ export default function EditPerfilScreen() {
                 <Text style={[styles.styleTabText, activeStyle === s && styles.styleTabTextActive]}>
                   {t(STYLE_LABEL_KEYS[s])}
                 </Text>
-              </TouchableOpacity>
+              </Tap>
             ))}
           </ScrollView>
 
@@ -226,13 +220,13 @@ export default function EditPerfilScreen() {
             renderItem={({ item }) => {
               const selected = item.url === presetAvatarUrl
               return (
-                <TouchableOpacity
+                <Tap
                   onPress={() => selectPreset(item.url)}
                   style={[styles.avatarCell, selected && styles.avatarCellSelected]}
                   activeOpacity={0.75}
                 >
                   <Image source={{ uri: item.url }} style={styles.avatarThumb} />
-                </TouchableOpacity>
+                </Tap>
               )
             }}
           />
@@ -261,13 +255,13 @@ const styles = StyleSheet.create({
 
   styleTabs:          { flexGrow: 0, borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
   styleTabsContent:   { paddingHorizontal: spacing.screenH, gap: spacing[2], paddingVertical: spacing[2] },
-  styleTab:           { paddingHorizontal: spacing[3], paddingVertical: spacing[2], borderRadius: radius.full, backgroundColor: colors.gray[100] },
+  styleTab:           { paddingHorizontal: spacing[3], paddingVertical: spacing[2], borderRadius: radius.xs, backgroundColor: colors.gray[100] },
   styleTabActive:     { backgroundColor: colors.primary[600] },
   styleTabText:       { ...typography.bodySm, color: colors.gray[600], fontWeight: '600' },
   styleTabTextActive: { color: colors.white },
 
   avatarGrid:   { padding: spacing.screenH, gap: AVATAR_GAP },
   avatarCell:   { width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: radius.md, overflow: 'hidden', borderWidth: 2, borderColor: 'transparent' },
-  avatarCellSelected: { borderColor: colors.primary[600], ...shadows.sm },
+  avatarCellSelected: { borderColor: colors.primary[600], ...surfaces.card },
   avatarThumb:  { width: '100%', height: '100%', backgroundColor: colors.gray[100] },
 })

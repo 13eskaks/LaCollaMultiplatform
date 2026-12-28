@@ -1,12 +1,15 @@
 import { useState } from 'react'
-import { View, Text, StyleSheet, Switch, Alert } from 'react-native'
+import { View, StyleSheet, Switch, Alert } from 'react-native'
 import { useRouter, useLocalSearchParams } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { supabase } from '@/lib/supabase'
+import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
 import { colors, typography, spacing } from '@/theme'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { Text } from '@/components/ui/Text'
+import { ScreenHeader } from '@/components/ui/ScreenHeader'
+import { IconText } from '@/components/ui/IconText'
 
 export default function CreateForumFilScreen() {
   const router = useRouter()
@@ -31,7 +34,7 @@ export default function CreateForumFilScreen() {
     if (!validate() || (!isGlobal && !collaActiva)) return
     setLoading(true)
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getUsuari()
       if (!user) return
 
       const { data: fil, error } = await supabase.from('forum_fils').insert({
@@ -60,17 +63,13 @@ export default function CreateForumFilScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Button label="✕" variant="ghost" size="sm" onPress={() => router.back()} style={{ width: 44 }} />
-        <Text style={styles.headerTitle}>Nou fil</Text>
-        <View style={{ width: 44 }} />
-      </View>
+      <ScreenHeader backIcon="x" title="Nou fil" />
 
       <View style={styles.form}>
         <View style={styles.contextBadge}>
-          <Text style={styles.contextText}>
-            {isGlobal ? '🌐 Publicant al fòrum global' : `📣 Publicant a ${collaActiva?.nom ?? 'la colla'}`}
-          </Text>
+          <IconText icon={isGlobal ? 'globe' : 'megaphone'} style={styles.contextText}>
+            {isGlobal ? 'Publicant al fòrum global' : `Publicant a ${collaActiva?.nom ?? 'la colla'}`}
+          </IconText>
         </View>
         <Input
           label="Títol *"
@@ -93,12 +92,12 @@ export default function CreateForumFilScreen() {
         {isComissioActiva() && (
           <View style={styles.toggle}>
             <Text style={styles.toggleLabel}>Fixar fil (visible per a tothom a dalt)</Text>
-            <Switch value={fixat} onValueChange={setFixat} trackColor={{ true: colors.primary[600] }} />
+            <Switch value={fixat} onValueChange={setFixat} trackColor={{ true: colors.primary[600], false: colors.gray[300] }} thumbColor={colors.white} />
           </View>
         )}
 
         <Button
-          label="Publicar fil 💬"
+          label="Publicar fil"
           size="lg"
           loading={loading}
           onPress={handleCrear}

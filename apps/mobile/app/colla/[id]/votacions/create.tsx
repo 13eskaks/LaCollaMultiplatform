@@ -1,14 +1,18 @@
 import { useState, useEffect } from 'react'
-import { View, Text, StyleSheet, Switch, TouchableOpacity, ScrollView, Alert } from 'react-native'
+import { View, StyleSheet, Switch, ScrollView, Alert } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { supabase } from '@/lib/supabase'
-import { colors, typography, spacing, radius } from '@/theme'
+import { getUsuari, supabase } from '@/lib/supabase'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { RichBodyEditor, uploadBlocks, blocksFromSaved, makeTextBlock } from '@/components/ui/RichBody'
 import type { RichBlock, SavedBlock } from '@/components/ui/RichBody'
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon } from '@/components/ui/Icon'
+import { ScreenHeader } from '@/components/ui/ScreenHeader'
 
 type Tipus = 'si_no' | 'opcions' | 'puntuacio'
 
@@ -63,7 +67,7 @@ export default function CreateVotacioScreen() {
     if (!validate()) return
     setLoading(true)
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getUsuari()
       if (!user) return
 
       if (isEdit) {
@@ -123,11 +127,7 @@ export default function CreateVotacioScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Button label="✕" variant="ghost" size="sm" onPress={() => router.back()} style={{ width: 44 }} />
-        <Text style={styles.headerTitle}>{isEdit ? 'Editar votació' : 'Nova votació'}</Text>
-        <View style={{ width: 44 }} />
-      </View>
+      <ScreenHeader backIcon="x" title={isEdit ? 'Editar votació' : 'Nova votació'} />
 
       <ScrollView contentContainerStyle={styles.form} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <Input label="Pregunta *" value={pregunta} onChangeText={setPregunta} placeholder="Ex: Canviem el dia de la quedada?" error={errors.pregunta} />
@@ -146,20 +146,20 @@ export default function CreateVotacioScreen() {
                 { key: 'opcions', label: 'Opcions' },
                 { key: 'puntuacio', label: 'Puntuació' },
               ] as const).map(t => (
-                <TouchableOpacity
+                <Tap
                   key={t.key}
                   style={[styles.tipusBtn, tipus === t.key && styles.tipusBtnActive]}
                   onPress={() => setTipus(t.key)}
                 >
                   <Text style={[styles.tipusText, tipus === t.key && styles.tipusTextActive]}>{t.label}</Text>
-                </TouchableOpacity>
+                </Tap>
               ))}
             </View>
 
             {tipus === 'opcions' && (
               <View style={styles.toggle}>
                 <Text style={styles.toggleLabel}>Permet multiresposta</Text>
-                <Switch value={multiResposta} onValueChange={setMultiResposta} trackColor={{ true: colors.primary[600] }} />
+                <Switch value={multiResposta} onValueChange={setMultiResposta} trackColor={{ true: colors.primary[600], false: colors.gray[300] }} thumbColor={colors.white} />
               </View>
             )}
 
@@ -177,9 +177,9 @@ export default function CreateVotacioScreen() {
                       />
                     </View>
                     {opcions.length > 2 && (
-                      <TouchableOpacity onPress={() => setOpcions(opts => opts.filter((_, j) => j !== i))}>
-                        <Text style={{ fontSize: 20, color: colors.gray[400] }}>✕</Text>
-                      </TouchableOpacity>
+                      <Tap onPress={() => setOpcions(opts => opts.filter((_, j) => j !== i))}>
+                        <Icon name="x" size={20} color={colors.gray[400]} />
+                      </Tap>
                     )}
                   </View>
                 ))}
@@ -203,14 +203,14 @@ export default function CreateVotacioScreen() {
         ].map(({ label, value, onChange }) => (
           <View key={label} style={styles.toggle}>
             <Text style={styles.toggleLabel}>{label}</Text>
-            <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary[600] }} />
+            <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary[600], false: colors.gray[300] }} thumbColor={colors.white} />
           </View>
         ))}
 
         <DatePicker label="Data límit (opcional)" value={dataLimit} onChange={setDataLimit} minimumDate={new Date()} />
 
         <Button
-          label={isEdit ? 'Guardar canvis ✏️' : 'Crear votació 🗳️'}
+          label={isEdit ? 'Guardar canvis' : 'Crear votació'}
           size="lg" loading={loading} onPress={handleCrear}
           style={{ marginTop: spacing[4] }}
         />
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
   sectionLabel:   { ...typography.label, color: colors.gray[500] },
   tipusRow:       { flexDirection: 'row', backgroundColor: colors.gray[100], borderRadius: radius.sm, padding: 3, gap: 3 },
   tipusBtn:       { flex: 1, paddingVertical: 9, alignItems: 'center', borderRadius: radius.xs },
-  tipusBtnActive: { backgroundColor: colors.white, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 4, elevation: 2 },
+  tipusBtnActive: { backgroundColor: colors.white, ...surfaces.card },
   tipusText:      { fontSize: 13, color: colors.gray[500], fontWeight: '500' },
   tipusTextActive:{ color: colors.gray[900], fontWeight: '700' },
   toggle:         { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: spacing[2] },

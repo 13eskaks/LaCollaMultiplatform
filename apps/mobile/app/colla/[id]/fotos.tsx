@@ -1,17 +1,17 @@
-import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet,
-  Image, ActivityIndicator, Alert, FlatList, Dimensions,
-  TextInput, Modal, KeyboardAvoidingView, Platform,
-} from 'react-native'
+import { View, ScrollView, StyleSheet, ActivityIndicator, Alert, FlatList, Dimensions, Modal, KeyboardAvoidingView, Platform } from 'react-native'
 import { useLocalSearchParams, useFocusEffect } from 'expo-router'
 import { useState, useCallback } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as ImagePicker from 'expo-image-picker'
-import { supabase } from '@/lib/supabase'
+import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
 import { colors, typography, spacing, radius, shadows } from '@/theme'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { Text, TextInput } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Image } from '@/components/ui/Image'
+import { Icon } from '@/components/ui/Icon'
 
 const { width } = Dimensions.get('window')
 const ALBUM_COL_GAP = spacing[3]
@@ -136,7 +136,7 @@ export default function FotosScreen() {
     if (result.canceled) return
 
     setUploading(true)
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getUsuari()
     if (!user) { setUploading(false); return }
 
     for (const asset of result.assets) {
@@ -221,19 +221,19 @@ export default function FotosScreen() {
           title={`${selectedAlbum.emoji ?? '📸'} ${selectedAlbum.nom}`}
           onBack={closeAlbum}
           right={
-            <TouchableOpacity onPress={handleUpload} disabled={uploading} style={styles.headerBtn}>
+            <Tap onPress={handleUpload} disabled={uploading} style={styles.headerBtn}>
               {uploading
                 ? <ActivityIndicator size="small" color={colors.primary[600]} />
                 : <Text style={styles.headerBtnText}>+ Afegir</Text>
               }
-            </TouchableOpacity>
+            </Tap>
           }
         />
 
         {loading ? (
           <ActivityIndicator color={colors.primary[600]} style={styles.centered} />
         ) : fotos.length === 0 ? (
-          <EmptyState icon="🖼️" title="Àlbum buit" subtitle="Puja les primeres fotos d'aquest àlbum" />
+          <EmptyState icon="image" title="Àlbum buit" subtitle="Puja les primeres fotos d'aquest àlbum" />
         ) : (
           <FlatList
             data={fotos}
@@ -241,14 +241,14 @@ export default function FotosScreen() {
             numColumns={PHOTO_COLS}
             contentContainerStyle={styles.photoGrid}
             renderItem={({ item, index }) => (
-              <TouchableOpacity
+              <Tap
                 onPress={() => setViewingIndex(index)}
                 onLongPress={() => handleDeleteFoto(item)}
                 activeOpacity={0.85}
                 style={styles.photoCell}
               >
                 <Image source={{ uri: item.url }} style={styles.photoImg} />
-              </TouchableOpacity>
+              </Tap>
             )}
           />
         )}
@@ -262,9 +262,9 @@ export default function FotosScreen() {
           statusBarTranslucent
         >
           <View style={styles.viewerBackdrop}>
-            <TouchableOpacity style={styles.viewerClose} onPress={() => setViewingIndex(null)}>
-              <Text style={styles.viewerCloseText}>✕</Text>
-            </TouchableOpacity>
+            <Tap style={styles.viewerClose} onPress={() => setViewingIndex(null)}>
+              <Icon name="x" size={16} color={colors.white} />
+            </Tap>
             {viewingIndex !== null && (
               <>
                 <FlatList
@@ -303,9 +303,9 @@ export default function FotosScreen() {
         title="Fotos"
         right={
           isComissioActiva() ? (
-            <TouchableOpacity onPress={() => setShowNewAlbum(true)} style={styles.headerBtn}>
+            <Tap onPress={() => setShowNewAlbum(true)} style={styles.headerBtn}>
               <Text style={styles.headerBtnText}>+ Àlbum</Text>
-            </TouchableOpacity>
+            </Tap>
           ) : undefined
         }
       />
@@ -313,14 +313,14 @@ export default function FotosScreen() {
       {loading ? (
         <ActivityIndicator color={colors.primary[600]} style={styles.centered} />
       ) : albums.length === 0 ? (
-        <EmptyState icon="📸" title="Cap àlbum encara" subtitle={isComissioActiva() ? "Crea el primer àlbum de la colla" : "La comissió encara no ha creat cap àlbum"} />
+        <EmptyState icon="camera" title="Cap àlbum encara" subtitle={isComissioActiva() ? "Crea el primer àlbum de la colla" : "La comissió encara no ha creat cap àlbum"} />
       ) : (
         <ScrollView
           contentContainerStyle={styles.albumsGrid}
           showsVerticalScrollIndicator={false}
         >
           {albums.map(album => (
-            <TouchableOpacity
+            <Tap
               key={album.id}
               style={styles.albumCard}
               onPress={() => openAlbum(album)}
@@ -339,7 +339,7 @@ export default function FotosScreen() {
                   <Text style={styles.albumCount}>{album.foto_count} {album.foto_count === 1 ? 'foto' : 'fotos'}</Text>
                 </View>
               </View>
-            </TouchableOpacity>
+            </Tap>
           ))}
           <View style={{ height: spacing[8] }} />
         </ScrollView>
@@ -348,7 +348,7 @@ export default function FotosScreen() {
       {/* New album modal */}
       <Modal visible={showNewAlbum} transparent animationType="slide" onRequestClose={() => setShowNewAlbum(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalBackdrop}>
-          <TouchableOpacity style={StyleSheet.absoluteFill} onPress={() => setShowNewAlbum(false)} />
+          <Tap style={StyleSheet.absoluteFill} onPress={() => setShowNewAlbum(false)} />
           <View style={styles.modalSheet}>
             <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>Nou àlbum</Text>
@@ -367,17 +367,17 @@ export default function FotosScreen() {
             <Text style={styles.modalLabel}>Emoji</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.emojiRow}>
               {EMOJIS.map(e => (
-                <TouchableOpacity
+                <Tap
                   key={e}
                   style={[styles.emojiBtn, newAlbumEmoji === e && styles.emojiBtnActive]}
                   onPress={() => setNewAlbumEmoji(e)}
                 >
                   <Text style={styles.emojiText}>{e}</Text>
-                </TouchableOpacity>
+                </Tap>
               ))}
             </ScrollView>
 
-            <TouchableOpacity
+            <Tap
               style={[styles.modalCreateBtn, (!newAlbumNom.trim() || savingAlbum) && styles.modalCreateBtnDisabled]}
               onPress={handleCreateAlbum}
               disabled={!newAlbumNom.trim() || savingAlbum}
@@ -386,7 +386,7 @@ export default function FotosScreen() {
                 ? <ActivityIndicator color={colors.white} />
                 : <Text style={styles.modalCreateBtnText}>Crear àlbum</Text>
               }
-            </TouchableOpacity>
+            </Tap>
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -421,7 +421,7 @@ const styles = StyleSheet.create({
 
   // New album modal
   modalBackdrop:   { flex: 1, justifyContent: 'flex-end' },
-  modalSheet:      { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing[5], paddingBottom: spacing[10], ...shadows.lg },
+  modalSheet:      { backgroundColor: colors.white, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing[5], paddingBottom: spacing[10], ...shadows.lg },
   modalHandle:     { width: 40, height: 4, borderRadius: radius.full, backgroundColor: colors.gray[300], alignSelf: 'center', marginBottom: spacing[4] },
   modalTitle:      { ...typography.h2, color: colors.gray[900], marginBottom: spacing[4] },
   modalLabel:      { ...typography.label, color: colors.gray[600], marginBottom: spacing[2] },

@@ -1,33 +1,18 @@
-import { View, TouchableOpacity, StyleSheet, ViewStyle } from 'react-native'
-import { colors, radius, shadows } from '@/theme'
+import { View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native'
+import { colors, radius, surfaces } from '@/theme'
+import { Tap } from './Tap'
 
 interface CardProps {
   children: React.ReactNode
   onPress?: () => void
-  style?: ViewStyle
-  elevated?: boolean
+  style?: StyleProp<ViewStyle>
 }
 
-export function Card({ children, onPress, style, elevated = false }: CardProps) {
-  if (onPress) {
-    return (
-      <TouchableOpacity
-        style={[styles.card, elevated && styles.elevated, style]}
-        onPress={onPress}
-        activeOpacity={0.75}
-      >
-        {children}
-      </TouchableOpacity>
-    )
-  }
-  return (
-    <View style={[styles.card, elevated && styles.elevated, style]}>
-      {children}
-    </View>
-  )
+export function Card({ children, onPress, style }: CardProps) {
+  if (onPress) return <Tap style={[styles.card, style]} onPress={onPress}>{children}</Tap>
+  return <View style={[styles.card, style]}>{children}</View>
 }
 
 const styles = StyleSheet.create({
-  card:     { backgroundColor: colors.white, borderRadius: radius.md, padding: 16, ...shadows.sm },
-  elevated: { ...shadows.md },
+  card: { backgroundColor: colors.white, borderRadius: radius.md, padding: 16, ...surfaces.card },
 })

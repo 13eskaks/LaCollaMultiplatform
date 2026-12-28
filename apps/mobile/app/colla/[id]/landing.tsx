@@ -1,14 +1,21 @@
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, Image, Alert } from 'react-native'
+import { View, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState, useEffect } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { supabase } from '@/lib/supabase'
+import { getUsuari, supabase } from '@/lib/supabase'
+import { Enrajolat } from '@/components/ui/Rajola'
+import { useTorna } from '@/components/ui/ScreenHeader'
 import { colors, typography, spacing, radius, shadows } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
-import { Button } from '@/components/ui/Button'
+import { Button, IconButton } from '@/components/ui/Button'
 import { RichBodyView } from '@/components/ui/RichBody'
 import type { SavedBlock, CollaData } from '@/components/ui/RichBody'
 import { formatData } from '@lacolla/shared'
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Image } from '@/components/ui/Image'
+import { IconText } from '@/components/ui/IconText'
+import { useCollaStore } from '@/stores/colla'
 
 type MembershipEstat = 'none' | 'pendent' | 'actiu'
 
@@ -19,6 +26,7 @@ export default function CollaLandingScreen() {
   const [membresCount, setMembresCount] = useState(0)
   const [openEvents, setOpenEvents] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const torna = useTorna()
   const [joining, setJoining] = useState(false)
   const [membership, setMembership] = useState<MembershipEstat>('none')
 
@@ -26,7 +34,7 @@ export default function CollaLandingScreen() {
 
   async function loadColla() {
     setLoading(true)
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getUsuari()
 
     const today    = new Date().toISOString()
     const yearStart = `${new Date().getFullYear()}-01-01`
@@ -50,7 +58,7 @@ export default function CollaLandingScreen() {
         .eq('colla_id', id).lt('data_inici', today),
     ])
 
-    setColla({ ...collaRes.data, eventsYear: evYearRes.count ?? 0, eventsTotal: evTotalRes.count ?? 0 })
+    setColla(collaRes.data ? { ...collaRes.data, eventsYear: evYearRes.count ?? 0, eventsTotal: evTotalRes.count ?? 0 } : null)
     setMembresCount(countRes.data ?? 0)
     setOpenEvents(eventsRes.data ?? [])
 
@@ -65,21 +73,23 @@ export default function CollaLandingScreen() {
   }
 
   async function handleJoin() {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getUsuari()
     if (!user) {
       router.push('/(auth)/register' as any)
       return
     }
     setJoining(true)
-    const { error } = await supabase.from('colla_membres').insert({
+    const { data, error } = await supabase.from('colla_membres').insert({
       colla_id: id, user_id: user.id, estat: 'pendent', rol: 'membre',
-    })
+    }).select('estat').single()
     setJoining(false)
     if (error) {
       Alert.alert('Error', error.message)
     } else {
-      setMembership('pendent')
-      Alert.alert('Sol·licitud enviada!', 'La comissió de la colla revisarà la teva sol·licitud en breu.')
+      // Si la colla no demana aprovació, la base de dades ja l'activa
+      setMembership(data.estat as MembershipEstat)
+      if (data.estat === 'actiu') { useCollaStore.getState().loadColles(); return }
+      Alert.alert('Sol·licitud enviada!', 'La comissió de la colla revisarà la teua sol·licitud en breu.')
     }
   }
 
@@ -107,13 +117,11 @@ export default function CollaLandingScreen() {
           {colla.portada_url ? (
             <Image source={{ uri: colla.portada_url }} style={styles.portada} />
           ) : (
-            <View style={[styles.portada, { backgroundColor: colors.primary[600] }]} />
+            <Enrajolat llavor={colla.nom ?? ''} mida={70} />
           )}
-          <View style={styles.heroOverlay} />
+          {colla.portada_url ? <View style={styles.heroOverlay} /> : null}
           <SafeAreaView style={styles.heroTop} edges={['top']}>
-            <TouchableOpacity style={styles.closeBtn} onPress={() => router.back()}>
-              <Text style={styles.closeBtnText}>✕</Text>
-            </TouchableOpacity>
+            <IconButton icon="x" label="Tancar" fons={colors.white} color={colors.primary[600]} onPress={torna} style={{ marginTop: spacing[2] }} />
           </SafeAreaView>
         </View>
 
@@ -122,7 +130,7 @@ export default function CollaLandingScreen() {
           <Avatar name={colla.nom} uri={colla.avatar_url} size="2xl" border style={styles.avatar} />
 
           <Text style={styles.nom}>{colla.nom}</Text>
-          {colla.localitat && <Text style={styles.localitat}>📍 {colla.localitat}</Text>}
+          {colla.localitat && <IconText icon="map-pin" style={styles.localitat}>{colla.localitat}</IconText>}
           {colla.any_fundacio && (
             <Text style={styles.meta}>Fundada el {colla.any_fundacio} · {new Date().getFullYear() - colla.any_fundacio} anys</Text>
           )}
@@ -164,7 +172,7 @@ export default function CollaLandingScreen() {
                   const apuntats = (ev.event_rsvp ?? []).filter((r: any) => r.estat === 'apuntat').length
                   const color = ev.color ?? colors.primary[600]
                   return (
-                    <TouchableOpacity
+                    <Tap
                       key={ev.id}
                       style={styles.eventCard}
                       onPress={() => router.push(`/event/${ev.id}` as any)}
@@ -173,12 +181,11 @@ export default function CollaLandingScreen() {
                       <View style={[styles.eventColorBar, { backgroundColor: color }]} />
                       <View style={styles.eventCardBody}>
                         <Text style={styles.eventTitle} numberOfLines={1}>{ev.titol}</Text>
-                        <Text style={styles.eventMeta}>
-                          📅 {formatData(ev.data_inici)}
-                          {ev.lloc ? `  📍 ${ev.lloc}` : ''}
-                        </Text>
+                        <IconText icon="calendar-dots" style={styles.eventMeta}>{formatData(ev.data_inici)}
+                          {ev.lloc ? `, ${ev.lloc}` : ''}
+                        </IconText>
                         <View style={styles.eventFooter}>
-                          <Text style={styles.eventApuntats}>👥 {apuntats} apuntats</Text>
+                          <IconText icon="users-three" style={styles.eventApuntats}>{apuntats} apuntats</IconText>
                           {ev.limit_places && (
                             <Text style={styles.eventPlaces}>
                               {Math.max(0, ev.limit_places - apuntats)} lliures
@@ -187,7 +194,7 @@ export default function CollaLandingScreen() {
                         </View>
                       </View>
                       <Text style={[styles.eventChevron, { color }]}>›</Text>
-                    </TouchableOpacity>
+                    </Tap>
                   )
                 })}
               </View>
@@ -201,14 +208,14 @@ export default function CollaLandingScreen() {
       {/* CTA fix a baix */}
       <View style={styles.cta}>
         {membership === 'actiu' ? (
-          <Button label="✓ Ja ets membre d'aquesta colla" variant="secondary" size="lg" disabled style={{ flex: 1 }} onPress={() => {}} />
+          <Button icon="check" label="Ja ets membre d'aquesta colla" variant="secondary" size="lg" disabled style={{ flex: 1 }} onPress={() => {}} />
         ) : membership === 'pendent' ? (
           <View style={styles.pendentWrap}>
             <ActivityIndicator size="small" color={colors.primary[600]} />
             <Text style={styles.pendentText}>Sol·licitud pendent d'aprovació</Text>
           </View>
         ) : (
-          <Button label="Sol·licitar unir-me 🙋" size="lg" loading={joining} style={{ flex: 1 }} onPress={handleJoin} />
+          <Button label="Sol·licitar unir-me" size="lg" loading={joining} style={{ flex: 1 }} onPress={handleJoin} />
         )}
       </View>
     </View>
@@ -222,7 +229,6 @@ const styles = StyleSheet.create({
   portada:     { width: '100%', height: '100%' },
   heroOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.3)' },
   heroTop:     { ...StyleSheet.absoluteFillObject, paddingHorizontal: spacing.screenH },
-  closeBtn:    { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center', marginTop: spacing[2] },
   closeBtnText:{ color: colors.white, fontSize: 14 },
   content:     { paddingHorizontal: spacing.screenH, alignItems: 'center', gap: spacing[4] },
   avatar:      { marginTop: -40 },
@@ -242,7 +248,7 @@ const styles = StyleSheet.create({
 
   // Open events
   eventsSection:     { alignSelf: 'stretch', gap: spacing[3] },
-  eventsSectionTitle:{ ...typography.h3, color: colors.gray[900] },
+  eventsSectionTitle:{ ...typography.h2, color: colors.gray[900] },
   eventsList:        { gap: spacing[2] },
   eventCard:         { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.gray[50], borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.gray[100] },
   eventColorBar:     { width: 4, alignSelf: 'stretch' },

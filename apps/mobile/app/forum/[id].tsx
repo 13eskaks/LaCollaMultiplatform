@@ -1,29 +1,25 @@
-import {
-  View, Text, FlatList, TouchableOpacity, StyleSheet,
-  TextInput, KeyboardAvoidingView, Platform, ActivityIndicator, Alert, Image
-} from 'react-native'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { View, FlatList, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Alert } from 'react-native'
+import { useLocalSearchParams } from 'expo-router'
 import { useState, useEffect, useRef } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as ImagePicker from 'expo-image-picker'
-import { supabase } from '@/lib/supabase'
+import { confirma } from '@/lib/confirma'
+import { getUsuari, supabase } from '@/lib/supabase'
+import { pujaImatge } from '@/lib/upload'
 import { useCollaStore } from '@/stores/colla'
-import { Ionicons } from '@expo/vector-icons'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
-
-function tempsRelatiu(dateStr: string): string {
-  const diff = Date.now() - new Date(dateStr).getTime()
-  const mins = Math.floor(diff / 60000)
-  if (mins < 60) return `fa ${mins}m`
-  const h = Math.floor(mins / 60)
-  if (h < 24) return `fa ${h}h`
-  return `fa ${Math.floor(h / 24)} dies`
-}
+import { Text, TextInput } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Image } from '@/components/ui/Image'
+import { Icon } from '@/components/ui/Icon'
+import { tempsRelatiu } from '@/lib/temps'
+import { ScreenHeader, useTorna } from '@/components/ui/ScreenHeader'
+import { IconButton, Button } from '@/components/ui/Button'
 
 export default function ForumFilScreen() {
+  const torna = useTorna()
   const { id: filId } = useLocalSearchParams<{ id: string }>()
-  const router = useRouter()
   const { isComissioActiva } = useCollaStore()
   const [fil, setFil] = useState<any>(null)
   const [missatges, setMissatges] = useState<any[]>([])
@@ -44,7 +40,7 @@ export default function ForumFilScreen() {
   }, [filId])
 
   async function loadData() {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getUsuari()
     setUserId(user?.id ?? null)
 
     const [filRes, missatgesRes, profileRes] = await Promise.all([
@@ -87,6 +83,13 @@ export default function ForumFilScreen() {
     setEditingTitle(false)
   }
 
+  async function eliminaFil() {
+    if (!(await confirma('Eliminar fil', 'S\'eliminaran tots els missatges del fil per a tothom.', 'Eliminar', 'Cancel·lar'))) return
+    const { error } = await supabase.from('forum_fils').delete().eq('id', filId)
+    if (error) Alert.alert('No s\'ha pogut eliminar', error.message)
+    else torna()
+  }
+
   function canDeleteMsg(m: any) {
     return isComissioActiva() || m.user_id === userId
   }
@@ -109,7 +112,7 @@ export default function ForumFilScreen() {
       return
     }
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: 'images',
       quality: 0.8,
       allowsEditing: false,
     })
@@ -118,19 +121,7 @@ export default function ForumFilScreen() {
     setUploadingImage(true)
     try {
       const asset = result.assets[0]
-      const ext = asset.uri.split('.').pop()?.toLowerCase() ?? 'jpg'
-      const filename = `${filId}/${Date.now()}.${ext}`
-      const response = await fetch(asset.uri)
-      const blob = await response.blob()
-
-      const { error: uploadError } = await supabase.storage
-        .from('forum-imatges')
-        .upload(filename, blob, { contentType: `image/${ext}` })
-
-      if (uploadError) throw uploadError
-
-      const { data: urlData } = supabase.storage.from('forum-imatges').getPublicUrl(filename)
-      await handleEnviar(urlData.publicUrl)
+      await handleEnviar(await pujaImatge('forum-imatges', `${filId}/foto`, asset.uri, asset.mimeType))
     } catch (e: any) {
       Alert.alert('Error', e.message ?? 'No s\'ha pogut pujar la imatge')
     }
@@ -165,7 +156,7 @@ export default function ForumFilScreen() {
 
     if (!error && data) {
       setMissatges(prev => prev.map(m => m.id === tempId ? data : m))
-      supabase.from('forum_fils').update({ updated_at: new Date().toISOString() }).eq('id', filId)
+      await supabase.from('forum_fils').update({ updated_at: new Date().toISOString() }).eq('id', filId)
     } else {
       setMissatges(prev => prev.filter(m => m.id !== tempId))
       if (textToSend) setText(textToSend)
@@ -181,38 +172,20 @@ export default function ForumFilScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
         {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()}>
-            <Text style={styles.backText}>←</Text>
-          </TouchableOpacity>
-
-          {editingTitle ? (
-            <TextInput
-              style={styles.titleInput}
-              value={draftTitle}
-              onChangeText={setDraftTitle}
-              autoFocus
-              onSubmitEditing={handleSaveTitle}
-              returnKeyType="done"
-            />
-          ) : (
-            <Text style={styles.title} numberOfLines={1}>{fil?.titol ?? 'Fil'}</Text>
-          )}
-
-          {canEditTitle() ? (
-            editingTitle ? (
-              <TouchableOpacity onPress={handleSaveTitle}>
-                <Text style={styles.editAction}>Desa</Text>
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity onPress={() => setEditingTitle(true)}>
-                <Text style={styles.editAction}>✎</Text>
-              </TouchableOpacity>
-            )
-          ) : (
-            <View style={{ width: 36 }} />
-          )}
-        </View>
+        {editingTitle ? (
+          <View style={styles.header}>
+            <IconButton icon="x" label="Cancel·lar" onPress={() => setEditingTitle(false)} />
+            <TextInput style={styles.titleInput} value={draftTitle} onChangeText={setDraftTitle} autoFocus onSubmitEditing={handleSaveTitle} returnKeyType="done" accessibilityLabel="Títol" />
+            <Button size="sm" label="Desa" onPress={handleSaveTitle} />
+          </View>
+        ) : (
+          <ScreenHeader title={fil?.titol ?? 'Fil'} right={canEditTitle() ? (
+            <View style={{ flexDirection: 'row' }}>
+              <IconButton icon="pencil-simple" label="Editar títol" onPress={() => setEditingTitle(true)} />
+              <IconButton icon="trash" label="Eliminar fil" color={colors.danger[500]} onPress={eliminaFil} />
+            </View>
+          ) : undefined} />
+        )}
 
         {/* Missatges */}
         <FlatList
@@ -226,7 +199,7 @@ export default function ForumFilScreen() {
             const isFirst = index === 0
             const isMe = m.user_id === userId
             return (
-              <TouchableOpacity
+              <Tap
                 activeOpacity={0.85}
                 onLongPress={() => handleLongPress(m)}
                 style={[styles.msgRow, isMe && styles.msgRowMe]}
@@ -246,26 +219,23 @@ export default function ForumFilScreen() {
                   ) : null}
                   <Text style={[styles.bubbleTime, isMe && styles.bubbleTimeMe]}>{tempsRelatiu(m.created_at)}</Text>
                 </View>
-                {isMe && (
-                  <Avatar name={userProfile?.nom ?? ''} uri={userProfile?.avatar_url} size="sm" style={{ marginTop: 4 }} />
-                )}
-              </TouchableOpacity>
+              </Tap>
             )
           }}
         />
 
         {/* Input */}
         <View style={styles.inputBar}>
-          <TouchableOpacity
+          <Tap
             style={[styles.imageBtn, uploadingImage && { opacity: 0.5 }]}
             onPress={handlePickImage}
             disabled={uploadingImage || sending}
           >
             {uploadingImage
               ? <ActivityIndicator size="small" color={colors.primary[600]} />
-              : <Text style={{ fontSize: 20 }}>📷</Text>
+              : <Icon name="camera" size={20} color={colors.gray[600]} />
             }
-          </TouchableOpacity>
+          </Tap>
           <TextInput
             style={styles.input}
             value={text}
@@ -275,16 +245,16 @@ export default function ForumFilScreen() {
             multiline
             maxLength={1000}
           />
-          <TouchableOpacity
+          <Tap
             style={[styles.sendBtn, (!text.trim() || sending) && styles.sendBtnDisabled]}
             onPress={() => handleEnviar()}
             disabled={!text.trim() || sending}
           >
             {sending
               ? <ActivityIndicator size="small" color={colors.white} />
-              : <Ionicons name="send" size={18} color={colors.white} />
+              : <Icon name="paper-plane-right" size={18} color={colors.white} />
             }
-          </TouchableOpacity>
+          </Tap>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -295,18 +265,15 @@ const styles = StyleSheet.create({
   safe:          { flex: 1, backgroundColor: colors.gray[50] },
   loader:        { flex: 1, justifyContent: 'center', alignItems: 'center' },
   header:        { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.screenH, paddingVertical: spacing[3], backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
-  backText:      { fontSize: 22, color: colors.primary[600], width: 36 },
-  title:         { ...typography.h3, color: colors.gray[900], flex: 1, textAlign: 'center', marginHorizontal: spacing[2] },
-  titleInput:    { flex: 1, ...typography.h3, color: colors.gray[900], textAlign: 'center', marginHorizontal: spacing[2], borderBottomWidth: 1.5, borderBottomColor: colors.primary[600], paddingBottom: 2 },
-  editAction:    { ...typography.body, color: colors.primary[600], fontWeight: '600', width: 36, textAlign: 'right' },
+  titleInput:    { flex: 1, ...typography.h3, color: colors.gray[900], borderBottomWidth: 1.5, borderBottomColor: colors.primary[600], paddingVertical: 6, marginRight: spacing[2] },
   list:          { padding: spacing.screenH, gap: spacing[3] },
   msgRow:        { flexDirection: 'row', gap: spacing[2], alignItems: 'flex-start' },
   msgRowMe:      { flexDirection: 'row-reverse' },
-  bubble:        { maxWidth: '75%', backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[3], gap: spacing[1], ...shadows.sm },
+  bubble:        { maxWidth: '75%', backgroundColor: colors.white, borderRadius: radius.lg, paddingHorizontal: 12, paddingVertical: 8, gap: 2, ...surfaces.card },
   bubbleMe:      { backgroundColor: colors.primary[600] },
   bubbleFirst:   { backgroundColor: colors.primary[50], borderWidth: 1, borderColor: colors.primary[100] },
   bubbleAutor:   { ...typography.label, color: colors.primary[600] },
-  bubbleText:    { ...typography.body, color: colors.gray[800], lineHeight: 20 },
+  bubbleText:    { fontSize: 16, lineHeight: 22, color: colors.gray[900] },
   bubbleTextMe:  { color: colors.white },
   bubbleTime:    { ...typography.caption, color: colors.gray[400], alignSelf: 'flex-end' },
   bubbleTimeMe:  { color: 'rgba(255,255,255,0.7)' },

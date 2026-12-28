@@ -1,16 +1,18 @@
-import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet,
-  TextInput, Image, Alert, ActivityIndicator, KeyboardAvoidingView, Platform,
-} from 'react-native'
+import { View, ScrollView, StyleSheet, Alert, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState, useEffect } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as ImagePicker from 'expo-image-picker'
 import { supabase } from '@/lib/supabase'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
 import { uploadBlocks, blocksFromSaved, RichBodyView, KPI_DEFS } from '@/components/ui/RichBody'
 import type { RichBlock, SavedBlock, CollaData, KpiType } from '@/components/ui/RichBody'
+import { Text, TextInput } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Image } from '@/components/ui/Image'
+import { Icon, type IconName } from '@/components/ui/Icon'
+import { IconText } from '@/components/ui/IconText'
 
 let _seq = Date.now()
 function uid() { return String(_seq++) }
@@ -43,14 +45,14 @@ function blocksToSaved(blocks: RichBlock[]): SavedBlock[] {
   })
 }
 
-const TOOLBAR_ITEMS: { type: RichBlock['type']; icon: string; label: string }[] = [
-  { type: 'text',      icon: 'Aa', label: 'Text'    },
-  { type: 'heading',   icon: 'H1', label: 'Títol'   },
-  { type: 'image',     icon: '📷',  label: 'Foto'    },
-  { type: 'divider',   icon: '—',   label: 'Línia'   },
-  { type: 'stats',     icon: '📊',  label: 'Stats'   },
-  { type: 'stat_item', icon: '🔢',  label: 'Stat'    },
-  { type: 'callout',   icon: '💬',  label: 'Callout' },
+const TOOLBAR_ITEMS: { type: RichBlock['type']; icon: IconName; label: string }[] = [
+  { type: 'text',      icon: 'text-aa', label: 'Text'    },
+  { type: 'heading',   icon: 'text-h', label: 'Títol'   },
+  { type: 'image',     icon: 'camera',  label: 'Foto'    },
+  { type: 'divider',   icon: 'minus',   label: 'Línia'   },
+  { type: 'stats',     icon: 'chart-bar',  label: 'Stats'   },
+  { type: 'stat_item', icon: 'hash',  label: 'Stat'    },
+  { type: 'callout',   icon: 'chat-circle-text',  label: 'Callout' },
 ]
 
 const CALLOUT_COLORS = ['#f59e0b', '#3b82f6', '#10b981', '#ef4444', '#8b5cf6']
@@ -182,29 +184,29 @@ export default function LandingEditorScreen() {
 
         {/* Header */}
         <View style={s.header}>
-          <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
-            <Text style={s.headerBack}>←</Text>
-          </TouchableOpacity>
+          <Tap onPress={() => router.back()} hitSlop={8}>
+            <Icon name="arrow-left" size={22} color={colors.primary[600]} />
+          </Tap>
           <View style={s.headerTabs}>
-            <TouchableOpacity
+            <Tap
               style={[s.headerTab, mode === 'edit' && s.headerTabActive]}
               onPress={() => setMode('edit')}
             >
               <Text style={[s.headerTabText, mode === 'edit' && s.headerTabTextActive]}>Editor</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
+            </Tap>
+            <Tap
               style={[s.headerTab, mode === 'preview' && s.headerTabActive]}
               onPress={() => setMode('preview')}
             >
               <Text style={[s.headerTabText, mode === 'preview' && s.headerTabTextActive]}>Vista prèvia</Text>
-            </TouchableOpacity>
+            </Tap>
           </View>
-          <TouchableOpacity style={s.saveBtn} onPress={handleSave} disabled={saving}>
+          <Tap style={s.saveBtn} onPress={handleSave} disabled={saving}>
             {saving
               ? <ActivityIndicator color={colors.white} size="small" />
               : <Text style={s.saveBtnText}>Guardar</Text>
             }
-          </TouchableOpacity>
+          </Tap>
         </View>
 
         {/* Preview mode — faithful replica of landing.tsx */}
@@ -230,7 +232,7 @@ export default function LandingEditorScreen() {
               />
               <Text style={s.pvNom}>{collaData?.nom ?? ''}</Text>
               {collaData?.localitat && (
-                <Text style={s.pvLocalitat}>📍 {collaData.localitat}</Text>
+                <IconText icon="map-pin" style={s.pvLocalitat}>{collaData.localitat}</IconText>
               )}
               {collaData?.any_fundacio && (
                 <Text style={s.pvMeta}>
@@ -278,35 +280,35 @@ export default function LandingEditorScreen() {
               {/* KPI picker panel */}
               {showKpiPicker && (
                 <View style={s.kpiPanel}>
-                  <Text style={s.kpiPanelTitle}>⚡ KPIs en temps real · s'actualitzen automàticament</Text>
+                  <IconText icon="lightning" style={s.kpiPanelTitle}>KPIs en temps real · s'actualitzen automàticament</IconText>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.kpiPanelRow}>
                     {(Object.entries(KPI_DEFS) as [KpiType, typeof KPI_DEFS[KpiType]][]).map(([kpiType, def]) => (
-                      <TouchableOpacity key={kpiType} style={s.kpiCard} onPress={() => addKpi(kpiType)} activeOpacity={0.8}>
-                        <Text style={s.kpiCardIcon}>{def.icon}</Text>
+                      <Tap key={kpiType} style={s.kpiCard} onPress={() => addKpi(kpiType)} activeOpacity={0.8}>
+                        <Icon name={def.icon} size={22} color={colors.primary[600]} />
                         <Text style={s.kpiCardLabel}>{def.label}</Text>
                         <View style={s.kpiLiveBadge}>
                           <Text style={s.kpiLiveBadgeText}>LIVE</Text>
                         </View>
-                      </TouchableOpacity>
+                      </Tap>
                     ))}
                   </ScrollView>
                 </View>
               )}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.toolbarInner}>
                 {TOOLBAR_ITEMS.map(item => (
-                  <TouchableOpacity key={item.type} style={s.toolItem} onPress={() => addBlock(item.type)}>
-                    <Text style={s.toolIcon}>{item.icon}</Text>
+                  <Tap key={item.type} style={s.toolItem} onPress={() => addBlock(item.type)}>
+                    <Icon name={item.icon} size={20} color={colors.gray[700]} />
                     <Text style={s.toolLabel}>{item.label}</Text>
-                  </TouchableOpacity>
+                  </Tap>
                 ))}
                 <View style={s.toolSep} />
-                <TouchableOpacity
+                <Tap
                   style={[s.toolItem, showKpiPicker && s.toolItemActive]}
                   onPress={() => setShowKpiPicker(v => !v)}
                 >
-                  <Text style={s.toolIcon}>⚡</Text>
+                  <Icon name="lightning" size={18} color={colors.gray[700]} />
                   <Text style={[s.toolLabel, showKpiPicker && s.toolLabelActive]}>KPI</Text>
-                </TouchableOpacity>
+                </Tap>
               </ScrollView>
             </View>
           </>
@@ -335,15 +337,15 @@ function BlockRow({
     <View style={s.blockRow}>
       {/* Controls */}
       <View style={s.blockControls}>
-        <TouchableOpacity style={[s.ctrlBtn, isFirst && s.ctrlBtnDisabled]} onPress={onMoveUp} disabled={isFirst}>
-          <Text style={s.ctrlText}>↑</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[s.ctrlBtn, isLast && s.ctrlBtnDisabled]} onPress={onMoveDown} disabled={isLast}>
-          <Text style={s.ctrlText}>↓</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[s.ctrlBtn, s.ctrlBtnDelete]} onPress={onRemove}>
-          <Text style={s.ctrlTextDelete}>✕</Text>
-        </TouchableOpacity>
+        <Tap style={[s.ctrlBtn, isFirst && s.ctrlBtnDisabled]} onPress={onMoveUp} disabled={isFirst}>
+          <Icon name="arrow-up" size={12} color={colors.gray[500]} />
+        </Tap>
+        <Tap style={[s.ctrlBtn, isLast && s.ctrlBtnDisabled]} onPress={onMoveDown} disabled={isLast}>
+          <Icon name="arrow-down" size={12} color={colors.gray[500]} />
+        </Tap>
+        <Tap style={[s.ctrlBtn, s.ctrlBtnDelete]} onPress={onRemove}>
+          <Icon name="x" size={12} color={'#dc2626'} />
+        </Tap>
       </View>
 
       {/* Content */}
@@ -366,26 +368,26 @@ function BlockRow({
             value={block.content}
             onChangeText={content => onUpdate({ content } as any)}
             placeholder="Títol de secció..."
-            placeholderTextColor={colors.gray[300]}
+            placeholderTextColor={colors.gray[400]}
           />
         )}
 
         {block.type === 'image' && (
-          <TouchableOpacity style={s.imgBlock} onPress={onChangeImage} activeOpacity={0.8}>
+          <Tap style={s.imgBlock} onPress={onChangeImage} activeOpacity={0.8}>
             {(block.uri || block.url) ? (
               <>
                 <Image source={{ uri: block.uri ?? block.url }} style={s.imgPreview} resizeMode="cover" />
                 <View style={s.imgOverlay}>
-                  <Text style={s.imgOverlayText}>📷 Canviar foto</Text>
+                  <IconText icon="camera" style={s.imgOverlayText}>Canviar foto</IconText>
                 </View>
               </>
             ) : (
               <View style={s.imgPlaceholder}>
-                <Text style={s.imgPlaceholderIcon}>📷</Text>
+                <Icon name="camera" size={32} color={colors.gray[600]} />
                 <Text style={s.imgPlaceholderText}>Toca per afegir foto</Text>
               </View>
             )}
-          </TouchableOpacity>
+          </Tap>
         )}
 
         {block.type === 'divider' && (
@@ -398,7 +400,7 @@ function BlockRow({
 
         {block.type === 'stats' && (
           <View style={s.statsBlock}>
-            <Text style={s.statsIcon}>📊</Text>
+            <Icon name="chart-bar" size={24} color={colors.gray[600]} />
             <View style={{ flex: 1 }}>
               <Text style={s.statsTitle}>Estadístiques de la colla</Text>
               <Text style={s.statsSub}>Membres, anys i localitat · es mostren en temps real</Text>
@@ -421,7 +423,7 @@ function BlockRow({
                 value={block.num}
                 onChangeText={num => onUpdate({ num } as any)}
                 placeholder="42"
-                placeholderTextColor={colors.gray[300]}
+                placeholderTextColor={colors.gray[400]}
               />
               <TextInput
                 style={s.statItemLabelInput}
@@ -436,7 +438,7 @@ function BlockRow({
 
         {block.type === 'kpi' && (
           <View style={s.kpiBlock}>
-            <Text style={s.kpiBlockIcon}>{KPI_DEFS[block.kpiType]?.icon}</Text>
+            <Icon name={KPI_DEFS[block.kpiType]?.icon ?? 'chart-bar'} size={24} color={colors.primary[600]} />
             <View style={{ flex: 1 }}>
               <Text style={s.kpiBlockLabel}>{KPI_DEFS[block.kpiType]?.label}</Text>
               <Text style={s.kpiBlockSub}>Es mostra el valor real de la colla</Text>
@@ -459,7 +461,7 @@ function BlockRow({
               />
               <View style={s.calloutColors}>
                 {CALLOUT_COLORS.map(c => (
-                  <TouchableOpacity
+                  <Tap
                     key={c}
                     style={[s.colorDot, { backgroundColor: c }, block.color === c && s.colorDotActive]}
                     onPress={() => onUpdate({ color: c } as any)}
@@ -493,7 +495,7 @@ const s = StyleSheet.create({
   headerBack:         { fontSize: 22, color: colors.primary[600], width: 32 },
   headerTabs:         { flex: 1, flexDirection: 'row', gap: 4, backgroundColor: colors.gray[100], borderRadius: radius.sm, padding: 3 },
   headerTab:          { flex: 1, alignItems: 'center', paddingVertical: 5, borderRadius: radius.sm - 1 },
-  headerTabActive:    { backgroundColor: colors.white, ...shadows.sm },
+  headerTabActive:    { backgroundColor: colors.white, ...surfaces.card },
   headerTabText:      { fontSize: 12, color: colors.gray[500], fontWeight: '600' },
   headerTabTextActive:{ color: colors.gray[900] },
   saveBtn:            { backgroundColor: colors.primary[600], paddingHorizontal: spacing[3], paddingVertical: spacing[2], borderRadius: radius.sm, minWidth: 72, alignItems: 'center' },
@@ -559,7 +561,7 @@ const s = StyleSheet.create({
   calloutIconInput:{ fontSize: 20, width: 40, height: 40, textAlign: 'center', borderWidth: 1, borderColor: colors.gray[200], borderRadius: radius.sm, backgroundColor: colors.white },
   calloutColors:  { flexDirection: 'row', gap: spacing[2], flex: 1 },
   colorDot:       { width: 22, height: 22, borderRadius: 11 },
-  colorDotActive: { borderWidth: 3, borderColor: colors.white, ...shadows.sm },
+  colorDotActive: { borderWidth: 3, borderColor: colors.white },
   calloutInput:   { borderWidth: 1, borderColor: colors.gray[200], borderRadius: radius.sm, paddingHorizontal: spacing[2], paddingVertical: spacing[2], ...typography.body, color: colors.gray[900], backgroundColor: colors.white, minHeight: 60, textAlignVertical: 'top' },
 
   // Toolbar
@@ -576,7 +578,7 @@ const s = StyleSheet.create({
   kpiPanel:       { borderBottomWidth: 1, borderBottomColor: colors.gray[100], paddingVertical: spacing[2], backgroundColor: colors.primary[50] },
   kpiPanelTitle:  { ...typography.caption, color: colors.primary[600], fontWeight: '600', paddingHorizontal: spacing.screenH, marginBottom: spacing[2] },
   kpiPanelRow:    { paddingHorizontal: spacing.screenH, gap: spacing[2] },
-  kpiCard:        { alignItems: 'center', gap: spacing[1], backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[3], borderWidth: 1.5, borderColor: colors.primary[200], minWidth: 96, ...shadows.sm },
+  kpiCard:        { alignItems: 'center', gap: spacing[1], backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[3], borderWidth: 1.5, borderColor: colors.primary[200], minWidth: 96 },
   kpiCardIcon:    { fontSize: 26 },
   kpiCardLabel:   { ...typography.caption, color: colors.gray[700], fontWeight: '600', textAlign: 'center' },
 

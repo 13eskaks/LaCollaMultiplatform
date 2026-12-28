@@ -1,12 +1,16 @@
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert } from 'react-native'
+import { View, ScrollView, StyleSheet, Alert } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { supabase } from '@/lib/supabase'
+import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { IconText } from '@/components/ui/IconText'
+import { ScreenHeader } from '@/components/ui/ScreenHeader'
 
 export default function CollesScreen() {
   const router = useRouter()
@@ -22,7 +26,7 @@ export default function CollesScreen() {
           text: 'Abandonar',
           style: 'destructive',
           onPress: async () => {
-            const { data: { user } } = await supabase.auth.getUser()
+            const { data: { user } } = await getUsuari()
             if (!user) return
             await supabase.from('colla_membres').delete()
               .eq('colla_id', collaId).eq('user_id', user.id)
@@ -40,13 +44,7 @@ export default function CollesScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text style={styles.backText}>←</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>Les meues colles</Text>
-        <View style={{ width: 36 }} />
-      </View>
+      <ScreenHeader title="Les meues colles" />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Text style={styles.subtitle}>
@@ -58,17 +56,17 @@ export default function CollesScreen() {
           const rol = colla.membership?.rol ?? 'membre'
           return (
             <View key={colla.id} style={[styles.card, isActive && styles.cardActive]}>
-              <TouchableOpacity style={styles.cardTop} onPress={() => router.push(`/colla/${colla.id}/landing` as any)}>
+              <Tap style={styles.cardTop} onPress={() => router.push(`/colla/${colla.id}/landing` as any)}>
                 <Avatar name={colla.nom} uri={colla.avatar_url} size="lg" />
                 <View style={{ flex: 1 }}>
                   <View style={styles.cardTitleRow}>
                     <Text style={styles.collaNom} numberOfLines={1}>{colla.nom}</Text>
                     {isActive && <Badge label="Activa" variant="primary" size="sm" />}
                   </View>
-                  {colla.localitat && <Text style={styles.collaMeta}>📍 {colla.localitat}</Text>}
+                  {colla.localitat && <IconText icon="map-pin" style={styles.collaMeta}>{colla.localitat}</IconText>}
                   <Badge label={rol} variant={rol === 'president' ? 'premium' : 'default'} size="sm" />
                 </View>
-              </TouchableOpacity>
+              </Tap>
 
               <View style={styles.cardActions}>
                 {!isActive && (
@@ -77,7 +75,7 @@ export default function CollesScreen() {
                 <Button
                   label="Abandonar"
                   size="sm"
-                  variant="danger"
+                  variant="ghost"
                   style={{ flex: isActive ? 1 : undefined }}
                   onPress={() => handleAbandonar(colla.id, colla.nom)}
                 />
@@ -95,9 +93,8 @@ export default function CollesScreen() {
         />
 
         <View style={styles.infoBox}>
-          <Text style={styles.infoText}>
-            💡 Pla gratuït: fins a 2 colles simultànies. Premium: fins a 5 colles.
-          </Text>
+          <IconText icon="lightbulb" style={styles.infoText}>Pla gratuït: fins a 2 colles simultànies. Premium: fins a 5 colles.
+          </IconText>
         </View>
 
         <View style={{ height: spacing[8] }} />
@@ -113,7 +110,7 @@ const styles = StyleSheet.create({
   title:        { ...typography.h3, color: colors.gray[900] },
   content:      { padding: spacing.screenH, gap: spacing[3] },
   subtitle:     { ...typography.body, color: colors.gray[500], marginBottom: spacing[2] },
-  card:         { backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing[4], gap: spacing[3], ...shadows.sm, borderWidth: 1.5, borderColor: 'transparent' },
+  card:         { backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing[4], gap: spacing[3], borderWidth: 1.5, borderColor: 'transparent' },
   cardActive:   { borderColor: colors.primary[600], backgroundColor: colors.primary[50] },
   cardTop:      { flexDirection: 'row', gap: spacing[3], alignItems: 'flex-start' },
   cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginBottom: 4, flexWrap: 'wrap' },

@@ -1,15 +1,15 @@
-import { View, Text, Image, StyleSheet, ViewStyle } from 'react-native'
-import { radius } from '@/theme'
+import { View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native'
+import { colors, fonts, OXIDS } from '@/theme'
+import { Text } from './Text'
+import { Image } from './Image'
 
-const BG_COLORS = ['#1D6FE8','#F97316','#22C55E','#EAB308','#EF4444','#8B5CF6','#EC4899','#14B8A6']
-
-function getColor(name: string) {
+export function colorDe(nom: string) {
   let hash = 0
-  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash)
-  return BG_COLORS[Math.abs(hash) % BG_COLORS.length]
+  for (let i = 0; i < nom.length; i++) hash = nom.charCodeAt(i) + ((hash << 5) - hash)
+  return OXIDS[Math.abs(hash) % OXIDS.length]
 }
 
-const SIZES = { xs: 24, sm: 32, md: 40, lg: 48, xl: 64, '2xl': 80 } as const
+const SIZES = { xs: 24, sm: 32, md: 40, lg: 48, xl: 64, '2xl': 88 } as const
 type AvatarSize = keyof typeof SIZES
 
 interface AvatarProps {
@@ -17,31 +17,27 @@ interface AvatarProps {
   uri?: string | null
   size?: AvatarSize
   border?: boolean
-  style?: ViewStyle
+  style?: StyleProp<ViewStyle>
 }
 
 export function Avatar({ name = '', uri, size = 'md', border = false, style }: AvatarProps) {
   const dim = SIZES[size]
-  const fontSize = dim * 0.36
-  const initials = name.split(' ').slice(0, 2).map(w => w.charAt(0)).join('').toUpperCase() || '?'
-  const bg = getColor(name)
+  const inicials = name.trim().split(/\s+/).slice(0, 2).map(w => w.charAt(0)).join('').toUpperCase() || '?'
 
   return (
-    <View style={[
-      styles.base,
-      { width: dim, height: dim, borderRadius: dim / 2, backgroundColor: bg },
-      border && styles.border,
-      style,
-    ]}>
+    <View
+      style={[styles.base, { width: dim, height: dim, borderRadius: dim / 2, backgroundColor: colorDe(name) }, border && styles.border, style]}
+      accessibilityLabel={name}
+    >
       {uri
-        ? <Image source={{ uri }} style={{ width: dim, height: dim, borderRadius: dim / 2 }} />
-        : <Text style={{ fontSize, fontWeight: '700', color: '#fff' }}>{initials}</Text>
-      }
+        ? <Image source={{ uri }} style={styles.img} />
+        : <Text maxFontSizeMultiplier={1} style={{ fontSize: dim * 0.38, lineHeight: dim * 0.52, fontFamily: fonts.titol, color: colors.white }}>{inicials}</Text>}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
   base:   { justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
-  border: { borderWidth: 2, borderColor: '#fff' },
+  border: { borderWidth: 3, borderColor: colors.white },
+  img:    { width: '100%', height: '100%' },
 })

@@ -1,61 +1,55 @@
 import { useState } from 'react'
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, TextInputProps } from 'react-native'
+import { View, StyleSheet, type TextInputProps } from 'react-native'
 import { colors, radius, typography } from '@/theme'
+import { Text, TextInput } from './Text'
+import { Tap } from './Tap'
+import { Icon, type IconName } from './Icon'
 
 interface InputProps extends TextInputProps {
   label?: string
   error?: string
-  rightIcon?: string
+  icon?: IconName
+  rightIcon?: IconName
+  rightIconLabel?: string
   onRightIconPress?: () => void
 }
 
-export function Input({ label, error, rightIcon, onRightIconPress, style, ...props }: InputProps) {
+export function Input({ label, error, icon, rightIcon, rightIconLabel, onRightIconPress, style, multiline, onFocus, onBlur, ...props }: InputProps) {
   const [focused, setFocused] = useState(false)
 
   return (
     <View style={styles.wrapper}>
       {label && <Text style={styles.label}>{label}</Text>}
-      <View style={[
-        styles.container,
-        focused && styles.focused,
-        error ? styles.errorBorder : null,
-      ]}>
+      <View style={[styles.container, focused && styles.focused, !!error && styles.errorBorder]}>
+        {icon && <Icon name={icon} size={19} color={colors.gray[400]} />}
         <TextInput
-          style={[styles.input, rightIcon ? styles.inputWithIcon : null, style as any]}
-          placeholderTextColor={colors.gray[300]}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          accessibilityLabel={label}
+          placeholderTextColor={colors.gray[400]}
+          multiline={multiline}
+          textAlignVertical={multiline ? 'top' : 'center'}
           {...props}
+          style={[styles.input, multiline && styles.multiline, style]}
+          onFocus={e => { setFocused(true); onFocus?.(e) }}
+          onBlur={e => { setFocused(false); onBlur?.(e) }}
         />
         {rightIcon && (
-          <TouchableOpacity onPress={onRightIconPress} style={styles.iconBtn}>
-            <Text style={styles.icon}>{rightIcon}</Text>
-          </TouchableOpacity>
+          <Tap onPress={onRightIconPress} hitSlop={10} accessibilityLabel={rightIconLabel ?? label}>
+            <Icon name={rightIcon} size={20} color={colors.gray[500]} />
+          </Tap>
         )}
       </View>
-      {error && <Text style={styles.error}>{error}</Text>}
+      {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  wrapper:    { gap: 6 },
-  label:      { ...typography.label, color: colors.gray[700] },
-  container:  {
-    height: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: colors.gray[300],
-    borderRadius: radius.sm,
-    backgroundColor: colors.white,
-    paddingHorizontal: 14,
-  },
-  focused:     { borderColor: colors.primary[600], backgroundColor: colors.primary[50] },
+  wrapper:     { gap: 6 },
+  label:       { ...typography.label, color: colors.gray[700] },
+  container:   { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderColor: colors.gray[200], borderRadius: radius.sm, backgroundColor: colors.white, paddingHorizontal: 14 },
+  focused:     { borderColor: colors.primary[600] },
   errorBorder: { borderColor: colors.danger[500] },
-  input:       { flex: 1, fontSize: 15, color: colors.gray[900], height: '100%' },
-  inputWithIcon: { paddingRight: 8 },
-  iconBtn:     { padding: 4 },
-  icon:        { fontSize: 18 },
-  error:       { fontSize: 12, color: colors.danger[500] },
+  input:       { flex: 1, fontSize: 16, color: colors.gray[900], minHeight: 46, padding: 0 },
+  multiline:   { paddingVertical: 12, minHeight: 96 },
+  error:       { ...typography.bodySm, color: colors.danger[500] },
 })

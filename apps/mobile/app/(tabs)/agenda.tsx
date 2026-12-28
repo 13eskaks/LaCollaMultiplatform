@@ -1,17 +1,22 @@
-import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, useWindowDimensions,
-} from 'react-native'
+import { View, ScrollView, StyleSheet, ActivityIndicator } from 'react-native'
 import { useState, useCallback, useMemo, useEffect } from 'react'
 import { useRouter, useFocusEffect } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Calendar, LocaleConfig } from 'react-native-calendars'
 import { useTranslation } from 'react-i18next'
-import { supabase } from '@/lib/supabase'
+import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
 import { useScreenCache } from '@/stores/screenCache'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, surfaces, TIPUS_AGENDA, fonts } from '@/theme'
+import { diaLocal, idiomaData } from '@/lib/temps'
 import { EventDateBox } from '@/components/ui/EventDateBox'
 import i18n from '@/lib/i18n'
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Button, IconButton } from '@/components/ui/Button'
+import { Segments } from '@/components/ui/Segments'
+import { Icon } from '@/components/ui/Icon'
+import { IconText } from '@/components/ui/IconText'
 
 LocaleConfig.locales['ca'] = {
   monthNames: ['Gener','Febrer','Març','Abril','Maig','Juny','Juliol','Agost','Setembre','Octubre','Novembre','Desembre'],
@@ -36,23 +41,20 @@ LocaleConfig.locales['en'] = {
 }
 LocaleConfig.defaultLocale = i18n.language in LocaleConfig.locales ? i18n.language : 'en'
 
-const C_EVENT = colors.primary[600]
-const C_TORN  = '#f59e0b'
-const C_ACTA  = '#7c3aed'
+const { event: C_EVENT, torn: C_TORN, acta: C_ACTA } = TIPUS_AGENDA
+
+// Les hores vénen en UTC: un sopar a les 00:30 és d'eixe dia, no de l'anterior
+const diaIso = (iso: string) => diaLocal(new Date(iso))
 
 const HEADER_THEME = {
   calendarBackground:      colors.white,
   textSectionTitleColor:   colors.gray[400],
   arrowColor:              colors.gray[600],
   monthTextColor:          colors.gray[900],
-  textMonthFontWeight:     '700' as const,
-  textMonthFontSize:       17,
-  textDayHeaderFontSize:   11,
-  textDayHeaderFontWeight: '600' as const,
-}
-
-function localDateStr(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  textMonthFontFamily:     fonts.titol,
+  textMonthFontSize:       21,
+  textDayHeaderFontFamily: fonts.semibold,
+  textDayHeaderFontSize:   12,
 }
 
 function toDateStr(y: number, m: number, d: number) {
@@ -60,7 +62,7 @@ function toDateStr(y: number, m: number, d: number) {
 }
 
 function fmtDate(iso: string) {
-  return new Date(iso + 'T00:00:00').toLocaleDateString('ca-ES', { day: '2-digit', month: 'short' })
+  return new Date(iso + 'T00:00:00').toLocaleDateString(idiomaData(), { day: '2-digit', month: 'short' })
 }
 
 function fmtRange(start: string, end: string) {
@@ -69,8 +71,8 @@ function fmtRange(start: string, end: string) {
 
 function fullDayLabel(dateStr: string, todayStr: string) {
   const label = new Date(dateStr + 'T00:00:00')
-    .toLocaleDateString('ca-ES', { weekday: 'long', day: 'numeric', month: 'long' })
-  return dateStr === todayStr ? `Avui · ${label}` : label
+    .toLocaleDateString(idiomaData(), { weekday: 'long', day: 'numeric', month: 'long' })
+  return dateStr === todayStr ? `${i18n.t('temps.avui')}, ${label}` : label
 }
 
 type ItemType = 'event' | 'torn' | 'acta'
@@ -83,14 +85,13 @@ export default function AgendaScreen() {
   const screenCache     = useScreenCache()
   const router          = useRouter()
   const { t, i18n: i18nInst } = useTranslation()
-  const { height: screenH } = useWindowDimensions()
 
   useEffect(() => {
     const lang = i18nInst.language
     LocaleConfig.defaultLocale = lang in LocaleConfig.locales ? lang : 'en'
   }, [i18nInst.language])
   const today    = useMemo(() => new Date(), [])
-  const todayStr = useMemo(() => localDateStr(today), [today])
+  const todayStr = useMemo(() => diaLocal(today), [today])
 
   const [viewMode, setViewMode] = useState<'month' | 'agenda'>('month')
   const [selected, setSelected] = useState<string>(todayStr)
@@ -126,7 +127,7 @@ export default function AgendaScreen() {
     const dInici = inici.slice(0, 10)
     const dFi    = fi.slice(0, 10)
 
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getUsuari()
 
     const [eventsRes, rsvpRes, tornsRes, actesRes, configRes] = await Promise.all([
       supabase.from('events')
@@ -174,15 +175,15 @@ export default function AgendaScreen() {
     }
 
     for (const e of events) {
-      const cur = new Date(e.data_inici.slice(0, 10) + 'T00:00:00')
-      const end = e.data_fi ? new Date(e.data_fi.slice(0, 10) + 'T00:00:00') : new Date(cur)
-      while (cur <= end) { push(localDateStr(cur), { type: 'event', data: e }); cur.setDate(cur.getDate() + 1) }
+      const cur = new Date(diaIso(e.data_inici) + 'T00:00:00')
+      const end = e.data_fi ? new Date(diaIso(e.data_fi) + 'T00:00:00') : new Date(cur)
+      while (cur <= end) { push(diaLocal(cur), { type: 'event', data: e }); cur.setDate(cur.getDate() + 1) }
     }
     for (const t of visibleTorns) {
       if (!t.data_inici) continue
       const cur = new Date(t.data_inici + 'T00:00:00')
       const end = new Date((t.data_fi || t.data_inici) + 'T00:00:00')
-      while (cur <= end) { push(localDateStr(cur), { type: 'torn', data: t }); cur.setDate(cur.getDate() + 1) }
+      while (cur <= end) { push(diaLocal(cur), { type: 'torn', data: t }); cur.setDate(cur.getDate() + 1) }
     }
     for (const a of actes) {
       if (a.data_acta) push(a.data_acta, { type: 'acta', data: a })
@@ -197,7 +198,7 @@ export default function AgendaScreen() {
     const spans: Span[] = []
 
     for (const e of events)
-      spans.push({ item: { type: 'event', data: e }, start: e.data_inici.slice(0, 10), end: (e.data_fi ?? e.data_inici).slice(0, 10), priority: 0 })
+      spans.push({ item: { type: 'event', data: e }, start: diaIso(e.data_inici), end: diaIso(e.data_fi ?? e.data_inici), priority: 0 })
     for (const t of visibleTorns) {
       if (!t.data_inici) continue
       spans.push({ item: { type: 'torn', data: t }, start: t.data_inici, end: t.data_fi || t.data_inici, priority: 1 })
@@ -231,7 +232,7 @@ export default function AgendaScreen() {
       const cur = new Date(s.start + 'T00:00:00')
       const end = new Date(s.end + 'T00:00:00')
       while (cur <= end) {
-        const ds = localDateStr(cur)
+        const ds = diaLocal(cur)
         if (!result[ds]) result[ds] = []
         while (result[ds].length <= lane) result[ds].push(null)
         result[ds][lane] = s.item
@@ -278,7 +279,7 @@ export default function AgendaScreen() {
     const overflowCount  = lanes.slice(3).filter(Boolean).length
 
     return (
-      <TouchableOpacity
+      <Tap
         style={styles.dayCell}
         onPress={() => { if (!isDisabled) setSelected(dateStr) }}
         activeOpacity={0.7}
@@ -308,10 +309,10 @@ export default function AgendaScreen() {
             ? (grupNum !== null ? `G${grupNum}` : 'Torn')
             : item.data.titol
 
-          const iStart = item.type === 'event' ? item.data.data_inici?.slice(0, 10)
+          const iStart = item.type === 'event' ? diaIso(item.data.data_inici)
                        : item.type === 'torn'  ? item.data.data_inici
                        : item.data.data_acta
-          const iEnd   = item.type === 'event' ? (item.data.data_fi?.slice(0, 10) ?? iStart)
+          const iEnd   = item.type === 'event' ? (item.data.data_fi ? diaIso(item.data.data_fi) : iStart)
                        : item.type === 'torn'  ? (item.data.data_fi ?? iStart)
                        : iStart
 
@@ -337,7 +338,7 @@ export default function AgendaScreen() {
         {!isDisabled && overflowCount > 0 && (
           <Text style={styles.barMore}>+{overflowCount}</Text>
         )}
-      </TouchableOpacity>
+      </Tap>
     )
   }
 
@@ -346,26 +347,25 @@ export default function AgendaScreen() {
     if (item.type === 'event') {
       const evColor = item.data.color ?? C_EVENT
       return (
-        <TouchableOpacity
+        <Tap
           key={`${keyPrefix}ev-${item.data.id}`}
-          style={[styles.itemCard, { borderLeftColor: evColor }]}
+          style={styles.itemCard}
           onPress={() => router.push({ pathname: '/event/[id]', params: { id: item.data.id } } as any)}
           activeOpacity={0.75}
         >
-          <EventDateBox inici={item.data.data_inici} fi={item.data.data_fi} />
+          <EventDateBox inici={item.data.data_inici} fi={item.data.data_fi} color={evColor} />
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.itemTitle} numberOfLines={1}>{item.data.titol}</Text>
-            {item.data.lloc && <Text style={styles.itemMeta}>📍 {item.data.lloc}</Text>}
-            <Text style={styles.itemMeta}>
-              {'👥 '}
+            {item.data.lloc && <IconText icon="map-pin" style={styles.itemMeta}>{item.data.lloc}</IconText>}
+            <IconText icon="users-three" style={styles.itemMeta}>
               {(() => {
                 const n = (item.data.event_rsvp ?? []).filter((r: any) => r.estat === 'apuntat').length
                 return item.data.limit_places ? `${n}/${item.data.limit_places}` : `${n}`
               })()}
-            </Text>
+            </IconText>
           </View>
-          {rsvpMap[item.data.id] === 'apuntat' && <Text style={{ color: evColor, fontSize: 16 }}>✓</Text>}
-        </TouchableOpacity>
+          {rsvpMap[item.data.id] === 'apuntat' && <Icon name="check" size={16} color={evColor} />}
+        </Tap>
       )
     }
 
@@ -373,10 +373,10 @@ export default function AgendaScreen() {
       const grupNum = getGrupNum(item.data)
       return (
         <View key={`${keyPrefix}torn-${item.data.id}-${idx}`} style={styles.tornCard}>
-          <Text style={styles.tornIcon}>🧹</Text>
+          <Icon name="broom" size={14} color={colors.gray[600]} />
           <View style={{ flex: 1, gap: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={styles.tornTitle}>Torn de neteja</Text>
+              <Text style={styles.tornTitle}>{t('agenda.torn')}</Text>
               {grupNum !== null && (
                 <Text style={styles.tornGrupBadge}>G{grupNum}</Text>
               )}
@@ -384,27 +384,27 @@ export default function AgendaScreen() {
             <Text style={styles.tornMeta}>{fmtRange(item.data.data_inici, item.data.data_fi)}</Text>
           </View>
           {item.data.estat === 'fet' && (
-            <Text style={styles.tornFetText}>✓</Text>
+            <Icon name="check" size={13} color={'#2A7553'} />
           )}
         </View>
       )
     }
 
     return (
-      <TouchableOpacity
+      <Tap
         key={`${keyPrefix}acta-${item.data.id}`}
-        style={[styles.itemCard, { borderLeftColor: C_ACTA }]}
+        style={styles.itemCard}
         onPress={() => collaActiva && router.push({ pathname: '/colla/[id]/actes', params: { id: collaActiva.id, actaId: item.data.id } } as any)}
         activeOpacity={0.75}
       >
-        <View style={[styles.timeChip, { backgroundColor: '#f3e8ff' }]}>
-          <Text style={{ fontSize: 20 }}>🏛</Text>
+        <View style={[styles.timeChip, { backgroundColor: colors.accent[50] }]}>
+          <Icon name="bank" size={20} color={colors.gray[600]} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.itemTitle} numberOfLines={1}>{item.data.titol}</Text>
           <Text style={styles.itemMeta}>{fmtDate(item.data.data_acta)}</Text>
         </View>
-      </TouchableOpacity>
+      </Tap>
     )
   }
 
@@ -412,49 +412,26 @@ export default function AgendaScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
 
-      {/* Top bar */}
       <View style={styles.topBar}>
-        <View style={styles.viewToggle}>
-          <TouchableOpacity
-            style={[styles.toggleBtn, viewMode === 'month' && styles.toggleBtnActive]}
-            onPress={() => setViewMode('month')}
-          >
-            <Text style={[styles.toggleText, viewMode === 'month' && styles.toggleTextActive]}>Mes</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.toggleBtn, viewMode === 'agenda' && styles.toggleBtnActive]}
-            onPress={() => setViewMode('agenda')}
-          >
-            <Text style={[styles.toggleText, viewMode === 'agenda' && styles.toggleTextActive]}>Agenda</Text>
-          </TouchableOpacity>
-        </View>
-
+        <Text style={styles.titol} accessibilityRole="header">{t('tabs.agenda')}</Text>
         <View style={styles.topRight}>
-          <TouchableOpacity
-            style={[styles.tornsToggleBtn, showTorns && styles.tornsToggleBtnActive]}
-            onPress={() => setShowTorns(v => !v)}
-          >
-            <Text style={styles.tornsToggleText}>🧹</Text>
-          </TouchableOpacity>
           {selected !== todayStr && (
-            <TouchableOpacity style={styles.todayBtn} onPress={() => {
-              setSelected(todayStr)
-              setYear(today.getFullYear())
-              setMonth(today.getMonth())
-            }}>
-              <Text style={styles.todayBtnText}>Avui</Text>
-            </TouchableOpacity>
+            <Button size="sm" variant="ghost" label={t('common.today')} onPress={() => {
+              setSelected(todayStr); setYear(today.getFullYear()); setMonth(today.getMonth())
+            }} />
           )}
-          <TouchableOpacity style={styles.newEventBtn} onPress={() => router.push('/event/create')}>
-            <Text style={styles.newEventText}>+ Event</Text>
-          </TouchableOpacity>
+          <IconButton icon="broom" label={t('modul.torns')} color={showTorns ? colors.white : colors.gray[500]} fons={showTorns ? C_TORN : undefined} onPress={() => setShowTorns(v => !v)} />
+          <IconButton icon="plus" label={t('home.qa.event')} color={colors.white} fons={colors.primary[600]} onPress={() => router.push('/event/create')} />
         </View>
       </View>
+      <Segments<'month' | 'agenda'> valor={viewMode} onChange={setViewMode} opcions={[
+        { key: 'month', label: t('agenda.mes') }, { key: 'agenda', label: t('agenda.llista') },
+      ]} />
 
       {viewMode === 'month' ? (
         // ── Month: Google Calendar–style grid + selected day list ─────────
-        <View style={{ flex: 1 }}>
-          <View style={{ maxHeight: Math.round(screenH * 0.46), overflow: 'hidden' }}>
+        <ScrollView showsVerticalScrollIndicator={false}>
+          <View>
             <Calendar
               key={`${year}-${month}`}
               current={toDateStr(year, month, 1)}
@@ -466,20 +443,17 @@ export default function AgendaScreen() {
             />
           </View>
 
-          <View style={styles.divider} />
-
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
-            <Text style={styles.dayHeader}>{fullDayLabel(selected, todayStr).toUpperCase()}</Text>
+          <View style={[styles.listContent, styles.dia]}>
+            <Text style={styles.dayHeader}>{fullDayLabel(selected, todayStr)}</Text>
             {loading ? (
               <ActivityIndicator color={C_EVENT} style={{ marginTop: spacing[6] }} />
             ) : dayItems.length === 0 ? (
-              <Text style={styles.emptyText}>Cap activitat aquest dia</Text>
+              <Text style={styles.emptyText}>{t('agenda.buit')}</Text>
             ) : (
               dayItems.map((item, idx) => renderItem(item, idx))
             )}
-            <View style={{ height: spacing[8] }} />
-          </ScrollView>
-        </View>
+          </View>
+        </ScrollView>
 
       ) : (
         // ── Agenda: infinite chronological list ───────────────────────────
@@ -487,11 +461,11 @@ export default function AgendaScreen() {
           {loading ? (
             <ActivityIndicator color={C_EVENT} style={{ marginTop: spacing[8] }} />
           ) : agendaDays.length === 0 ? (
-            <Text style={styles.emptyText}>Cap activitat propera</Text>
+            <Text style={styles.emptyText}>{t('agenda.buit')}</Text>
           ) : (
             agendaDays.map(({ dateStr, items }) => (
               <View key={dateStr}>
-                <TouchableOpacity
+                <Tap
                   style={[styles.agendaDayRow, dateStr === selected && styles.agendaDayRowActive]}
                   onPress={() => { setSelected(dateStr); setViewMode('month') }}
                   activeOpacity={0.6}
@@ -501,9 +475,9 @@ export default function AgendaScreen() {
                     dateStr === todayStr && styles.agendaDayTextToday,
                     dateStr === selected && styles.agendaDayTextActive,
                   ]}>
-                    {fullDayLabel(dateStr, todayStr).toUpperCase()}
+                    {fullDayLabel(dateStr, todayStr)}
                   </Text>
-                </TouchableOpacity>
+                </Tap>
                 {items.map((item, idx) => renderItem(item, idx, `${dateStr}-`))}
               </View>
             ))
@@ -520,26 +494,13 @@ export default function AgendaScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.white },
 
-  topBar:           { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.screenH, paddingVertical: spacing[2], borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
-  viewToggle:       { flexDirection: 'row', backgroundColor: colors.gray[100], borderRadius: radius.sm, padding: 3 },
-  toggleBtn:        { paddingHorizontal: spacing[4], paddingVertical: 6, borderRadius: radius.sm - 2 },
-  toggleBtnActive:  { backgroundColor: colors.white, ...shadows.sm },
-  toggleText:       { fontSize: 13, fontWeight: '600', color: colors.gray[500] },
-  toggleTextActive: { color: colors.gray[900] },
-
-  topRight:            { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  tornsToggleBtn:      { width: 32, height: 32, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.gray[100] },
-  tornsToggleBtnActive:{ backgroundColor: '#fef3c7', borderWidth: 1.5, borderColor: '#f59e0b' },
-  tornsToggleText:     { fontSize: 16 },
-  todayBtn:     { borderWidth: 1.5, borderColor: colors.primary[300], borderRadius: radius.sm, paddingHorizontal: spacing[3], paddingVertical: 6 },
-  todayBtnText: { color: colors.primary[600], fontWeight: '700', fontSize: 13 },
-  newEventBtn:  { backgroundColor: colors.primary[600], borderRadius: radius.sm, paddingHorizontal: spacing[3], paddingVertical: 7 },
-  newEventText: { color: colors.white, fontWeight: '600', fontSize: 13 },
-
-  divider: { height: 1, backgroundColor: colors.gray[100] },
+  topBar:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.screenH, paddingTop: spacing[4] },
+  titol:    { ...typography.display, color: colors.gray[900] },
+  topRight: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
+  dia:      { borderTopWidth: 1, borderTopColor: colors.gray[200], backgroundColor: colors.gray[50], minHeight: 260, paddingBottom: spacing[8], marginTop: spacing[2] },
 
   // Day cell
-  dayCell:             { alignItems: 'center', paddingTop: 2, width: '100%', minHeight: 52 },
+  dayCell:             { alignItems: 'center', paddingTop: 2, width: '100%', minHeight: 46 },
   dayNum:              { width: 24, height: 24, borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginBottom: 1 },
   dayNumToday:         { backgroundColor: colors.primary[50] },
   dayNumSelected:      { backgroundColor: colors.primary[600] },
@@ -549,37 +510,33 @@ const styles = StyleSheet.create({
   dayNumTextSelected:  { color: '#fff', fontWeight: '700' },
 
   // Spanning bars
-  bar:           { width: '100%', height: 12, marginBottom: 1, justifyContent: 'center', paddingHorizontal: 3 },
+  bar:           { width: '100%', height: 14, marginBottom: 1, justifyContent: 'center', paddingHorizontal: 3 },
   barRoundLeft:  { borderTopLeftRadius: 3, borderBottomLeftRadius: 3, marginLeft: 2 },
   barRoundRight: { borderTopRightRadius: 3, borderBottomRightRadius: 3, marginRight: 2 },
-  barText:       { fontSize: 9, color: '#fff', fontWeight: '600' },
-  barMore:       { fontSize: 9, color: colors.gray[400], marginTop: 1 },
+  barText:       { fontSize: 10, lineHeight: 12, color: '#fff', fontWeight: '600' },
+  barMore:       { fontSize: 10, color: colors.gray[400], marginTop: 1 },
 
   // List section
   listContent: { paddingHorizontal: spacing.screenH, paddingTop: spacing[3], gap: spacing[3] },
-  dayHeader:   { ...typography.label, color: colors.gray[500], fontSize: 11, marginBottom: spacing[1] },
-  emptyText:   { ...typography.caption, color: colors.gray[400], fontStyle: 'italic', paddingVertical: spacing[2] },
+  dayHeader:   { ...typography.h2, color: colors.gray[900] },
+  emptyText:   { ...typography.body, color: colors.gray[500] },
 
   // Agenda view day headers
   agendaDayRow:       { paddingVertical: spacing[2], borderLeftWidth: 2, borderLeftColor: 'transparent', paddingLeft: spacing[2] },
   agendaDayRowActive: { borderLeftColor: colors.primary[600] },
-  agendaDayText:      { ...typography.label, color: colors.gray[500], fontSize: 11 },
+  agendaDayText:      { ...typography.h3, color: colors.gray[700] },
   agendaDayTextToday: { color: colors.primary[600] },
   agendaDayTextActive:{ color: colors.primary[600], fontWeight: '700' },
 
   // Item cards
-  itemCard:   { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[3], flexDirection: 'row', alignItems: 'center', gap: spacing[3], ...shadows.md, borderWidth: 1, borderColor: colors.gray[200], borderLeftWidth: 4 },
+  itemCard:   { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[3], flexDirection: 'row', alignItems: 'center', gap: spacing[3], ...surfaces.card },
   timeChip:   { borderRadius: radius.sm, paddingHorizontal: spacing[2], paddingVertical: spacing[1], minWidth: 50, alignItems: 'center', justifyContent: 'center', height: 40 },
-  itemTitle:  { ...typography.h3, color: colors.gray[900], fontSize: 14 },
-  itemMeta:   { ...typography.caption, color: colors.gray[500] },
-  estatBadge: { borderRadius: radius.sm, paddingHorizontal: spacing[2], paddingVertical: 3 },
-  estatText:  { fontSize: 11, fontWeight: '700' },
+  itemTitle:  { ...typography.h3, color: colors.gray[900] },
+  itemMeta:   { ...typography.bodySm, color: colors.gray[500] },
 
   // Torn card — subtle, low-profile
-  tornCard:      { flexDirection: 'row', alignItems: 'center', gap: spacing[2], paddingVertical: 7, paddingHorizontal: spacing[3], backgroundColor: 'rgba(245,158,11,0.07)', borderRadius: radius.sm, borderLeftWidth: 2, borderLeftColor: '#f59e0b' },
-  tornIcon:      { fontSize: 14, opacity: 0.7 },
+  tornCard:      { flexDirection: 'row', alignItems: 'center', gap: spacing[2], paddingVertical: 7, paddingHorizontal: spacing[3], backgroundColor: colors.gold[50], borderRadius: radius.sm },
   tornTitle:     { ...typography.caption, color: colors.gray[500], fontWeight: '600', fontSize: 12 },
-  tornGrupBadge: { fontSize: 10, fontWeight: '700', color: '#b45309', backgroundColor: 'rgba(245,158,11,0.15)', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 },
+  tornGrupBadge: { fontSize: 10, fontWeight: '700', color: colors.gold[700], backgroundColor: colors.gold[100], paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 },
   tornMeta:      { ...typography.caption, color: colors.gray[400], fontSize: 11 },
-  tornFetText:   { fontSize: 13, color: '#16a34a', opacity: 0.7 },
 })

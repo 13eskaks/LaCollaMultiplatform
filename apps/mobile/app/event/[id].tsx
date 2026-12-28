@@ -1,28 +1,32 @@
-import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet,
-  ActivityIndicator, Linking, Alert, Image
-} from 'react-native'
+import { View, ScrollView, StyleSheet, ActivityIndicator, Linking, Alert } from 'react-native'
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router'
 import { useState, useCallback } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { Ionicons } from '@expo/vector-icons'
-import { supabase } from '@/lib/supabase'
-import { formatData, formatHora } from '@lacolla/shared'
+import { getUsuari, supabase } from '@/lib/supabase'
+import { formatHora } from '@lacolla/shared'
+import { nomDelDia } from '@/lib/temps'
 import { useTranslation } from 'react-i18next'
 import { useCollaStore } from '@/stores/colla'
 import { useAuthStore } from '@/stores/auth'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, shadows, surfaces } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { CarpoolingSection } from '@/components/ui/CarpoolingSection'
 import { RichBodyView } from '@/components/ui/RichBody'
 import type { SavedBlock } from '@/components/ui/RichBody'
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Image } from '@/components/ui/Image'
+import { Icon } from '@/components/ui/Icon'
+import { Comptador } from '@/components/ui/Badge'
+import { useTorna } from '@/components/ui/ScreenHeader'
+import { resum, type Xat } from '@/stores/xats'
 
 export default function EventScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
   const { t } = useTranslation()
-  const { isComissioActiva } = useCollaStore()
+  const { isComissioActiva, collaActiva } = useCollaStore()
   const { profile } = useAuthStore()
   const [event, setEvent] = useState<any>(null)
   const [rsvps, setRsvps] = useState<any[]>([])
@@ -31,13 +35,15 @@ export default function EventScreen() {
   const [loading, setLoading] = useState(true)
   const [userId, setUserId] = useState<string | null>(null)
   const [carpoolingKey, setCarpoolingKey] = useState(0)
+  const [xat, setXat] = useState<Xat | null>(null)
+  const torna = useTorna()
 
   useFocusEffect(useCallback(() => { loadEvent() }, [id]))
 
   async function loadEvent() {
-    setLoading(true)
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getUsuari()
     setUserId(user?.id ?? null)
+    if (user) carregaXat()
 
     const [eventRes, rsvpRes] = await Promise.all([
       supabase.from('events').select('*, colles(nom)').eq('id', id).single(),
@@ -55,6 +61,11 @@ export default function EventScreen() {
     setLoading(false)
   }
 
+  async function carregaXat() {
+    const { data } = await supabase.rpc('llista_xats', { p_event: id })
+    setXat(data?.[0] ?? null)
+  }
+
   async function handleRsvp(estat: string) {
     if (!userId) {
       router.push('/(auth)/register' as any)
@@ -63,7 +74,8 @@ export default function EventScreen() {
     setRsvpLoading(true)
 
     if (myRsvp === estat) {
-      await supabase.from('event_rsvp').delete().eq('event_id', id).eq('user_id', userId)
+      const { error } = await supabase.from('event_rsvp').delete().eq('event_id', id).eq('user_id', userId)
+      if (error) { setRsvpLoading(false); Alert.alert(t('common.error'), error.message); return }
       setMyRsvp(null)
       setRsvps(r => r.filter(x => x.user_id !== userId))
       const { data: cotxes } = await supabase.from('event_cotxes').select('id').eq('event_id', id)
@@ -73,10 +85,11 @@ export default function EventScreen() {
       }
       setCarpoolingKey(k => k + 1)
     } else {
-      await supabase.from('event_rsvp').upsert(
+      const { error } = await supabase.from('event_rsvp').upsert(
         { event_id: id, user_id: userId, estat },
         { onConflict: 'event_id,user_id' }
       )
+      if (error) { setRsvpLoading(false); Alert.alert(t('common.error'), error.message); return }
       setMyRsvp(estat)
       setRsvps(r => {
         const filtered = r.filter(x => x.user_id !== userId)
@@ -89,6 +102,7 @@ export default function EventScreen() {
         }]
       })
     }
+    await carregaXat() // apuntar-se és també començar a seguir el xat
     setRsvpLoading(false)
   }
 
@@ -98,8 +112,9 @@ export default function EventScreen() {
       {
         text: t('common.delete'), style: 'destructive',
         onPress: async () => {
-          await supabase.from('events').delete().eq('id', id)
-          router.back()
+          const { error } = await supabase.from('events').delete().eq('id', id)
+          if (error) { Alert.alert(t('common.error'), error.message); return }
+          torna()
         },
       },
     ])
@@ -107,7 +122,8 @@ export default function EventScreen() {
 
   function openMaps() {
     if (!event?.lloc) return
-    const url = `https://maps.apple.com/?q=${encodeURIComponent(event.lloc)}`
+    const q = event.lloc_lat != null ? `${event.lloc_lat},${event.lloc_lng}` : event.lloc
+    const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`
     Linking.openURL(url)
   }
 
@@ -133,7 +149,8 @@ export default function EventScreen() {
 
   const apuntats = rsvps.filter(r => r.estat === 'apuntat')
   const isApuntat = myRsvp === 'apuntat'
-  const canManage = isComissioActiva()
+  const comissio = isComissioActiva() && collaActiva?.id === event.colla_id
+  const canManage = comissio || event.created_by === userId
 
   return (
     <View style={styles.container}>
@@ -145,44 +162,44 @@ export default function EventScreen() {
             <View style={styles.heroOverlay} />
             <SafeAreaView style={styles.heroContent} edges={['top']}>
               <View style={styles.headerRow}>
-                <TouchableOpacity style={styles.heroBtn} onPress={() => router.back()}>
-                  <Ionicons name="chevron-back" size={22} color={colors.white} />
-                </TouchableOpacity>
+                <Tap style={styles.heroBtn} onPress={torna}>
+                  <Icon name="arrow-left" size={22} color={colors.white} />
+                </Tap>
                 {canManage && (
                   <View style={styles.headerActions}>
-                    <TouchableOpacity style={styles.heroBtn} onPress={goToEdit}>
-                      <Ionicons name="pencil-outline" size={18} color={colors.white} />
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.heroBtn} onPress={handleDelete}>
-                      <Ionicons name="trash-outline" size={18} color={colors.white} />
-                    </TouchableOpacity>
+                    <Tap style={styles.heroBtn} onPress={goToEdit}>
+                      <Icon name="pencil-simple" size={18} color={colors.white} />
+                    </Tap>
+                    {comissio && <Tap style={styles.heroBtn} onPress={handleDelete}>
+                      <Icon name="trash" size={18} color={colors.white} />
+                    </Tap>}
                   </View>
                 )}
               </View>
             </SafeAreaView>
             <View style={styles.heroText}>
-              <Text style={styles.collaName}>{event.colles?.nom}</Text>
+              <Text style={styles.collaName}>{[event.colles?.nom, xat?.grup_nom].filter(Boolean).join(' · ')}</Text>
               <Text style={styles.heroTitle}>{event.titol}</Text>
             </View>
           </View>
         ) : (
           <SafeAreaView style={styles.plainHeaderWrap} edges={['top']}>
             <View style={styles.headerRow}>
-              <TouchableOpacity style={styles.darkBtn} onPress={() => router.back()}>
-                <Ionicons name="chevron-back" size={22} color={colors.gray[700]} />
-              </TouchableOpacity>
+              <Tap style={styles.darkBtn} onPress={torna}>
+                <Icon name="arrow-left" size={22} color={colors.gray[700]} />
+              </Tap>
               {canManage && (
                 <View style={styles.headerActions}>
-                  <TouchableOpacity style={styles.darkActionBtn} onPress={goToEdit}>
-                    <Ionicons name="pencil-outline" size={17} color={colors.gray[600]} />
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.dangerActionBtn} onPress={handleDelete}>
-                    <Ionicons name="trash-outline" size={17} color={colors.danger[500]} />
-                  </TouchableOpacity>
+                  <Tap style={styles.darkActionBtn} onPress={goToEdit}>
+                    <Icon name="pencil-simple" size={17} color={colors.gray[600]} />
+                  </Tap>
+                  {comissio && <Tap style={styles.dangerActionBtn} onPress={handleDelete}>
+                    <Icon name="trash" size={17} color={colors.danger[500]} />
+                  </Tap>}
                 </View>
               )}
             </View>
-            <Text style={styles.collaNameDark}>{event.colles?.nom}</Text>
+            <Text style={styles.collaNameDark}>{[event.colles?.nom, xat?.grup_nom].filter(Boolean).join(' · ')}</Text>
             <Text style={styles.plainTitle}>{event.titol}</Text>
           </SafeAreaView>
         )}
@@ -190,26 +207,26 @@ export default function EventScreen() {
         <View style={styles.body}>
           {/* Info bàsica */}
           <View style={styles.infoCard}>
-            <TouchableOpacity style={styles.infoRow} disabled={!event.lloc} onPress={openMaps}>
-              <Text style={styles.infoIcon}>📅</Text>
+            <Tap style={styles.infoRow} disabled={!event.lloc} onPress={openMaps}>
+              <Icon name="calendar-dots" size={22} color={colors.primary[600]} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.infoText}>{formatData(event.data_inici)}</Text>
+                <Text style={styles.infoText}>{nomDelDia(event.data_inici)}</Text>
                 <Text style={styles.infoSub}>
                   {formatHora(event.data_inici)}
                   {event.data_fi ? ` – ${formatHora(event.data_fi)}` : ''}
                 </Text>
               </View>
-            </TouchableOpacity>
+            </Tap>
 
             {event.lloc && (
-              <TouchableOpacity style={styles.infoRow} onPress={openMaps}>
-                <Text style={styles.infoIcon}>📍</Text>
+              <Tap style={styles.infoRow} onPress={openMaps}>
+                <Icon name="map-pin" size={22} color={colors.primary[600]} />
                 <Text style={[styles.infoText, { color: colors.primary[600] }]}>{event.lloc}</Text>
-              </TouchableOpacity>
+              </Tap>
             )}
 
             <View style={styles.infoRow}>
-              <Text style={styles.infoIcon}>👥</Text>
+              <Icon name="users-three" size={22} color={colors.primary[600]} />
               <View>
                 <Text style={styles.infoText}>{apuntats.length} {apuntats.length === 1 ? t('event.attendees.one') : t('event.attendees.many')}</Text>
                 {event.limit_places && (
@@ -220,6 +237,18 @@ export default function EventScreen() {
               </View>
             </View>
           </View>
+
+          {xat && (
+            <Tap style={styles.xat} onPress={() => router.push(`/xat/${xat.id}` as any)}>
+              <Icon name="chats-circle" size={30} color={colors.white} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.xatTitol}>{t('event.xat')}</Text>
+                <Text style={styles.xatSub} numberOfLines={1}>{resum(xat, t('xats.foto'), xat.grup_nom ? t('event.xat.grup', { grup: xat.grup_nom }) : t('event.xat.sub'))}</Text>
+              </View>
+              <Comptador n={xat.no_llegits} />
+              <Icon name="caret-right" size={18} color={colors.white} />
+            </Tap>
+          )}
 
           {/* Descripció */}
           {(event.descripcio_blocks || event.descripcio) && (
@@ -306,30 +335,33 @@ const styles = StyleSheet.create({
   // Hero amb imatge
   hero:             { height: 280, position: 'relative' },
   heroImg:          { width: '100%', height: '100%' },
-  heroOverlay:      { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.45)' },
+  heroOverlay:      { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
   heroContent:      { ...StyleSheet.absoluteFillObject },
-  heroBtn:          { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'center', alignItems: 'center' },
+  heroBtn:          { width: 42, height: 42, borderRadius: radius.sm, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'center', alignItems: 'center' },
   heroText:         { position: 'absolute', bottom: spacing[4], paddingHorizontal: spacing.screenH },
   collaName:        { ...typography.caption, color: 'rgba(255,255,255,0.75)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4 },
   heroTitle:        { ...typography.display, color: colors.white },
 
   // Header sense imatge
-  plainHeaderWrap:  { backgroundColor: colors.white, paddingBottom: spacing[4], borderBottomWidth: 1, borderBottomColor: colors.gray[100], ...shadows.sm },
-  darkBtn:          { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.gray[100], justifyContent: 'center', alignItems: 'center' },
-  darkActionBtn:    { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.gray[100], justifyContent: 'center', alignItems: 'center' },
-  dangerActionBtn:  { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.danger[50], justifyContent: 'center', alignItems: 'center' },
+  plainHeaderWrap:  { backgroundColor: colors.white, paddingBottom: spacing[4], borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
+  darkBtn:          { width: 42, height: 42, borderRadius: radius.sm, backgroundColor: colors.gray[100], justifyContent: 'center', alignItems: 'center' },
+  darkActionBtn:    { width: 42, height: 42, borderRadius: radius.sm, backgroundColor: colors.gray[100], justifyContent: 'center', alignItems: 'center' },
+  dangerActionBtn:  { width: 42, height: 42, borderRadius: radius.sm, backgroundColor: colors.danger[50], justifyContent: 'center', alignItems: 'center' },
   collaNameDark:    { ...typography.caption, color: colors.gray[500], textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4, paddingHorizontal: spacing.screenH },
   plainTitle:       { ...typography.display, color: colors.gray[900], paddingHorizontal: spacing.screenH },
 
   body:             { padding: spacing.screenH, gap: spacing[4] },
-  infoCard:         { backgroundColor: colors.white, borderRadius: radius.md, ...shadows.sm, overflow: 'hidden' },
+  infoCard:         { backgroundColor: colors.white, borderRadius: radius.md, ...surfaces.card, overflow: 'hidden' },
   infoRow:          { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3], padding: spacing[4], borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
-  infoIcon:         { fontSize: 18, marginTop: 2 },
-  infoText:         { ...typography.body, color: colors.gray[800], fontWeight: '500' },
+    infoText:         { ...typography.bodyLg, color: colors.gray[800], fontWeight: '500' },
   infoSub:          { ...typography.bodySm, color: colors.gray[500], marginTop: 2 },
 
+  xat:              { flexDirection: 'row', alignItems: 'center', gap: spacing[3], backgroundColor: colors.primary[600], borderRadius: radius.md, padding: spacing[4] },
+  xatTitol:         { ...typography.h3, color: colors.white },
+  xatSub:           { ...typography.bodySm, color: colors.primary[100] },
+
   section:          { gap: spacing[3] },
-  sectionTitle:     { ...typography.h3, color: colors.gray[900] },
+  sectionTitle:     { ...typography.h2, color: colors.gray[900] },
   descripcio:       { ...typography.bodyLg, color: colors.gray[600], lineHeight: 24 },
 
   avatarRow:        { flexDirection: 'row', flexWrap: 'wrap', gap: -8 },

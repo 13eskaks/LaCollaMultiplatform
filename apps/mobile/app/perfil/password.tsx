@@ -1,12 +1,13 @@
-import { View, Text, StyleSheet, Alert } from 'react-native'
+import { View, StyleSheet, Alert } from 'react-native'
 import { useState } from 'react'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { supabase } from '@/lib/supabase'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
+import { Text } from '@/components/ui/Text'
 
 export default function PasswordScreen() {
   const router = useRouter()
@@ -89,7 +90,7 @@ export default function PasswordScreen() {
 const styles = StyleSheet.create({
   safe:      { flex: 1, backgroundColor: colors.gray[50] },
   content:   { padding: spacing.screenH, gap: spacing[4] },
-  card:      { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], ...shadows.sm, gap: spacing[4] },
+  card:      { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], ...surfaces.card, gap: spacing[4] },
   hint:      { ...typography.bodySm, color: colors.gray[500] },
   fields:    { gap: spacing[3] },
   errorText: { ...typography.bodySm, color: colors.danger[500] },

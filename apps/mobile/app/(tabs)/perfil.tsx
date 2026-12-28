@@ -1,185 +1,119 @@
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert } from 'react-native'
+import { Alert, Linking, ScrollView, StyleSheet, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { Ionicons } from '@expo/vector-icons'
 import { useTranslation } from 'react-i18next'
+import { confirma } from '@/lib/confirma'
 import { useAuthStore } from '@/stores/auth'
 import { useCollaStore } from '@/stores/colla'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, radius, spacing, surfaces, typography } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
-import i18n from '@/lib/i18n'
+import { Button } from '@/components/ui/Button'
+import { Icon, type IconName } from '@/components/ui/Icon'
+import { ListItem } from '@/components/ui/ListItem'
+import { Sanefa } from '@/components/ui/Rajola'
+import { Tap } from '@/components/ui/Tap'
+import { Text } from '@/components/ui/Text'
 
-interface MenuItem {
-  icon: string
-  label: string
-  route?: string
-  onPress?: () => void
-  danger?: boolean
-}
-
-interface MenuSection {
-  title: string
-  items: MenuItem[]
-}
+const CORREU = 'hola@lacolla.app'
 
 export default function PerfilScreen() {
   const router = useRouter()
-  const { t } = useTranslation()
-  const { profile, signOut } = useAuthStore()
-  const { collaActiva, membershipActiva, colles } = useCollaStore()
+  const { t, i18n } = useTranslation()
+  const { profile, session, signOut } = useAuthStore()
+  const { collaActiva, membershipActiva } = useCollaStore()
+  const nomSencer = [profile?.nom, profile?.cognoms].filter(Boolean).join(' ')
 
-  const LANG_FLAGS: Record<string, string> = { ca: '🌊', es: '🌞', en: '🌍' }
-  const currentLangFlag = LANG_FLAGS[i18n.language] ?? '🌐'
+  const escriu = (assumpte: string) =>
+    Linking.openURL(`mailto:${CORREU}?subject=${encodeURIComponent(assumpte)}`)
+      .catch(() => Alert.alert(t('perfil.contact'), CORREU))
 
-  function handleSignOut() {
-    Alert.alert(t('auth.logout'), t('auth.logout.confirm'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('auth.logout'), style: 'destructive', onPress: signOut },
-    ])
+  async function tanca() {
+    if (await confirma(t('auth.logout'), t('auth.logout.confirm'), t('auth.logout'), t('common.cancel'))) signOut()
   }
 
-  const anysMembreColla = membershipActiva?.data_ingres
-    ? new Date().getFullYear() - new Date(membershipActiva.data_ingres).getFullYear()
-    : null
-
-  const sections: MenuSection[] = [
-    {
-      title: t('perfil.section.account'),
-      items: [
-        { icon: '✏️', label: t('perfil.edit'),          route: '/perfil/edit' },
-        { icon: '🚗', label: t('perfil.garage'),         route: '/perfil/garatge' },
-        { icon: '🔒', label: t('perfil.password'),       route: '/perfil/password' },
-        { icon: '🔔', label: t('perfil.notifications'),  route: '/perfil/notifications' },
-        { icon: '📨', label: t('perfil.notifHistory'), route: '/perfil/notificacions-historial' },
-        { icon: currentLangFlag, label: t('perfil.language'), route: '/(auth)/language' },
-      ],
-    },
-    {
-      title: t('perfil.section.colla'),
-      items: [
-        { icon: '🌩', label: t('perfil.myColles'), route: '/perfil/colles' },
-        { icon: '👋', label: t('perfil.invite'),   route: collaActiva ? `/colla/${collaActiva.id}/invitar` : undefined },
-        { icon: '🔒', label: t('perfil.privacy'),  route: '/perfil/privacitat' },
-      ],
-    },
-    {
-      title: t('perfil.section.support'),
-      items: [
-        { icon: '💡', label: t('perfil.suggestions'), route: '/perfil/sugerencies' },
-        { icon: '❓', label: t('perfil.help'),    onPress: () => {} },
-        { icon: '📬', label: t('perfil.contact'), onPress: () => {} },
-        { icon: '⭐', label: t('perfil.rate'),    onPress: () => {} },
-      ],
-    },
+  const seccions: { titol: string; files: { icon: IconName; text: string; sub?: string; ruta?: string; fes?: () => void }[] }[] = [
+    { titol: t('perfil.section.account'), files: [
+      { icon: 'pencil-simple', text: t('perfil.edit'), ruta: '/perfil/edit' },
+      { icon: 'car-profile', text: t('perfil.garage'), ruta: '/perfil/garatge' },
+      { icon: 'key', text: t('perfil.password'), ruta: '/perfil/password' },
+      { icon: 'bell', text: t('perfil.notifications'), ruta: '/perfil/notifications' },
+      { icon: 'globe', text: t('perfil.language'), sub: t(`lang.${i18n.language}`), ruta: '/(auth)/language' },
+    ] },
+    { titol: t('perfil.section.colla'), files: [
+      { icon: 'users-three', text: t('perfil.myColles'), ruta: '/perfil/colles' },
+      ...(collaActiva ? [{ icon: 'user-plus' as const, text: t('perfil.invite'), sub: collaActiva.nom, ruta: `/colla/${collaActiva.id}/invitar` }] : []),
+      { icon: 'lock-simple', text: t('perfil.privacy'), ruta: '/perfil/privacitat' },
+    ] },
+    { titol: t('perfil.section.support'), files: [
+      { icon: 'lightbulb', text: t('perfil.suggestions'), fes: () => escriu(t('perfil.suggestions')) },
+      { icon: 'envelope-simple', text: t('perfil.contact'), sub: CORREU, fes: () => escriu('LaColla') },
+    ] },
   ]
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.pantalla} edges={['top']}>
       <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Header perfil */}
-        <View style={styles.header}>
-          <View style={styles.avatarWrapper}>
-            <Avatar
-              name={`${profile?.nom ?? ''} ${profile?.cognoms ?? ''}`}
-              uri={profile?.avatar_url}
-              size="2xl"
-            />
-            <TouchableOpacity style={styles.editAvatarBtn} onPress={() => router.push('/perfil/edit' as any)}>
-              <Text style={{ fontSize: 14 }}>✏️</Text>
-            </TouchableOpacity>
+        <View style={styles.cap}>
+          <Tap onPress={() => router.push('/perfil/edit' as any)} accessibilityLabel={t('perfil.edit')}>
+            <Avatar name={nomSencer} uri={profile?.avatar_url} size="2xl" />
+          </Tap>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={styles.nom} accessibilityRole="header">{nomSencer || t('tabs.perfil')}</Text>
+            {profile?.sobrenom ? <Text style={styles.sobrenom}>«{profile.sobrenom}»</Text> : null}
+            <Text style={styles.correu} numberOfLines={1}>{profile?.email ?? session?.user.email}</Text>
           </View>
-
-          <Text style={styles.nom}>{profile?.nom} {profile?.cognoms ?? ''}</Text>
-          {profile?.sobrenom && <Text style={styles.sobrenom}>"{profile.sobrenom}"</Text>}
-
-          {collaActiva && (
-            <View style={styles.collaInfo}>
-              <Text style={styles.collaText}>🌩 {collaActiva.nom}</Text>
-              {membershipActiva && (
-                <Badge
-                  label={membershipActiva.rol}
-                  variant={membershipActiva.rol === 'president' ? 'premium' : membershipActiva.rol === 'tresorer' ? 'success' : 'default'}
-                  size="sm"
-                />
-              )}
-            </View>
-          )}
-
-          <Text style={styles.metaText}>
-            {profile?.email}
-            {anysMembreColla ? ` · ${t('perfil.memberSince', { year: new Date().getFullYear() - anysMembreColla })}` : ''}
-            {profile?.localitat ? ` · 📍 ${profile.localitat}` : ''}
-          </Text>
         </View>
-
-        {/* Banner Premium */}
-        {!(profile as any)?.is_premium && (
-          <TouchableOpacity style={styles.premiumBanner} onPress={() => router.push('/perfil/premium-individual' as any)}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.premiumTitle}>{t('perfil.premium.title')}</Text>
-              <Text style={styles.premiumSub}>{t('perfil.premium.sub')}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={colors.gold[500]} />
-          </TouchableOpacity>
+        {collaActiva && (
+          <View style={styles.colla}>
+            <Text style={styles.collaNom} numberOfLines={1}>{collaActiva.nom}</Text>
+            {membershipActiva && <Badge label={t(`rol.${membershipActiva.rol}`, { defaultValue: membershipActiva.rol })} variant="premium" size="sm" />}
+          </View>
         )}
+        <Sanefa llavor={nomSencer || 'LaColla'} mida={22} />
 
-        {/* Configuració */}
-        {sections.map(section => (
-          <View key={section.title} style={styles.section}>
-            <Text style={styles.sectionTitle}>{section.title}</Text>
-            <View style={styles.menuCard}>
-              {section.items.map((item, idx) => (
-                <View key={item.label}>
-                  <TouchableOpacity
-                    style={styles.menuItem}
-                    onPress={item.onPress ?? (() => item.route && router.push(item.route as any))}
-                  >
-                    <Text style={styles.menuIcon}>{item.icon}</Text>
-                    <Text style={[styles.menuLabel, item.danger && styles.menuLabelDanger]}>{item.label}</Text>
-                    <Ionicons name="chevron-forward" size={16} color={colors.gray[300]} />
-                  </TouchableOpacity>
-                  {idx < section.items.length - 1 && <View style={styles.divider} />}
-                </View>
-              ))}
+        <View style={styles.cos}>
+          {!(profile as any)?.is_premium && (
+            <Tap style={styles.premium} onPress={() => router.push('/perfil/premium-individual' as any)}>
+              <Icon name="star" size={26} color={colors.primary[800]} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.premiumTitol}>{t('perfil.premium.title')}</Text>
+                <Text style={styles.premiumSub}>{t('perfil.premium.sub')}</Text>
+              </View>
+              <Icon name="caret-right" size={18} color={colors.primary[800]} />
+            </Tap>
+          )}
+          {seccions.map(s => (
+            <View key={s.titol}>
+              <Text style={styles.seccio} accessibilityRole="header">{s.titol}</Text>
+              <View style={styles.targeta}>
+                {s.files.map((f, i) => (
+                  <ListItem key={f.text} icon={f.icon} title={f.text} subtitle={f.sub} style={i > 0 && styles.junta}
+                    onPress={f.fes ?? (() => router.push(f.ruta as any))} />
+                ))}
+              </View>
             </View>
-          </View>
-        ))}
-
-        {/* Tancar sessió */}
-        <View style={styles.section}>
-          <TouchableOpacity style={styles.signOutBtn} onPress={handleSignOut}>
-            <Text style={styles.signOutText}>{t('auth.logout')}</Text>
-          </TouchableOpacity>
+          ))}
+          <Button variant="ghost" icon="sign-out" label={t('auth.logout')} onPress={tanca} />
         </View>
-
-        <View style={{ height: spacing[8] }} />
       </ScrollView>
     </SafeAreaView>
   )
 }
 
 const styles = StyleSheet.create({
-  safe:           { flex: 1, backgroundColor: colors.gray[50] },
-  header:         { alignItems: 'center', paddingTop: spacing[4], paddingBottom: spacing[5], paddingHorizontal: spacing.screenH, gap: spacing[2] },
-  avatarWrapper:  { position: 'relative', marginBottom: spacing[2] },
-  editAvatarBtn:  { position: 'absolute', bottom: 0, right: 0, width: 28, height: 28, borderRadius: 14, backgroundColor: colors.white, justifyContent: 'center', alignItems: 'center', ...shadows.sm, borderWidth: 1, borderColor: colors.gray[200] },
-  nom:            { ...typography.h1, color: colors.gray[900] },
-  sobrenom:       { ...typography.body, color: colors.gray[500] },
-  collaInfo:      { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  collaText:      { ...typography.bodySm, color: colors.gray[700], fontWeight: '600' },
-  metaText:       { ...typography.caption, color: colors.gray[400], textAlign: 'center' },
-  premiumBanner:  { marginHorizontal: spacing.screenH, marginBottom: spacing[5], backgroundColor: colors.gold[100], borderRadius: radius.lg, padding: spacing[4], flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderColor: colors.gold[500] },
-  premiumTitle:   { ...typography.h3, color: colors.gray[900] },
-  premiumSub:     { ...typography.bodySm, color: colors.gray[600], marginTop: 3 },
-  section:        { marginHorizontal: spacing.screenH, marginBottom: spacing[4] },
-  sectionTitle:   { ...typography.label, color: colors.gray[400], marginBottom: spacing[2] },
-  menuCard:       { backgroundColor: colors.white, borderRadius: radius.md, ...shadows.sm, overflow: 'hidden' },
-  menuItem:       { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing[4], paddingVertical: spacing[4] },
-  menuIcon:       { fontSize: 18, marginRight: spacing[3], width: 24, textAlign: 'center' },
-  menuLabel:      { flex: 1, ...typography.body, color: colors.gray[800] },
-  menuLabelDanger:{ color: colors.danger[500] },
-  divider:        { height: 1, backgroundColor: colors.gray[100], marginLeft: 52 },
-  signOutBtn:     { backgroundColor: colors.white, borderRadius: radius.md, paddingVertical: spacing[4], alignItems: 'center', borderWidth: 1.5, borderColor: colors.danger[100], ...shadows.sm },
-  signOutText:    { ...typography.body, color: colors.danger[500], fontWeight: '600' },
+  pantalla:     { flex: 1, backgroundColor: colors.white },
+  cap:          { flexDirection: 'row', alignItems: 'center', gap: spacing[4], paddingHorizontal: spacing.screenH, paddingTop: spacing[5], paddingBottom: spacing[4] },
+  nom:          { ...typography.h1, color: colors.gray[900] },
+  sobrenom:     { ...typography.bodyLg, color: colors.primary[600] },
+  correu:       { ...typography.bodySm, color: colors.gray[500] },
+  colla:        { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: spacing.screenH, paddingBottom: spacing[4] },
+  collaNom:     { ...typography.body, fontWeight: '600', color: colors.gray[700], flexShrink: 1 },
+  cos:          { backgroundColor: colors.gray[50], padding: spacing.screenH, gap: spacing[6], paddingBottom: spacing[10] },
+  premium:      { flexDirection: 'row', alignItems: 'center', gap: spacing[3], backgroundColor: colors.gold[300], borderRadius: radius.md, padding: spacing[4] },
+  premiumTitol: { ...typography.h3, color: colors.primary[900] },
+  premiumSub:   { ...typography.bodySm, color: colors.primary[800] },
+  seccio:       { ...typography.h2, color: colors.gray[900], marginBottom: spacing[3] },
+  targeta:      { backgroundColor: colors.white, borderRadius: radius.md, overflow: 'hidden', ...surfaces.card },
+  junta:        { borderTopWidth: 1, borderTopColor: colors.gray[100] },
 })

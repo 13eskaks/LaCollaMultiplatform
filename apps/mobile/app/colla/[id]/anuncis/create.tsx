@@ -1,13 +1,15 @@
 import { useState, useEffect } from 'react'
-import { View, Text, StyleSheet, Switch, Alert, ScrollView } from 'react-native'
+import { View, StyleSheet, Switch, Alert, ScrollView } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { supabase } from '@/lib/supabase'
+import { getUsuari, supabase } from '@/lib/supabase'
 import { colors, typography, spacing } from '@/theme'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { RichBodyEditor, RichBodyView, uploadBlocks, blocksFromSaved, makeTextBlock } from '@/components/ui/RichBody'
+import { RichBodyEditor, uploadBlocks, blocksFromSaved, makeTextBlock } from '@/components/ui/RichBody'
 import type { RichBlock, SavedBlock } from '@/components/ui/RichBody'
+import { Text } from '@/components/ui/Text'
+import { ScreenHeader } from '@/components/ui/ScreenHeader'
 
 export default function CreateAnunciScreen() {
   const { id: collaId, anunciId } = useLocalSearchParams<{ id: string; anunciId?: string }>()
@@ -44,7 +46,7 @@ export default function CreateAnunciScreen() {
     setLoading(true)
     try {
       if (isEdit) {
-        const { data: { user } } = await supabase.auth.getUser()
+        const { data: { user } } = await getUsuari()
         const saved = await uploadBlocks(blocks, 'anunci', anunciId!)
         const { error: err } = await supabase.from('anuncis').update({
           titol: titol.trim() || null,
@@ -55,7 +57,7 @@ export default function CreateAnunciScreen() {
         }).eq('id', anunciId!)
         if (err) throw err
       } else {
-        const { data: { user } } = await supabase.auth.getUser()
+        const { data: { user } } = await getUsuari()
         if (!user) return
         const { data: anunci, error: err } = await supabase.from('anuncis').insert({
           colla_id: collaId,
@@ -82,11 +84,7 @@ export default function CreateAnunciScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Button label="✕" variant="ghost" size="sm" onPress={() => router.back()} style={{ width: 44 }} />
-        <Text style={styles.headerTitle}>{isEdit ? 'Editar anunci' : 'Nou anunci'}</Text>
-        <View style={{ width: 44 }} />
-      </View>
+      <ScreenHeader backIcon="x" title={isEdit ? 'Editar anunci' : 'Nou anunci'} />
 
       <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Input label="Títol (opcional)" value={titol} onChangeText={setTitol} placeholder="Títol de l'anunci..." />
@@ -108,12 +106,12 @@ export default function CreateAnunciScreen() {
         ].map(({ label, value, onChange }) => (
           <View key={label} style={styles.toggle}>
             <Text style={styles.toggleLabel}>{label}</Text>
-            <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary[600] }} />
+            <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary[600], false: colors.gray[300] }} thumbColor={colors.white} />
           </View>
         ))}
 
         <Button
-          label={isEdit ? 'Guardar canvis ✏️' : 'Publicar anunci 📢'}
+          label={isEdit ? 'Guardar canvis' : 'Publicar anunci'}
           size="lg"
           loading={loading}
           onPress={handlePublicar}

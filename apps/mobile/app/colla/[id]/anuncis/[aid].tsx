@@ -1,22 +1,19 @@
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, Alert } from 'react-native'
+import { View, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState, useEffect } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { supabase } from '@/lib/supabase'
+import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
 import { RichBodyView } from '@/components/ui/RichBody'
 import type { SavedBlock } from '@/components/ui/RichBody'
 import { Badge } from '@/components/ui/Badge'
 import { colors, typography, spacing } from '@/theme'
-
-function tempsRelatiu(dateStr: string): string {
-  const diff = Date.now() - new Date(dateStr).getTime()
-  const mins = Math.floor(diff / 60000)
-  if (mins < 60) return `fa ${mins}m`
-  const h = Math.floor(mins / 60)
-  if (h < 24) return `fa ${h}h`
-  return `fa ${Math.floor(h / 24)} dies`
-}
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { IconText } from '@/components/ui/IconText'
+import { tempsRelatiu } from '@/lib/temps'
+import { ScreenHeader } from '@/components/ui/ScreenHeader'
+import { IconButton } from '@/components/ui/Button'
 
 export default function AnunciDetailScreen() {
   const { id: collaId, aid } = useLocalSearchParams<{ id: string; aid: string }>()
@@ -37,7 +34,7 @@ export default function AnunciDetailScreen() {
         .eq('colla_id', collaId)
         .order('fixat', { ascending: false })
         .order('created_at', { ascending: false }),
-      supabase.auth.getUser(),
+      getUsuari(),
     ])
     setAnunci(anunciRes.data)
     setAllIds((idsRes.data ?? []).map((x: any) => x.id))
@@ -75,30 +72,18 @@ export default function AnunciDetailScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Text style={styles.backText}>←</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Anunci</Text>
-        <View style={styles.headerActions}>
-          {canManage && (
-            <>
-              <TouchableOpacity onPress={() => router.push(`/colla/${collaId}/anuncis/create?anunciId=${aid}` as any)}>
-                <Text style={styles.actionBtn}>✏️</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={handleDelete}>
-                <Text style={styles.actionBtn}>🗑</Text>
-              </TouchableOpacity>
-            </>
-          )}
+      <ScreenHeader title="Anunci" right={canManage ? (
+        <View style={{ flexDirection: 'row' }}>
+          <IconButton icon="pencil-simple" label="Editar" onPress={() => router.push(`/colla/${collaId}/anuncis/create?anunciId=${aid}` as any)} />
+          <IconButton icon="trash" label="Eliminar" color={colors.danger[500]} onPress={handleDelete} />
         </View>
-      </View>
+      ) : undefined} />
 
       {/* Body */}
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <View style={styles.meta}>
           <Text style={styles.autor}>{anunci.profiles?.nom ?? 'Anònim'}</Text>
-          {anunci.fixat && <Badge label="📌 Fixat" variant="primary" size="sm" />}
+          {anunci.fixat && <Badge icon="push-pin" label="Fixat" variant="primary" size="sm" />}
           <Text style={styles.time}>{tempsRelatiu(anunci.created_at)}</Text>
         </View>
 
@@ -114,23 +99,23 @@ export default function AnunciDetailScreen() {
 
       {/* Prev / Next bar */}
       <View style={styles.navBar}>
-        <TouchableOpacity
+        <Tap
           style={[styles.navBtn, !prevId && styles.navBtnDisabled]}
           onPress={() => prevId && goTo(prevId)}
           disabled={!prevId}
         >
-          <Text style={[styles.navText, !prevId && styles.navTextDisabled]}>← Anterior</Text>
-        </TouchableOpacity>
+          <IconText icon="arrow-left" style={[styles.navText, !prevId && styles.navTextDisabled]}>Anterior</IconText>
+        </Tap>
 
         <Text style={styles.navCount}>{idx + 1} / {allIds.length}</Text>
 
-        <TouchableOpacity
+        <Tap
           style={[styles.navBtn, !nextId && styles.navBtnDisabled]}
           onPress={() => nextId && goTo(nextId)}
           disabled={!nextId}
         >
-          <Text style={[styles.navText, !nextId && styles.navTextDisabled]}>Següent →</Text>
-        </TouchableOpacity>
+          <Text style={[styles.navText, !nextId && styles.navTextDisabled]}>Següent</Text>
+        </Tap>
       </View>
     </SafeAreaView>
   )

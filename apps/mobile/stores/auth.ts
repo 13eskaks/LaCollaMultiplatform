@@ -2,6 +2,9 @@ import { create } from 'zustand'
 import type { Session } from '@supabase/supabase-js'
 import type { Profile } from '@lacolla/shared'
 import { supabase } from '@/lib/supabase'
+import { useCollaStore } from '@/stores/colla'
+import { useDataCache } from '@/stores/dataCache'
+import { useXats } from '@/stores/xats'
 
 interface AuthState {
   session: Session | null
@@ -18,25 +21,30 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   loading: true,
 
   setSession: (session) => {
+    const abans = get().session?.user.id
     set({ session, loading: false })
-    if (session) get().loadProfile()
+    // Sessió tancada o canvi d'usuari: no queda res de l'anterior al mòbil
+    if (abans && abans !== session?.user.id) {
+      set({ profile: null })
+      useCollaStore.getState().reinicia()
+      useXats.getState().reinicia()
+      useDataCache.getState().clear()
+    }
   },
 
   loadProfile: async () => {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
-
-    const { data } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .single()
-
+    const id = get().session?.user.id
+    if (!id) return
+    if (!get().profile) set({ profile: useDataCache.getState().get<Profile>(`perfil_${id}`) ?? null })
+    const { data } = await supabase.from('profiles').select('*').eq('id', id).maybeSingle()
+    if (!data) return
     set({ profile: data })
+    useDataCache.getState().put(`perfil_${id}`, data)
   },
 
   signOut: async () => {
-    await supabase.auth.signOut()
-    set({ session: null, profile: null })
+    // 'local': també ix si no hi ha connexió
+    await supabase.auth.signOut({ scope: 'local' })
+    get().setSession(null)
   },
 }))

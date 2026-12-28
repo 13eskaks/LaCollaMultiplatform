@@ -1,17 +1,15 @@
-import {
-  View, Text, ScrollView, Switch, StyleSheet, Alert,
-  TouchableOpacity, Image, ActivityIndicator,
-} from 'react-native'
+import { View, ScrollView, Switch, StyleSheet, Alert, ActivityIndicator } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState, useEffect } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as ImagePicker from 'expo-image-picker'
-import * as FileSystem from 'expo-file-system'
 import { useTranslation } from 'react-i18next'
 import { supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
+import { pujaImatge } from '@/lib/upload'
+import { MODULS } from '@/lib/moduls'
 import { useDataCache } from '@/stores/dataCache'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -19,21 +17,11 @@ import { Avatar } from '@/components/ui/Avatar'
 import { CityInput } from '@/components/ui/CityInput'
 import { YearPicker } from '@/components/ui/YearPicker'
 import { LocationPickerModal } from '@/components/ui/LocationPickerModal'
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Image } from '@/components/ui/Image'
+import { Icon } from '@/components/ui/Icon'
 
-const ALL_MODULS = [
-  { key: 'anuncis',    icon: '📢', label: 'Anuncis' },
-  { key: 'votacions',  icon: '🗳️', label: 'Votacions' },
-  { key: 'torns',      icon: '🧹', label: 'Torns' },
-  { key: 'llocs',      icon: '📍', label: 'Llocs' },
-  { key: 'membres',    icon: '👥', label: 'Membres' },
-  { key: 'caixa',      icon: '💶', label: 'Caixa' },
-  { key: 'tricount',   icon: '🧾', label: 'Tricount' },
-  { key: 'quotes',     icon: '📋', label: 'Quotes' },
-  { key: 'fotos',      icon: '📸', label: 'Fotos' },
-  { key: 'actes',      icon: '🏛', label: 'Actes' },
-  { key: 'pressupost',  icon: '🏷️', label: 'Pressupost' },
-  { key: 'connexions',  icon: '🔗', label: 'Connexions' },
-]
 
 type Tab = 'general' | 'membres' | 'moduls'
 
@@ -79,7 +67,7 @@ export default function CollaSettingsScreen() {
   const [actionLoading, setActionLoading] = useState<string | null>(null)
 
   // Mòduls tab state
-  const [modulsActius, setModulsActius] = useState<string[]>(ALL_MODULS.map(m => m.key))
+  const [modulsActius, setModulsActius] = useState<string[]>(MODULS.map(m => m.key))
   const [modulsComissio, setModulsComissio] = useState<string[]>([])
 
   useEffect(() => { loadAll() }, [collaId])
@@ -128,20 +116,9 @@ export default function CollaSettingsScreen() {
     })
     if (result.canceled) return
     const asset = result.assets[0]
-    const ext = asset.uri.split('.').pop()?.toLowerCase() ?? 'jpg'
-    const path = `${collaId}/${type}-${Date.now()}.${ext}`
     setUploadingImage(type)
     try {
-      const b64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: FileSystem.EncodingType.Base64 })
-      const bstr = atob(b64); const bytes = new Uint8Array(bstr.length)
-      for (let i = 0; i < bstr.length; i++) bytes[i] = bstr.charCodeAt(i)
-
-      const { error } = await supabase.storage
-        .from('colla-fotos')
-        .upload(path, bytes, { contentType: `image/${ext}`, upsert: true })
-      if (error) throw error
-
-      const { data: { publicUrl } } = supabase.storage.from('colla-fotos').getPublicUrl(path)
+      const publicUrl = await pujaImatge('colla-fotos', `${collaId}/${type}`, asset.uri, asset.mimeType)
       await supabase.from('colles').update({ [type === 'portada' ? 'portada_url' : 'avatar_url']: publicUrl }).eq('id', collaId)
       if (type === 'portada') setPortadaUrl(publicUrl)
       else setAvatarUrl(publicUrl)
@@ -253,7 +230,7 @@ export default function CollaSettingsScreen() {
   }: { value: 'membres' | 'comissio'; field: 'events' | 'votacions' | 'fils' }) => (
     <View style={styles.segment}>
       {(['membres', 'comissio'] as const).map(opt => (
-        <TouchableOpacity
+        <Tap
           key={opt}
           style={[styles.segBtn, value === opt && styles.segBtnActive]}
           onPress={() => changeQuiCrea(field, opt)}
@@ -261,7 +238,7 @@ export default function CollaSettingsScreen() {
           <Text style={[styles.segText, value === opt && styles.segTextActive]}>
             {opt === 'membres' ? t('settings.allMembers') : t('settings.commissionOnly')}
           </Text>
-        </TouchableOpacity>
+        </Tap>
       ))}
     </View>
   )
@@ -286,13 +263,13 @@ export default function CollaSettingsScreen() {
           { key: 'membres',  label: `${t('settings.tab.members')}${pendents.length ? ` (${pendents.length})` : ''}` },
           { key: 'moduls',   label: t('settings.tab.modules') },
         ] as { key: Tab; label: string }[]).map(t => (
-          <TouchableOpacity
+          <Tap
             key={t.key}
             style={[styles.tabBtn, tab === t.key && styles.tabBtnActive]}
             onPress={() => setTab(t.key)}
           >
             <Text style={[styles.tabText, tab === t.key && styles.tabTextActive]}>{t.label}</Text>
-          </TouchableOpacity>
+          </Tap>
         ))}
       </View>
 
@@ -302,7 +279,7 @@ export default function CollaSettingsScreen() {
           {/* Images */}
           <Text style={styles.sectionTitle}>{t('settings.section.images')}</Text>
           <View style={styles.card}>
-            <TouchableOpacity style={styles.imageRow} onPress={() => handleUploadImage('portada')} disabled={!!uploadingImage}>
+            <Tap style={styles.imageRow} onPress={() => handleUploadImage('portada')} disabled={!!uploadingImage}>
               <View style={styles.portadaPreview}>
                 {portadaUrl
                   ? <Image source={{ uri: portadaUrl }} style={styles.portadaImg} />
@@ -315,9 +292,9 @@ export default function CollaSettingsScreen() {
               {uploadingImage === 'portada'
                 ? <ActivityIndicator size="small" color={colors.primary[600]} />
                 : <Text style={styles.editLink}>{t('settings.image.change')}</Text>}
-            </TouchableOpacity>
+            </Tap>
             <View style={styles.divider} />
-            <TouchableOpacity style={styles.imageRow} onPress={() => handleUploadImage('avatar')} disabled={!!uploadingImage}>
+            <Tap style={styles.imageRow} onPress={() => handleUploadImage('avatar')} disabled={!!uploadingImage}>
               <View style={styles.avatarPreview}>
                 {avatarUrl
                   ? <Image source={{ uri: avatarUrl }} style={styles.avatarImg} />
@@ -330,7 +307,7 @@ export default function CollaSettingsScreen() {
               {uploadingImage === 'avatar'
                 ? <ActivityIndicator size="small" color={colors.primary[600]} />
                 : <Text style={styles.editLink}>{t('settings.image.change')}</Text>}
-            </TouchableOpacity>
+            </Tap>
           </View>
 
           {/* Basic info */}
@@ -373,8 +350,8 @@ export default function CollaSettingsScreen() {
 
           {/* Location picker */}
           <Text style={styles.sectionTitle}>{t('settings.section.location')}</Text>
-          <TouchableOpacity style={styles.locationBtn} onPress={() => setShowLocationPicker(true)}>
-            <Text style={styles.locationBtnIcon}>📍</Text>
+          <Tap style={styles.locationBtn} onPress={() => setShowLocationPicker(true)}>
+            <Icon name="map-pin" size={22} color={colors.gray[600]} />
             <View style={{ flex: 1 }}>
               <Text style={styles.locationBtnTitle}>
                 {latitud && longitud ? t('settings.location.change') : t('settings.location.select')}
@@ -385,23 +362,23 @@ export default function CollaSettingsScreen() {
               }
             </View>
             <Text style={styles.landingBtnChevron}>›</Text>
-          </TouchableOpacity>
+          </Tap>
 
           {/* Landing editor */}
           <Text style={styles.sectionTitle}>{t('settings.section.publicPage')}</Text>
-          <TouchableOpacity
+          <Tap
             style={styles.landingBtn}
             onPress={() => router.push(`/colla/${collaId}/landing-editor` as any)}
           >
             <View style={styles.landingBtnLeft}>
-              <Text style={styles.landingBtnIcon}>✨</Text>
+              <Icon name="sparkle" size={22} color={colors.gray[600]} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.landingBtnTitle}>{t('settings.landing.title')}</Text>
                 <Text style={styles.landingBtnHint}>{t('settings.landing.hint')}</Text>
               </View>
             </View>
             <Text style={styles.landingBtnChevron}>›</Text>
-          </TouchableOpacity>
+          </Tap>
 
           <Button label={t('settings.save')} size="lg" loading={saving} onPress={handleSaveGeneral} />
           <View style={{ height: spacing[8] }} />
@@ -416,7 +393,7 @@ export default function CollaSettingsScreen() {
           <Text style={styles.sectionTitle}>{t('settings.section.pending')}</Text>
           {pendents.length === 0 ? (
             <View style={styles.emptyPendents}>
-              <Text style={styles.emptyPendentsIcon}>✅</Text>
+              <Icon name="check-circle" size={32} color={colors.gray[600]} />
               <Text style={styles.emptyPendentsText}>{t('settings.members.noPending')}</Text>
             </View>
           ) : (
@@ -443,12 +420,12 @@ export default function CollaSettingsScreen() {
                         <ActivityIndicator size="small" color={colors.primary[600]} />
                       ) : (
                         <View style={styles.pendentActions}>
-                          <TouchableOpacity style={styles.rebutjarBtn} onPress={() => handleRebutjar(p.id, nomP)}>
-                            <Text style={styles.rebutjarText}>✕</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity style={styles.aprovarBtn} onPress={() => handleAprovar(p.id)}>
+                          <Tap style={styles.rebutjarBtn} onPress={() => handleRebutjar(p.id, nomP)}>
+                            <Icon name="x" size={14} color={colors.gray[500]} />
+                          </Tap>
+                          <Tap style={styles.aprovarBtn} onPress={() => handleAprovar(p.id)}>
                             <Text style={styles.aprovarText}>{t('settings.members.approve')}</Text>
-                          </TouchableOpacity>
+                          </Tap>
                         </View>
                       )}
                     </View>
@@ -459,14 +436,14 @@ export default function CollaSettingsScreen() {
           )}
 
           {/* Invite shortcut */}
-          <TouchableOpacity style={styles.inviteCard} onPress={() => router.push(`/colla/${collaId}/invitar` as any)}>
-            <Text style={styles.inviteIcon}>👋</Text>
+          <Tap style={styles.inviteCard} onPress={() => router.push(`/colla/${collaId}/invitar` as any)}>
+            <Icon name="hand-waving" size={24} color={colors.gray[600]} />
             <View style={{ flex: 1 }}>
               <Text style={styles.inviteTitle}>{t('settings.members.invite.title')}</Text>
               <Text style={styles.inviteHint}>{t('settings.members.invite.hint')}</Text>
             </View>
             <Text style={styles.inviteChevron}>›</Text>
-          </TouchableOpacity>
+          </Tap>
 
           {/* Access & visibility */}
           <Text style={styles.sectionTitle}>{t('settings.section.access')}</Text>
@@ -476,7 +453,7 @@ export default function CollaSettingsScreen() {
                 <Text style={styles.toggleLabel}>{t('settings.access.manualApproval')}</Text>
                 <Text style={styles.toggleHint}>{t('settings.access.manualApproval.hint')}</Text>
               </View>
-              <Switch value={aprovacioManual} onValueChange={toggleAprovacio} trackColor={{ true: colors.primary[600] }} />
+              <Switch value={aprovacioManual} onValueChange={toggleAprovacio} trackColor={{ true: colors.primary[600], false: colors.gray[300] }} thumbColor={colors.white} />
             </View>
             <View style={styles.divider} />
             <View style={styles.toggle}>
@@ -484,7 +461,7 @@ export default function CollaSettingsScreen() {
                 <Text style={styles.toggleLabel}>{t('settings.access.publicProfile')}</Text>
                 <Text style={styles.toggleHint}>{t('settings.access.publicProfile.hint')}</Text>
               </View>
-              <Switch value={perfilPublic} onValueChange={togglePerfilPublic} trackColor={{ true: colors.primary[600] }} />
+              <Switch value={perfilPublic} onValueChange={togglePerfilPublic} trackColor={{ true: colors.primary[600], false: colors.gray[300] }} thumbColor={colors.white} />
             </View>
           </View>
 
@@ -517,29 +494,29 @@ export default function CollaSettingsScreen() {
           <Text style={styles.sectionTitle}>{t('settings.section.modules')}</Text>
           <Text style={styles.modulsHint}>{t('settings.modules.hint')}</Text>
           <View style={styles.card}>
-            {ALL_MODULS.map((modul, idx) => {
+            {MODULS.map((modul, idx) => {
               const actiu = modulsActius.includes(modul.key)
               const comissioOnly = modulsComissio.includes(modul.key)
               return (
                 <View key={modul.key}>
                   {idx > 0 && <View style={styles.divider} />}
                   <View style={styles.toggle}>
-                    <Text style={[styles.modulIcon, !actiu && styles.modulIconOff]}>{modul.icon}</Text>
+                    <Icon name={modul.icon} size={24} color={actiu ? colors.primary[600] : colors.gray[300]} />
                     <Text style={[styles.toggleLabel, { flex: 1 }, !actiu && styles.toggleLabelOff]}>{t(`modul.${modul.key}`)}</Text>
                     {actiu && (
-                      <TouchableOpacity
+                      <Tap
                         style={[styles.visPill, comissioOnly && styles.visPillComissio]}
                         onPress={() => toggleModulVisibilitat(modul.key)}
                       >
                         <Text style={[styles.visPillText, comissioOnly && styles.visPillTextComissio]}>
                           {comissioOnly ? t('settings.modules.commission') : t('settings.modules.all')}
                         </Text>
-                      </TouchableOpacity>
+                      </Tap>
                     )}
                     <Switch
                       value={actiu}
                       onValueChange={() => toggleModul(modul.key, actiu)}
-                      trackColor={{ true: colors.primary[600] }}
+                      trackColor={{ true: colors.primary[600], false: colors.gray[300] }} thumbColor={colors.white}
                     />
                   </View>
                 </View>
@@ -566,8 +543,8 @@ const styles = StyleSheet.create({
 
   // Common
   content:      { padding: spacing.screenH, gap: spacing[3] },
-  sectionTitle: { ...typography.label, color: colors.gray[500], marginTop: spacing[2] },
-  card:         { backgroundColor: colors.white, borderRadius: radius.md, ...shadows.sm, overflow: 'hidden' },
+  sectionTitle: { ...typography.h2, color: colors.gray[900], marginTop: spacing[2] },
+  card:         { backgroundColor: colors.white, borderRadius: radius.md, ...surfaces.card, overflow: 'hidden' },
   divider:      { height: 1, backgroundColor: colors.gray[100] },
 
   // Images
@@ -609,7 +586,7 @@ const styles = StyleSheet.create({
   modulIconOff:     { opacity: 0.35 },
   toggleLabelOff:   { color: colors.gray[400] },
   modulsHint:       { ...typography.bodySm, color: colors.gray[400], lineHeight: 20 },
-  visPill:          { borderRadius: radius.full, paddingHorizontal: spacing[2], paddingVertical: 4, backgroundColor: colors.gray[100], marginRight: spacing[2] },
+  visPill:          { borderRadius: radius.xs, paddingHorizontal: spacing[2], paddingVertical: 4, backgroundColor: colors.gray[100], marginRight: spacing[2] },
   visPillComissio:  { backgroundColor: colors.primary[50] },
   visPillText:      { fontSize: 11, fontWeight: '700', color: colors.gray[500] },
   visPillTextComissio: { color: colors.primary[600] },
@@ -619,7 +596,7 @@ const styles = StyleSheet.create({
   permLabel:    { ...typography.body, color: colors.gray[700], fontWeight: '600' },
   segment:      { flexDirection: 'row', backgroundColor: colors.gray[100], borderRadius: radius.sm, padding: 3, gap: 3 },
   segBtn:       { flex: 1, paddingVertical: 9, alignItems: 'center', borderRadius: radius.xs },
-  segBtnActive: { backgroundColor: colors.white, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 4, elevation: 2 },
+  segBtnActive: { backgroundColor: colors.white, ...surfaces.card },
   segText:      { fontSize: 13, color: colors.gray[500] },
   segTextActive:{ color: colors.gray[900], fontWeight: '700' },
 
@@ -631,14 +608,14 @@ const styles = StyleSheet.create({
   inviteChevron: { fontSize: 22, color: colors.primary[400], fontWeight: '300' },
 
   // Pending members
-  emptyPendents:     { backgroundColor: colors.white, borderRadius: radius.md, ...shadows.sm, padding: spacing[5], alignItems: 'center', gap: spacing[2] },
+  emptyPendents:     { backgroundColor: colors.white, borderRadius: radius.md, ...surfaces.card, padding: spacing[5], alignItems: 'center', gap: spacing[2] },
   emptyPendentsIcon: { fontSize: 32 },
   emptyPendentsText: { ...typography.body, color: colors.gray[400] },
   pendentRow:        { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: spacing[4], paddingVertical: spacing[3] },
   pendentNom:        { ...typography.body, color: colors.gray[800], fontWeight: '600' },
   pendentDies:       { ...typography.caption, color: colors.gray[400], marginTop: 2 },
   pendentActions:    { flexDirection: 'row', gap: spacing[2], alignItems: 'center' },
-  rebutjarBtn:       { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.gray[100], justifyContent: 'center', alignItems: 'center' },
+  rebutjarBtn:       { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.gray[100], justifyContent: 'center', alignItems: 'center' },
   rebutjarText:      { fontSize: 14, color: colors.gray[500], fontWeight: '700' },
   aprovarBtn:        { backgroundColor: colors.primary[600], borderRadius: radius.sm, paddingHorizontal: spacing[3], paddingVertical: spacing[2] },
   aprovarText:       { ...typography.bodySm, color: colors.white, fontWeight: '700' },

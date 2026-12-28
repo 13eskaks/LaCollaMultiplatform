@@ -1,15 +1,16 @@
 import { useState, useEffect } from 'react'
-import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet,
-  Modal, Alert, ActivityIndicator, TextInput, Linking,
-} from 'react-native'
+import { View, ScrollView, StyleSheet, Modal, Alert, ActivityIndicator, Linking } from 'react-native'
 import { supabase } from '@/lib/supabase'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { LocationInput } from '@/components/ui/LocationInput'
 import type { LocVal } from '@/components/ui/LocationInput'
+import { Text, TextInput } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon } from '@/components/ui/Icon'
+import { IconText } from '@/components/ui/IconText'
 
 const CAR_PALETTE = ['#3b82f6', '#ef4444', '#22c55e', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#f97316']
 
@@ -291,15 +292,13 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
     <View style={styles.section}>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.title}>Desplaçaments 🚗</Text>
-        <TouchableOpacity style={styles.offerBtn} onPress={openModal}>
-          <Text style={styles.offerBtnText}>+ Afegir cotxe</Text>
-        </TouchableOpacity>
+        <Text style={styles.title}>Desplaçaments</Text>
+        <Button size="sm" variant="secondary" icon="plus" label="Afegir cotxe" onPress={openModal} />
       </View>
 
       {cotxes.length === 0 ? (
         <View style={styles.empty}>
-          <Text style={styles.emptyEmoji}>🚗</Text>
+          <Icon name="car-profile" size={52} color={colors.gray[600]} />
           <Text style={styles.emptyTitle}>Cap cotxe ofert</Text>
           <Text style={styles.emptySub}>Sigues el primer en oferir transport!</Text>
         </View>
@@ -314,7 +313,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
             const full    = lliures <= 0 && !imIn
 
             return (
-              <TouchableOpacity
+              <Tap
                 key={c.id}
                 activeOpacity={0.85}
                 style={[styles.card, { borderTopColor: col, borderTopWidth: 5 }]}
@@ -322,15 +321,15 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
               >
                 {/* Top row */}
                 <View style={styles.cardTop}>
-                  <Text style={styles.carEmoji}>🚗</Text>
+                  <Icon name="car-profile" size={28} color={colors.gray[600]} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.carModel}>{c.model || 'Cotxe'}</Text>
-                    {c.hora_sortida && <Text style={styles.cardMeta}>🕐 {c.hora_sortida.slice(0, 5)}</Text>}
-                    {c.punt_trobada && <Text style={styles.cardMeta} numberOfLines={1}>📍 {c.punt_trobada}</Text>}
+                    {c.hora_sortida && <IconText icon="clock" style={styles.cardMeta}>{c.hora_sortida.slice(0, 5)}</IconText>}
+                    {c.punt_trobada && <IconText icon="map-pin" style={styles.cardMeta} numberOfLines={1}>{c.punt_trobada}</IconText>}
                   </View>
                   {isMine && (
                     <View style={[styles.myBadge, { backgroundColor: col }]}>
-                      <Text style={styles.myBadgeText}>Tu 🧑‍✈️</Text>
+                      <Text style={styles.myBadgeText}>Conduïxes tu</Text>
                     </View>
                   )}
                 </View>
@@ -339,7 +338,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
                 <View style={styles.driverRow}>
                   {c.conductor_id
                     ? <Avatar name={c.profiles?.nom ?? ''} uri={c.profiles?.avatar_url} size="xs" />
-                    : <View style={styles.extAvatar}><Text style={{ fontSize: 14 }}>👤</Text></View>
+                    : <View style={styles.extAvatar}><Icon name="user" size={14} color={colors.gray[600]} /></View>
                   }
                   <Text style={styles.driverName} numberOfLines={1}>{conductorDisplayName(c)}</Text>
                   <Text style={styles.driverLabel}>conductor/a</Text>
@@ -359,11 +358,11 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
                 {/* Join/leave */}
                 {!isMine && myDriverCarId && !imIn && (
                   <View style={[styles.joinBtn, styles.joinBtnFull]}>
-                    <Text style={styles.joinTextFull}>🧑‍✈️ Ets conductor</Text>
+                    <IconText icon="steering-wheel" style={styles.joinTextFull}>Ets conductor</IconText>
                   </View>
                 )}
                 {!isMine && !myDriverCarId && (
-                  <TouchableOpacity
+                  <Tap
                     style={[styles.joinBtn, { borderColor: col }, imIn && { backgroundColor: col }, full && styles.joinBtnFull]}
                     onPress={(e) => { e.stopPropagation?.(); handleJoin(c.id) }}
                     disabled={full || actionLoading === c.id}
@@ -371,17 +370,17 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
                     {actionLoading === c.id
                       ? <ActivityIndicator size="small" color={imIn ? colors.white : col} />
                       : <Text style={[styles.joinText, imIn && styles.joinTextIn, full && styles.joinTextFull]}>
-                          {imIn ? '✓ A bord · Sortir' : full ? '🚫 Ple' : "M'hi apunte 🙋"}
+                          {imIn ? 'Baixar-me del cotxe' : full ? 'Ple' : "M'hi apunte"}
                         </Text>
                     }
-                  </TouchableOpacity>
+                  </Tap>
                 )}
                 {isMine && (
                   <View style={styles.manageRow}>
                     <Text style={styles.tapHint}>Toca per gestionar</Text>
                   </View>
                 )}
-              </TouchableOpacity>
+              </Tap>
             )
           })}
         </ScrollView>
@@ -403,26 +402,26 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
               return (
                 <>
                   <View style={[styles.detailHeader, { borderTopColor: col, borderTopWidth: 5 }]}>
-                    <Text style={styles.detailEmoji}>🚗</Text>
+                    <Icon name="car-profile" size={32} color={colors.gray[600]} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.detailTitle}>{c.model || 'Cotxe'}</Text>
                       <Text style={styles.detailConductor}>{conductorDisplayName(c)} · conductor/a</Text>
                     </View>
-                    <TouchableOpacity onPress={() => setSelectedCotxe(null)} style={styles.closeBtn}>
-                      <Text style={styles.closeBtnText}>✕</Text>
-                    </TouchableOpacity>
+                    <Tap onPress={() => setSelectedCotxe(null)} style={styles.closeBtn}>
+                      <Icon name="x" size={14} color={colors.gray[600]} />
+                    </Tap>
                   </View>
 
                   <ScrollView contentContainerStyle={styles.detailBody} showsVerticalScrollIndicator={false}>
                     {/* Info rows */}
                     {c.hora_sortida && (
                       <View style={styles.infoRow}>
-                        <Text style={styles.infoIcon}>🕐</Text>
+                        <Icon name="clock" size={18} color={colors.gray[600]} />
                         <Text style={styles.infoText}>Sortida a les {c.hora_sortida.slice(0, 5)}</Text>
                       </View>
                     )}
                     {c.punt_trobada && (
-                      <TouchableOpacity
+                      <Tap
                         style={styles.infoRow}
                         onPress={() => {
                           const url = c.punt_trobada_lat && c.punt_trobada_lng
@@ -431,12 +430,12 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
                           Linking.openURL(url)
                         }}
                       >
-                        <Text style={styles.infoIcon}>📍</Text>
+                        <Icon name="map-pin" size={18} color={colors.gray[600]} />
                         <Text style={[styles.infoText, { color: colors.primary[600] }]}>{c.punt_trobada}</Text>
-                      </TouchableOpacity>
+                      </Tap>
                     )}
                     <View style={styles.infoRow}>
-                      <Text style={styles.infoIcon}>💺</Text>
+                      <Icon name="seat" size={18} color={colors.gray[600]} />
                       <Text style={styles.infoText}>{lliures > 0 ? `${lliures} plaça${lliures > 1 ? 'ces' : ''} lliure${lliures > 1 ? 's' : ''}` : 'Ple'}</Text>
                     </View>
 
@@ -449,20 +448,20 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
                         <View key={p.id} style={styles.passRow}>
                           {p.user_id
                             ? <Avatar name={p.profiles?.nom ?? ''} uri={p.profiles?.avatar_url} size="sm" />
-                            : <View style={styles.extAvatar}><Text style={{ fontSize: 14 }}>👤</Text></View>
+                            : <View style={styles.extAvatar}><Icon name="user" size={14} color={colors.gray[600]} /></View>
                           }
                           <Text style={styles.passNom}>{passName(p)}</Text>
                           {p.nom_extern && <Text style={styles.externBadge}>extern</Text>}
                           {isMine && (
-                            <TouchableOpacity
+                            <Tap
                               onPress={() => handleRemovePassenger(p.id)}
                               disabled={actionLoading === p.id}
                             >
                               {actionLoading === p.id
                                 ? <ActivityIndicator size="small" color={colors.danger[500]} />
-                                : <Text style={styles.removePass}>✕</Text>
+                                : <Icon name="x" size={16} color={colors.danger[500]} />
                               }
-                            </TouchableOpacity>
+                            </Tap>
                           )}
                         </View>
                       ))
@@ -488,12 +487,12 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
                       )}
                       {!isMine && myDriverCarId && !imIn && (
                         <View style={styles.driverBlockedBanner}>
-                          <Text style={styles.driverBlockedText}>🧑‍✈️ Ets conductor d'un altre cotxe</Text>
+                          <IconText icon="steering-wheel" style={styles.driverBlockedText}>Ets conductor d'un altre cotxe</IconText>
                         </View>
                       )}
                       {!isMine && !myDriverCarId && (
                         <Button
-                          label={imIn ? '✓ A bord · Sortir del cotxe' : full ? '🚫 Ple' : "M'hi apunte 🙋"}
+                          label={imIn ? 'Baixar-me del cotxe' : full ? 'Ple' : "M'hi apunte"}
                           variant={imIn ? 'secondary' : 'primary'}
                           size="lg"
                           loading={actionLoading === c.id}
@@ -515,21 +514,21 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
         <View style={styles.overlay}>
           <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={styles.modalScroll}>
             <View style={styles.modal}>
-              <Text style={styles.modalTitle}>Afegir cotxe 🚗</Text>
+              <Text style={styles.modalTitle}>Afegir cotxe</Text>
 
               {garage.length > 0 && (
               <View>
                 <Text style={styles.fieldLabel}>Des del garatge</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing[2] }}>
                   {garage.map(car => (
-                    <TouchableOpacity
+                    <Tap
                       key={car.id}
                       style={[styles.garageChip, { borderColor: car.color }]}
                       onPress={() => { setModel(car.model ?? ''); setCarColor(car.color); setPlaces(car.places_totals) }}
                     >
                       <View style={[styles.garageChipDot, { backgroundColor: car.color }]} />
                       <Text style={styles.garageChipText}>{car.model || 'Cotxe'} · {car.places_totals}p</Text>
-                    </TouchableOpacity>
+                    </Tap>
                   ))}
                 </ScrollView>
               </View>
@@ -538,19 +537,19 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
             <View style={styles.inputWrap}>
                 <Text style={styles.fieldLabel}>Conductor/a</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing[2], paddingBottom: spacing[1] }}>
-                  {[{ user_id: 'self', nom: 'Jo (tu)' }, ...carMembers, { user_id: 'extern', nom: 'Extern ✏️' }].map(m => {
+                  {[{ user_id: 'self', nom: 'Jo (tu)' }, ...carMembers, { user_id: 'extern', nom: 'Extern' }].map(m => {
                     const selfBlocked = m.user_id === 'self' && !!(myPassengerCarId || myDriverCarId)
                     return (
-                      <TouchableOpacity
+                      <Tap
                         key={m.user_id}
                         style={[styles.conductorChip, selectedConductorId === m.user_id && styles.conductorChipOn, selfBlocked && styles.conductorChipDisabled]}
                         onPress={() => !selfBlocked && setSelectedConductorId(m.user_id)}
                         disabled={selfBlocked}
                       >
                         <Text style={[styles.conductorChipText, selectedConductorId === m.user_id && styles.conductorChipTextOn, selfBlocked && styles.conductorChipTextDisabled]}>
-                          {m.nom}{selfBlocked ? ' 🚫' : ''}
+                          {m.nom}{selfBlocked ? ' (ja conduïx)' : ''}
                         </Text>
-                      </TouchableOpacity>
+                      </Tap>
                     )
                   })}
                 </ScrollView>
@@ -570,13 +569,13 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
                 <Text style={styles.fieldLabel}>Places per a passatgers</Text>
                 <View style={styles.placesRow}>
                   {[1, 2, 3, 4, 5, 6].map(n => (
-                    <TouchableOpacity
+                    <Tap
                       key={n}
                       style={[styles.placeBtn, places === n && styles.placeBtnOn]}
                       onPress={() => setPlaces(n)}
                     >
                       <Text style={[styles.placeBtnTxt, places === n && styles.placeBtnTxtOn]}>{n}</Text>
-                    </TouchableOpacity>
+                    </Tap>
                   ))}
                 </View>
               </View>
@@ -585,7 +584,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
                 <Text style={styles.fieldLabel}>Color del cotxe</Text>
                 <View style={styles.colorRow}>
                   {CAR_PALETTE.map(col => (
-                    <TouchableOpacity
+                    <Tap
                       key={col}
                       style={[styles.colorDot, { backgroundColor: col }, carColor === col && styles.colorDotOn]}
                       onPress={() => setCarColor(col)}
@@ -599,7 +598,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
                 value={puntTrobada}
                 onChangeText={t => { setPuntTrobada(t); setPuntTrobadaLat(null); setPuntTrobadaLng(null) }}
                 onSelect={(loc: LocVal) => { setPuntTrobada(loc.nom); setPuntTrobadaLat(loc.lat); setPuntTrobadaLng(loc.lng) }}
-                placeholder="📍 Busca o escriu el punt de trobada..."
+                placeholder="Busca o escriu el punt de trobada..."
                 collaId={collaId}
               />
 
@@ -618,7 +617,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
 
               <View style={styles.modalBtns}>
                 <Button label="Cancel·lar" variant="secondary" size="md" onPress={() => setShowModal(false)} style={{ flex: 1 }} />
-                <Button label="Afegir 🚗" size="md" loading={saving} onPress={handleAddCar} style={{ flex: 1 }} />
+                <Button label="Afegir" size="md" loading={saving} onPress={handleAddCar} style={{ flex: 1 }} />
               </View>
             </View>
           </ScrollView>
@@ -652,7 +651,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
                         return !alreadyIn && m.nom.toLowerCase().includes(memberSearch.toLowerCase())
                       })
                       .map(m => (
-                        <TouchableOpacity
+                        <Tap
                           key={m.user_id}
                           style={styles.memberRow}
                           onPress={() => handleSaveMemberPassenger(m.user_id)}
@@ -661,7 +660,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
                           <Avatar name={m.nom} uri={m.avatar_url} size="sm" />
                           <Text style={styles.memberNom}>{m.nom}</Text>
                           <Text style={{ color: colors.primary[600], fontSize: 18, fontWeight: '700' }}>+</Text>
-                        </TouchableOpacity>
+                        </Tap>
                       ))
                     }
                   </ScrollView>
@@ -696,8 +695,8 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
 const styles = StyleSheet.create({
   section:        { gap: spacing[3] },
   header:         { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title:          { ...typography.h3, color: colors.gray[900] },
-  offerBtn:       { backgroundColor: colors.primary[600], borderRadius: radius.full, paddingHorizontal: spacing[3], paddingVertical: 6 },
+  title:          { ...typography.h2, color: colors.gray[900] },
+  offerBtn:       { backgroundColor: colors.primary[600], borderRadius: radius.xs, paddingHorizontal: spacing[3], paddingVertical: 6 },
   offerBtnText:   { ...typography.caption, color: colors.white, fontWeight: '700' },
 
   empty:          { backgroundColor: colors.gray[50], borderRadius: radius.lg, padding: spacing[6], alignItems: 'center', gap: spacing[2] },
@@ -706,12 +705,12 @@ const styles = StyleSheet.create({
   emptySub:       { ...typography.bodySm, color: colors.gray[400], textAlign: 'center' },
 
   scroll:         { gap: spacing[3], paddingBottom: spacing[1] },
-  card:           { width: 200, backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], gap: spacing[2], ...shadows.sm },
+  card:           { width: 200, backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], gap: spacing[2], ...surfaces.card },
   cardTop:        { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2] },
   carEmoji:       { fontSize: 28, lineHeight: 34 },
   carModel:       { ...typography.h3, color: colors.gray[900] },
   cardMeta:       { ...typography.caption, color: colors.gray[500], marginTop: 1 },
-  myBadge:        { borderRadius: radius.full, paddingHorizontal: spacing[2], paddingVertical: 3 },
+  myBadge:        { borderRadius: radius.xs, paddingHorizontal: spacing[2], paddingVertical: 3 },
   myBadgeText:    { fontSize: 11, color: colors.white, fontWeight: '700' },
 
   driverRow:      { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
@@ -731,8 +730,8 @@ const styles = StyleSheet.create({
   tapHint:        { ...typography.caption, color: colors.gray[400] },
 
   // Detail sheet
-  overlay:        { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  detailSheet:    { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, maxHeight: '80%', overflow: 'hidden' },
+  overlay:        { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
+  detailSheet:    { backgroundColor: colors.white, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, maxHeight: '80%', overflow: 'hidden' },
   detailHeader:   { flexDirection: 'row', alignItems: 'center', gap: spacing[3], padding: spacing[5], borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
   detailEmoji:    { fontSize: 32 },
   detailTitle:    { ...typography.h2, color: colors.gray[900] },
@@ -747,7 +746,7 @@ const styles = StyleSheet.create({
   emptyPass:      { ...typography.bodySm, color: colors.gray[400] },
   passRow:        { flexDirection: 'row', alignItems: 'center', gap: spacing[2], paddingVertical: spacing[1] },
   passNom:        { ...typography.body, color: colors.gray[800], flex: 1 },
-  externBadge:    { ...typography.caption, color: colors.gray[400], backgroundColor: colors.gray[100], paddingHorizontal: spacing[2], paddingVertical: 2, borderRadius: radius.full },
+  externBadge:    { ...typography.caption, color: colors.gray[400], backgroundColor: colors.gray[100], paddingHorizontal: spacing[2], paddingVertical: 2, borderRadius: radius.xs },
   removePass:     { fontSize: 16, color: colors.danger[500], paddingHorizontal: spacing[2] },
   detailActions:       { gap: spacing[2], marginTop: spacing[2] },
   driverBlockedBanner: { backgroundColor: colors.gray[100], borderRadius: radius.sm, padding: spacing[3], alignItems: 'center' },
@@ -755,7 +754,7 @@ const styles = StyleSheet.create({
 
   // Add car modal
   modalScroll:    { justifyContent: 'flex-end', flexGrow: 1 },
-  modal:          { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing[5], gap: spacing[4] },
+  modal:          { backgroundColor: colors.white, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing[5], gap: spacing[4] },
   modalTitle:     { ...typography.h2, color: colors.gray[900], textAlign: 'center' },
   fieldLabel:     { ...typography.label, color: colors.gray[500], marginBottom: spacing[2] },
   placesRow:      { flexDirection: 'row', gap: spacing[2] },
@@ -766,13 +765,13 @@ const styles = StyleSheet.create({
   colorRow:       { flexDirection: 'row', gap: spacing[2], flexWrap: 'wrap' },
   colorDot:       { width: 32, height: 32, borderRadius: 16 },
   colorDotOn:     { borderWidth: 3, borderColor: colors.gray[800] },
-  conductorChip:          { borderWidth: 1.5, borderColor: colors.gray[200], borderRadius: radius.full, paddingHorizontal: spacing[3], paddingVertical: 6, backgroundColor: colors.white },
+  conductorChip:          { borderWidth: 1.5, borderColor: colors.gray[200], borderRadius: radius.xs, paddingHorizontal: spacing[3], paddingVertical: 6, backgroundColor: colors.white },
   conductorChipOn:        { borderColor: colors.primary[600], backgroundColor: colors.primary[50] },
   conductorChipDisabled:  { borderColor: colors.gray[100], backgroundColor: colors.gray[50], opacity: 0.5 },
   conductorChipText:      { ...typography.bodySm, color: colors.gray[600], fontWeight: '600' },
   conductorChipTextOn:    { color: colors.primary[700] },
   conductorChipTextDisabled: { color: colors.gray[400] },
-  garageChip:     { flexDirection: 'row', alignItems: 'center', gap: spacing[1], borderWidth: 1.5, borderRadius: radius.full, paddingHorizontal: spacing[3], paddingVertical: 6 },
+  garageChip:     { flexDirection: 'row', alignItems: 'center', gap: spacing[1], borderWidth: 1.5, borderRadius: radius.xs, paddingHorizontal: spacing[3], paddingVertical: 6 },
   garageChipDot:  { width: 10, height: 10, borderRadius: 5 },
   garageChipText: { ...typography.bodySm, color: colors.gray[700], fontWeight: '600' },
   inputWrap:      { gap: spacing[1] },
@@ -780,8 +779,8 @@ const styles = StyleSheet.create({
   modalBtns:      { flexDirection: 'row', gap: spacing[2], marginTop: spacing[2] },
 
   // Add passenger modal
-  passOverlay:    { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', paddingHorizontal: spacing[5] },
-  passModal:      { backgroundColor: colors.white, borderRadius: radius.xl, padding: spacing[5], gap: spacing[3] },
+  passOverlay:    { flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', paddingHorizontal: spacing[5] },
+  passModal:      { backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing[5], gap: spacing[3] },
   memberRow:      { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingVertical: spacing[2], borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
   memberNom:      { ...typography.body, color: colors.gray[800], flex: 1 },
   dividerRow:     { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },

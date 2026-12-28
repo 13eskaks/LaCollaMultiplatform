@@ -1,15 +1,26 @@
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, TextInput, Alert, KeyboardAvoidingView, Platform } from 'react-native'
+import { View, ScrollView, StyleSheet, ActivityIndicator, Alert, KeyboardAvoidingView, Platform } from 'react-native'
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router'
 import { useState, useCallback } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { Ionicons } from '@expo/vector-icons'
-import { supabase } from '@/lib/supabase'
+import { getUsuari, supabase } from '@/lib/supabase'
 import { RichBodyView } from '@/components/ui/RichBody'
 import type { SavedBlock } from '@/components/ui/RichBody'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius } from '@/theme'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Avatar } from '@/components/ui/Avatar'
+import { Text, TextInput } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon } from '@/components/ui/Icon'
+import { ScreenHeader } from '@/components/ui/ScreenHeader'
+
+function Estrelles({ n, size }: { n: number; size: number }) {
+  return (
+    <View style={{ flexDirection: 'row' }} accessibilityLabel={`${n} de 5`}>
+      {Array.from({ length: n }, (_, i) => <Icon key={i} name="star" size={size} color={colors.gold[500]} />)}
+    </View>
+  )
+}
 
 export default function VotacioDetailScreen() {
   const { id: collaId, vid: votacioId } = useLocalSearchParams<{ id: string; vid: string }>()
@@ -30,7 +41,7 @@ export default function VotacioDetailScreen() {
 
   async function loadVotacio() {
     setLoading(true)
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getUsuari()
     setUserId(user?.id ?? null)
     if (user) {
       const { data: p } = await supabase.from('profiles').select('nom, avatar_url').eq('id', user.id).single()
@@ -126,22 +137,16 @@ export default function VotacioDetailScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text style={styles.backText}>←</Text>
-        </TouchableOpacity>
-        <Badge label={isActiva ? '🗳️ ACTIVA' : '🔒 TANCADA'} variant={isActiva ? 'primary' : 'default'} />
-        <View style={{ width: 36 }} />
-      </View>
+      <ScreenHeader title="Votació" right={<Badge icon={isActiva ? 'list-checks' : 'lock-simple'} label={isActiva ? 'Activa' : 'Tancada'} variant={isActiva ? 'primary' : 'default'} />} />
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2] }}>
           <Text style={[styles.pregunta, { flex: 1 }]}>{votacio.pregunta}</Text>
           {userId === votacio.creador_id && (
-            <TouchableOpacity onPress={() => router.push(`/colla/${collaId}/votacions/create?votacioId=${votacioId}` as any)} style={styles.editBtn}>
-              <Text style={styles.editBtnText}>✏️</Text>
-            </TouchableOpacity>
+            <Tap onPress={() => router.push(`/colla/${collaId}/votacions/create?votacioId=${votacioId}` as any)} style={styles.editBtn}>
+              <Icon name="pencil-simple" size={16} color={colors.gray[600]} />
+            </Tap>
           )}
         </View>
         {(votacio.descripcio_blocks || votacio.descripcio) && (
@@ -162,15 +167,15 @@ export default function VotacioDetailScreen() {
             {votacio.tipus === 'si_no' ? (
               <View style={styles.siNoRow}>
                 {opcions.slice(0, 2).map((opt, idx) => (
-                  <TouchableOpacity
+                  <Tap
                     key={opt.id}
                     style={[styles.siNoBtn, selectedOpcions.includes(opt.id) && styles.siNoBtnActive]}
                     onPress={() => setSelectedOpcions([opt.id])}
                   >
                     <Text style={[styles.siNoBtnText, selectedOpcions.includes(opt.id) && { color: colors.white }]}>
-                      {idx === 0 ? `✅ ${opt.text}` : `❌ ${opt.text}`}
+                      {opt.text}
                     </Text>
-                  </TouchableOpacity>
+                  </Tap>
                 ))}
               </View>
             ) : votacio.tipus === 'puntuacio' ? (
@@ -180,9 +185,9 @@ export default function VotacioDetailScreen() {
                   return opcions.map(o => {
                     const filled = Number(o.text) <= selectedVal
                     return (
-                      <TouchableOpacity key={o.id} onPress={() => setSelectedOpcions([o.id])} style={styles.starBtn} activeOpacity={0.7}>
-                        <Text style={[styles.starText, filled && styles.starTextFilled]}>★</Text>
-                      </TouchableOpacity>
+                      <Tap key={o.id} onPress={() => setSelectedOpcions([o.id])} style={styles.starBtn} activeOpacity={0.7}>
+                        <Icon name="star" size={40} color={filled ? colors.gold[500] : colors.gray[300]} />
+                      </Tap>
                     )
                   })
                 })()}
@@ -192,7 +197,7 @@ export default function VotacioDetailScreen() {
                 const isSelected = selectedOpcions.includes(o.id)
                 const multi = votacio.multi_resposta
                 return (
-                  <TouchableOpacity
+                  <Tap
                     key={o.id}
                     style={[styles.opcioBtn, isSelected && styles.opcioBtnActive]}
                     onPress={() => {
@@ -205,7 +210,7 @@ export default function VotacioDetailScreen() {
                   >
                     {multi ? (
                       <View style={[styles.checkbox, isSelected && styles.checkboxActive]}>
-                        {isSelected && <Text style={styles.checkmark}>✓</Text>}
+                        {isSelected && <Icon name="check" size={13} color={colors.white} />}
                       </View>
                     ) : (
                       <View style={[styles.radio, isSelected && styles.radioActive]}>
@@ -213,12 +218,12 @@ export default function VotacioDetailScreen() {
                       </View>
                     )}
                     <Text style={styles.opcioText}>{o.text}</Text>
-                  </TouchableOpacity>
+                  </Tap>
                 )
               })
             )}
             <Button
-              label="Enviar vot 🗳️"
+              label="Enviar vot"
               size="lg"
               loading={votLoading}
               disabled={!selectedOpcions.length}
@@ -241,14 +246,14 @@ export default function VotacioDetailScreen() {
                 <View style={{ gap: spacing[3] }}>
                   <View style={styles.avgRow}>
                     <Text style={styles.avgNum}>{avg}</Text>
-                    <Text style={styles.avgStars}>{'★'.repeat(Math.round(Number(avg)))}</Text>
+                    <Estrelles n={Math.round(Number(avg))} size={22} />
                     <Text style={styles.avgLabel}>mitjana de {totalVots} {totalVots === 1 ? 'vot' : 'vots'}</Text>
                   </View>
-                  {myVal && <Text style={styles.myVotText}>El teu vot: {'★'.repeat(Number(myVal))} ({myVal})</Text>}
+                  {myVal && <Text style={styles.myVotText}>El teu vot: {myVal} de 5</Text>}
                   {resultats.map(r => (
                     <View key={r.id} style={styles.resultatRow}>
                       <View style={styles.resultatTop}>
-                        <Text style={styles.resultatText}>{'★'.repeat(Number(r.text))}</Text>
+                        <Estrelles n={Number(r.text)} size={14} />
                         <Text style={styles.resultatPct}>{r.pct}%</Text>
                       </View>
                       <View style={styles.barBackground}>
@@ -266,7 +271,7 @@ export default function VotacioDetailScreen() {
                     <View style={styles.resultatTop}>
                       <Text style={[styles.resultatText, myVots.includes(r.id) && { color: colors.primary[600], fontWeight: '700' }]}>
                         {r.text}
-                        {myVots.includes(r.id) ? ' ✓' : ''}
+                        {myVots.includes(r.id) ? ' (el teu vot)' : ''}
                       </Text>
                       <Text style={styles.resultatPct}>{r.pct}%</Text>
                     </View>
@@ -314,9 +319,9 @@ export default function VotacioDetailScreen() {
                   <Text style={styles.comentariText}>{c.text}</Text>
                 </View>
                 {c.user_id === userId && (
-                  <TouchableOpacity onPress={() => handleDeleteComentari(c.id)}>
-                    <Text style={{ color: colors.danger[500], fontSize: 16 }}>✕</Text>
-                  </TouchableOpacity>
+                  <Tap onPress={() => handleDeleteComentari(c.id)}>
+                    <Icon name="x" size={16} color={colors.danger[500]} />
+                  </Tap>
                 )}
               </View>
             ))}
@@ -329,9 +334,9 @@ export default function VotacioDetailScreen() {
                 placeholder="Afegeix un comentari..."
                 placeholderTextColor={colors.gray[400]}
               />
-              <TouchableOpacity style={styles.comentariSend} onPress={handleComentari}>
-                <Ionicons name="send" size={16} color={colors.white} />
-              </TouchableOpacity>
+              <Tap style={styles.comentariSend} onPress={handleComentari}>
+                <Icon name="paper-plane-right" size={16} color={colors.white} />
+              </Tap>
             </View>
           </View>
         )}
@@ -351,11 +356,11 @@ const styles = StyleSheet.create({
   backText:          { fontSize: 22, color: colors.primary[600] },
   content:           { padding: spacing.screenH, gap: spacing[4] },
   pregunta:          { ...typography.h1, color: colors.gray[900] },
-  editBtn:           { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.gray[100], justifyContent: 'center', alignItems: 'center', marginTop: 4 },
+  editBtn:           { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.gray[50], justifyContent: 'center', alignItems: 'center' },
   editBtnText:       { fontSize: 16 },
   descripcio:        { ...typography.body, color: colors.gray[500] },
   statsText:         { ...typography.bodySm, color: colors.gray[400] },
-  sectionTitle:      { ...typography.h3, color: colors.gray[800], marginBottom: spacing[3] },
+  sectionTitle:      { ...typography.h2, color: colors.gray[900], marginBottom: spacing[3] },
   votarSection:      { gap: spacing[2] },
   siNoRow:           { flexDirection: 'row', gap: spacing[3] },
   siNoBtn:           { flex: 1, paddingVertical: spacing[4], borderRadius: radius.md, backgroundColor: colors.gray[100], alignItems: 'center', borderWidth: 2, borderColor: 'transparent' },

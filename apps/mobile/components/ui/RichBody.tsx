@@ -1,7 +1,12 @@
-import { View, Text, TextInput, Image, TouchableOpacity, StyleSheet } from 'react-native'
+import { View, StyleSheet } from 'react-native'
 import * as ImagePicker from 'expo-image-picker'
 import { supabase } from '@/lib/supabase'
 import { colors, typography, spacing, radius } from '@/theme'
+import { Text, TextInput } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Image } from '@/components/ui/Image'
+import { Icon, type IconName } from '@/components/ui/Icon'
+import { IconText } from '@/components/ui/IconText'
 
 // ── types ──────────────────────────────────────────────────────────────────
 
@@ -32,11 +37,11 @@ export type CollaData = {
   eventsYear?: number; eventsTotal?: number
 }
 
-export const KPI_DEFS: Record<KpiType, { icon: string; label: string; getValue: (c: CollaData) => string }> = {
-  members:      { icon: '👥', label: 'Membres actius',     getValue: c => c.membresCount != null ? String(c.membresCount) : '—' },
-  years:        { icon: '🏛️', label: 'Anys de vida',       getValue: c => c.any_fundacio ? String(new Date().getFullYear() - c.any_fundacio) : '—' },
-  events_year:  { icon: '📅', label: 'Activitats enguany', getValue: c => c.eventsYear != null ? String(c.eventsYear) : '—' },
-  events_total: { icon: '🏆', label: 'Actuacions totals',  getValue: c => c.eventsTotal != null ? String(c.eventsTotal) : '—' },
+export const KPI_DEFS: Record<KpiType, { icon: IconName; label: string; getValue: (c: CollaData) => string }> = {
+  members:      { icon: 'users-three', label: 'Membres actius',     getValue: c => c.membresCount != null ? String(c.membresCount) : '—' },
+  years:        { icon: 'bank', label: 'Anys de vida',       getValue: c => c.any_fundacio ? String(new Date().getFullYear() - c.any_fundacio) : '—' },
+  events_year:  { icon: 'calendar-dots', label: 'Activitats enguany', getValue: c => c.eventsYear != null ? String(c.eventsYear) : '—' },
+  events_total: { icon: 'trophy', label: 'Actuacions totals',  getValue: c => c.eventsTotal != null ? String(c.eventsTotal) : '—' },
 }
 
 // ── helpers ─────────────────────────────────────────────────────────────────
@@ -63,7 +68,6 @@ async function uploadImg(uri: string, entityType: string, entityId: string): Pro
   try {
     const { data: { session } } = await supabase.auth.getSession()
     if (!session) { console.error('[RichBody] no session'); return null }
-    console.log('[RichBody] upload user:', session.user?.id?.slice(0, 8), 'role:', session.user?.role, 'token:', session.access_token?.slice(0, 20))
     const form = new FormData()
     form.append('file', { uri, type: mime, name: `upload.${ext}` } as any)
     const res = await fetch(
@@ -197,14 +201,14 @@ export function RichBodyEditor({
           ) : block.type === 'image' ? (
             <View style={ed.imgWrap}>
               <Image source={{ uri: block.uri ?? block.url }} style={ed.previewImg} resizeMode="cover" />
-              <TouchableOpacity style={ed.removeBtn} onPress={() => removeBlock(block.id)}>
-                <Text style={ed.removeTxt}>✕</Text>
-              </TouchableOpacity>
+              <Tap style={ed.removeBtn} onPress={() => removeBlock(block.id)}>
+                <Icon name="x" size={12} color={colors.white} />
+              </Tap>
             </View>
           ) : null}
-          <TouchableOpacity style={ed.addBtn} onPress={() => addImageAfter(i)}>
-            <Text style={ed.addBtnTxt}>📷 Inserir imatge</Text>
-          </TouchableOpacity>
+          <Tap style={ed.addBtn} onPress={() => addImageAfter(i)}>
+            <IconText icon="camera" style={ed.addBtnTxt}>Inserir imatge</IconText>
+          </Tap>
         </View>
       ))}
     </View>
@@ -243,14 +247,14 @@ function StatsCard({ colla }: { colla: CollaData }) {
   const items = [
     colla.membresCount != null && { num: String(colla.membresCount), lbl: 'Membres' },
     years != null            && { num: String(years), lbl: 'Anys' },
-    colla.localitat          && { num: '📍', lbl: colla.localitat },
+    colla.localitat          && { num: '', lbl: colla.localitat },
   ].filter(Boolean) as { num: string; lbl: string }[]
   if (items.length === 0) return null
   return (
     <View style={vw.statsCard}>
       {items.map((item, i) => (
         <View key={i} style={[vw.statItem, i > 0 && vw.statItemBorder]}>
-          <Text style={vw.statNum}>{item.num}</Text>
+          {item.num ? <Text style={vw.statNum}>{item.num}</Text> : <Icon name="map-pin" size={22} color={colors.primary[600]} />}
           <Text style={vw.statLbl}>{item.lbl}</Text>
         </View>
       ))}
@@ -297,7 +301,7 @@ export function RichBodyView({
           if (!def || !colla) return null
           return (
             <View key={i} style={vw.statItemCard}>
-              <Text style={vw.statItemIconEl}>{def.icon}</Text>
+              <Icon name={def.icon} size={24} color={colors.primary[600]} />
               <Text style={vw.statItemNumEl}>{def.getValue(colla)}</Text>
               <Text style={vw.statItemLblEl}>{def.label}</Text>
             </View>

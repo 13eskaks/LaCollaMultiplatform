@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native'
+import { View, StyleSheet } from 'react-native'
 import { useRouter, useLocalSearchParams } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { supabase } from '@/lib/supabase'
+import { getUsuari, supabase } from '@/lib/supabase'
 import { colors, typography, spacing } from '@/theme'
 import { Button } from '@/components/ui/Button'
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon } from '@/components/ui/Icon'
 
 export default function VerifyEmailScreen() {
   const router = useRouter()
@@ -15,7 +18,7 @@ export default function VerifyEmailScreen() {
   // Poll cada 3s fins que l'email es confirme
   useEffect(() => {
     const interval = setInterval(async () => {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getUsuari()
       if (user?.email_confirmed_at) {
         clearInterval(interval)
         router.replace('/(auth)/onboarding')
@@ -41,7 +44,7 @@ export default function VerifyEmailScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.content}>
-        <Text style={styles.icon}>📬</Text>
+        <Icon name="envelope-open" size={72} color={colors.gray[600]} />
         <Text style={styles.title}>Comprova el teu correu</Text>
         <Text style={styles.body}>
           T'hem enviat un link de verificació a{'\n'}
@@ -58,9 +61,9 @@ export default function VerifyEmailScreen() {
           style={styles.btn}
         />
 
-        <TouchableOpacity onPress={() => router.replace('/(auth)/register')}>
+        <Tap onPress={() => router.replace('/(auth)/register')}>
           <Text style={styles.changeEmail}>Canviar correu electrònic</Text>
-        </TouchableOpacity>
+        </Tap>
       </View>
     </SafeAreaView>
   )

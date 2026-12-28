@@ -1,14 +1,18 @@
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, TextInput, Alert } from 'react-native'
+import { View, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native'
 import { useLocalSearchParams, useFocusEffect, useRouter } from 'expo-router'
 import { useState, useCallback } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { Text, TextInput } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon } from '@/components/ui/Icon'
+import { IconText } from '@/components/ui/IconText'
 
 export default function ConnexionsScreen() {
   const { id: collaId } = useLocalSearchParams<{ id: string }>()
@@ -129,7 +133,7 @@ export default function ConnexionsScreen() {
                 style={styles.searchInput}
                 value={searchQuery}
                 onChangeText={handleSearch}
-                placeholder="🔍 Busca una colla pel nom..."
+                placeholder="Busca una colla pel nom..."
                 placeholderTextColor={colors.gray[400]}
               />
               {searching && <ActivityIndicator size="small" color={colors.primary[600]} style={{ marginRight: spacing[3] }} />}
@@ -139,14 +143,14 @@ export default function ConnexionsScreen() {
               <View style={styles.searchResults}>
                 {searchResults.map((c, idx) => (
                   <View key={c.id}>
-                    <TouchableOpacity style={styles.resultRow} onPress={() => handleSolicitarConnexio(c.id)}>
+                    <Tap style={styles.resultRow} onPress={() => handleSolicitarConnexio(c.id)}>
                       <Avatar name={c.nom} uri={c.avatar_url} size="sm" />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.resultNom}>{c.nom}</Text>
-                        {c.localitat && <Text style={styles.resultLocalitat}>📍 {c.localitat}</Text>}
+                        {c.localitat && <IconText icon="map-pin" style={styles.resultLocalitat}>{c.localitat}</IconText>}
                       </View>
                       <Text style={styles.connectarText}>Connectar</Text>
-                    </TouchableOpacity>
+                    </Tap>
                     {idx < searchResults.length - 1 && <View style={styles.divider} />}
                   </View>
                 ))}
@@ -168,16 +172,16 @@ export default function ConnexionsScreen() {
                       <Avatar name={altra?.nom ?? ''} uri={altra?.avatar_url} size="md" />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.connexioNom}>{altra?.nom}</Text>
-                        {altra?.localitat && <Text style={styles.connexioLocalitat}>📍 {altra.localitat}</Text>}
+                        {altra?.localitat && <IconText icon="map-pin" style={styles.connexioLocalitat}>{altra.localitat}</IconText>}
                       </View>
                       {isComissioActiva() && (
                         <View style={styles.btnRow}>
-                          <TouchableOpacity style={styles.acceptarBtn} onPress={() => handleAcceptar(c.id)}>
-                            <Text style={styles.acceptarText}>✓</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity style={styles.rebutjarBtn} onPress={() => handleRebutjar(c.id)}>
-                            <Text style={styles.rebutjarText}>✕</Text>
-                          </TouchableOpacity>
+                          <Tap style={styles.acceptarBtn} onPress={() => handleAcceptar(c.id)}>
+                            <Icon name="check" size={18} color={colors.white} />
+                          </Tap>
+                          <Tap style={styles.rebutjarBtn} onPress={() => handleRebutjar(c.id)}>
+                            <Icon name="x" size={18} color={colors.gray[600]} />
+                          </Tap>
                         </View>
                       )}
                     </View>
@@ -195,7 +199,7 @@ export default function ConnexionsScreen() {
           {loading ? (
             <ActivityIndicator color={colors.primary[600]} />
           ) : connexions.length === 0 ? (
-            <EmptyState icon="🔗" title="Sense connexions" subtitle="Connecta amb altres colles per col·laborar" />
+            <EmptyState icon="link" title="Sense connexions" subtitle="Connecta amb altres colles per col·laborar" />
           ) : (
             <View style={styles.card}>
               {connexions.map((c, idx) => {
@@ -203,14 +207,14 @@ export default function ConnexionsScreen() {
                 const altraId = getAltraCollaId(c)
                 return (
                   <View key={c.id}>
-                    <TouchableOpacity style={styles.connexioRow} onPress={() => router.push(`/colla/${altraId}/landing` as any)}>
+                    <Tap style={styles.connexioRow} onPress={() => router.push(`/colla/${altraId}/landing` as any)}>
                       <Avatar name={altra?.nom ?? ''} uri={altra?.avatar_url} size="md" />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.connexioNom}>{altra?.nom}</Text>
-                        {altra?.localitat && <Text style={styles.connexioLocalitat}>📍 {altra.localitat}</Text>}
+                        {altra?.localitat && <IconText icon="map-pin" style={styles.connexioLocalitat}>{altra.localitat}</IconText>}
                       </View>
                       <Badge label="Connectades" variant="success" size="sm" />
-                    </TouchableOpacity>
+                    </Tap>
                     {idx < connexions.length - 1 && <View style={styles.divider} />}
                   </View>
                 )
@@ -229,22 +233,22 @@ const styles = StyleSheet.create({
   safe:           { flex: 1, backgroundColor: colors.gray[50] },
   content:        { padding: spacing.screenH, gap: spacing[4] },
   section:        { gap: spacing[2] },
-  sectionTitle:   { ...typography.label, color: colors.gray[500] },
-  searchBox:      { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white, borderRadius: radius.md, borderWidth: 1, borderColor: colors.gray[200], ...shadows.sm },
+  sectionTitle:   { ...typography.h2, color: colors.gray[900] },
+  searchBox:      { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white, borderRadius: radius.md, borderWidth: 1, borderColor: colors.gray[200] },
   searchInput:    { flex: 1, height: 48, paddingHorizontal: spacing[3], ...typography.body, color: colors.gray[900] },
-  searchResults:  { backgroundColor: colors.white, borderRadius: radius.md, ...shadows.sm, overflow: 'hidden' },
+  searchResults:  { backgroundColor: colors.white, borderRadius: radius.md, ...surfaces.card, overflow: 'hidden' },
   resultRow:      { flexDirection: 'row', alignItems: 'center', padding: spacing[3], gap: spacing[3] },
   resultNom:      { ...typography.body, color: colors.gray[900], fontWeight: '600' },
   resultLocalitat:{ ...typography.caption, color: colors.gray[400] },
   connectarText:  { ...typography.bodySm, color: colors.primary[600], fontWeight: '600' },
-  card:           { backgroundColor: colors.white, borderRadius: radius.md, ...shadows.sm, overflow: 'hidden' },
+  card:           { backgroundColor: colors.white, borderRadius: radius.md, ...surfaces.card, overflow: 'hidden' },
   connexioRow:    { flexDirection: 'row', alignItems: 'center', padding: spacing[4], gap: spacing[3] },
   connexioNom:    { ...typography.body, color: colors.gray[900], fontWeight: '600' },
   connexioLocalitat:{ ...typography.caption, color: colors.gray[400] },
   btnRow:         { flexDirection: 'row', gap: spacing[1] },
-  acceptarBtn:    { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.success[500], justifyContent: 'center', alignItems: 'center' },
+  acceptarBtn:    { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.success[500], justifyContent: 'center', alignItems: 'center' },
   acceptarText:   { color: colors.white, fontWeight: '700' },
-  rebutjarBtn:    { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.gray[200], justifyContent: 'center', alignItems: 'center' },
+  rebutjarBtn:    { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.gray[200], justifyContent: 'center', alignItems: 'center' },
   rebutjarText:   { color: colors.gray[600], fontWeight: '700' },
   divider:        { height: 1, backgroundColor: colors.gray[100] },
 })

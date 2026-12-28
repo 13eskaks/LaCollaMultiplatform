@@ -1,460 +1,337 @@
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native'
-import { useState, useCallback, useRef } from 'react'
-import { useRouter, useFocusEffect } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
-import { Ionicons } from '@expo/vector-icons'
+import { useCallback, useState } from 'react'
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { useFocusEffect, useRouter } from 'expo-router'
+import { StatusBar } from 'expo-status-bar'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
-import { supabase } from '@/lib/supabase'
+import * as Haptics from 'expo-haptics'
+import { useEnfocada } from '@/lib/useEnfocada'
+import { getUsuari, supabase } from '@/lib/supabase'
+import { diaLocal, hora, idiomaData, tempsRelatiu } from '@/lib/temps'
 import { useAuthStore } from '@/stores/auth'
 import { useCollaStore } from '@/stores/colla'
-import { useScreenCache } from '@/stores/screenCache'
-import { formatHora } from '@lacolla/shared'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { useDataCache } from '@/stores/dataCache'
+import { useXats, type Grup } from '@/stores/xats'
+import { colors, radius, spacing, surfaces, typography } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
+import { Comptador } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { EventDateBox } from '@/components/ui/EventDateBox'
+import { Icon, type IconName } from '@/components/ui/Icon'
+import { IconText } from '@/components/ui/IconText'
+import { Image } from '@/components/ui/Image'
+import { Enrajolat, Rajola, Sanefa } from '@/components/ui/Rajola'
+import { SectionHeader } from '@/components/ui/SectionHeader'
+import { SkeletonLlista } from '@/components/ui/Skeleton'
+import { Tap } from '@/components/ui/Tap'
+import { Text } from '@/components/ui/Text'
 
-function tempsRelatiu(dateStr: string): string {
-  const diff = Date.now() - new Date(dateStr).getTime()
-  const mins = Math.floor(diff / 60000)
-  if (mins < 1) return 'ara mateix'
-  if (mins < 60) return `fa ${mins}m`
-  const h = Math.floor(mins / 60)
-  if (h < 24) return `fa ${h}h`
-  const d = Math.floor(h / 24)
-  if (d === 1) return 'ahir'
-  return `fa ${d} dies`
+interface Dades {
+  events: any[]
+  anuncis: any[]
+  votacions: number
+  torn: boolean
+  quotes: number
+  pendents: number
+  rsvp: Record<string, string>
+  balanc: number
+  deuteDes: string | null
 }
 
+// Positiu: em deuen. Negatiu: dec.
+function balancTricount(despeses: any[], liquidacions: any[], jo: string) {
+  let balanc = 0
+  let deuteDes: string | null = null
+  for (const d of despeses) {
+    const parts: { user_id: string; pes: number }[] = d.parts ?? []
+    const total = parts.reduce((s, p) => s + p.pes, 0)
+    if (!total) continue
+    for (const p of parts) {
+      if (p.user_id === d.pagador_id) continue
+      const quota = (d.import * p.pes) / total
+      if (p.user_id === jo) {
+        balanc -= quota
+        if (!deuteDes || d.data < deuteDes) deuteDes = d.data
+      } else if (d.pagador_id === jo) balanc += quota
+    }
+  }
+  for (const l of liquidacions) {
+    if (l.pagador_id === jo) balanc += l.import
+    if (l.receptor_id === jo) balanc -= l.import
+  }
+  return { balanc, deuteDes }
+}
 
-export default function InicialScreen() {
+async function carregaInici(collaId: string, comissio: boolean): Promise<Dades | null> {
+  const { data: { user } } = await getUsuari()
+  if (!user) return null
+  const ara = new Date().toISOString()
+  const avui = new Date(); avui.setHours(0, 0, 0, 0)
+  const dilluns = new Date(avui); dilluns.setDate(dilluns.getDate() - ((dilluns.getDay() + 6) % 7))
+  const diumenge = new Date(dilluns); diumenge.setDate(diumenge.getDate() + 6)
+
+  const [events, anuncis, rsvp, votacions, vots, torn, quotes, pendents, despeses, liquidacions] = await Promise.all([
+    supabase.from('events').select('id, titol, lloc, data_inici, data_fi, imatge_url, color, limit_places, event_rsvp(user_id, estat)').eq('colla_id', collaId)
+      .or(`data_fi.gte.${ara},and(data_fi.is.null,data_inici.gte.${avui.toISOString()})`)
+      .order('data_inici').limit(6),
+    supabase.from('anuncis').select('id, titol, created_at, profiles(nom)').eq('colla_id', collaId).order('created_at', { ascending: false }).limit(3),
+    supabase.from('event_rsvp').select('event_id, estat').eq('user_id', user.id),
+    supabase.from('votacions').select('id').eq('colla_id', collaId).or(`data_limit.is.null,data_limit.gte.${ara}`).limit(20),
+    supabase.from('vots').select('votacio_id').eq('user_id', user.id),
+    supabase.from('torns_neteja').select('id, torn_membres!inner(user_id)').eq('colla_id', collaId).eq('torn_membres.user_id', user.id)
+      .gte('data_inici', diaLocal(dilluns)).lte('data_inici', diaLocal(diumenge)).limit(1),
+    supabase.from('quotes').select('id', { count: 'exact', head: true }).eq('colla_id', collaId).eq('user_id', user.id).eq('estat', 'pendent'),
+    comissio ? supabase.from('colla_membres').select('id', { count: 'exact', head: true }).eq('colla_id', collaId).eq('estat', 'pendent') : null,
+    supabase.from('despeses_compartides').select('import, pagador_id, data, parts:despesa_parts(user_id, pes)').eq('colla_id', collaId),
+    supabase.from('liquidacions_tricount').select('pagador_id, receptor_id, import').eq('colla_id', collaId),
+  ])
+  if (events.error) return null
+
+  const votades = new Set((vots.data ?? []).map((v: any) => v.votacio_id))
+  return {
+    events: events.data ?? [],
+    anuncis: anuncis.data ?? [],
+    rsvp: Object.fromEntries((rsvp.data ?? []).map((r: any) => [r.event_id, r.estat])),
+    votacions: (votacions.data ?? []).filter((v: any) => !votades.has(v.id)).length,
+    torn: (torn.data ?? []).length > 0,
+    quotes: quotes.count ?? 0,
+    pendents: pendents?.count ?? 0,
+    ...balancTricount(despeses.data ?? [], liquidacions.data ?? [], user.id),
+  }
+}
+
+const apuntats = (ev: any) => (ev.event_rsvp ?? []).filter((r: any) => r.estat === 'apuntat').length
+
+export default function IniciScreen() {
   const router = useRouter()
   const { t } = useTranslation()
-  const { profile } = useAuthStore()
+  const insets = useSafeAreaInsets()
+  const enfocada = useEnfocada()
+  const profile = useAuthStore(s => s.profile)
   const { colles, collaActiva, setCollaActiva, isComissioActiva } = useCollaStore()
+  const grups = useXats(s => s.grups)
+  const [refrescant, setRefrescant] = useState(false)
+  const [apuntant, setApuntant] = useState(false)
+  const collaId = collaActiva?.id
+  const clau = `inici_${collaId}`
+  const dades = useDataCache(s => s._d[clau]?.v) as Dades | undefined
+  const comissio = isComissioActiva()
 
-  function getGreeting() {
-    const h = new Date().getHours()
-    if (h < 14) return t('home.greeting.morning')
-    if (h < 21) return t('home.greeting.afternoon')
-    return t('home.greeting.evening')
-  }
-  const screenCache = useScreenCache()
-  const [events, setEvents] = useState<any[]>([])
-  const [activitat, setActivitat] = useState<any[]>([])
-  const [votacionsPendents, setVotacionsPendents] = useState<any[]>([])
-  const [isTornMeu, setIsTornMeu] = useState(false)
-  const [quotesPendents, setQuotesPendents] = useState(0)
-  const [membresPendents, setMembresPendents] = useState(0)
-  const [rsvpMap, setRsvpMap] = useState<Record<string, string>>({})
-  const [rsvpLoading, setRsvpLoading] = useState<string | null>(null)
-  const [refreshing, setRefreshing] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [tricountBal, setTricountBal] = useState(0)
-  const [tricountOldestDebt, setTricountOldestDebt] = useState<string | null>(null)
-  const channelRef = useRef<any>(null)
+  const carrega = useCallback(async () => {
+    if (!collaId) return
+    const noves = await carregaInici(collaId, comissio)
+    if (noves) useDataCache.getState().put(`inici_${collaId}`, noves)
+  }, [collaId, comissio])
 
   useFocusEffect(useCallback(() => {
-    if (!collaActiva) return
-    loadData()
-    if (channelRef.current) supabase.removeChannel(channelRef.current)
-    channelRef.current = supabase.channel(`home-${collaActiva.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'anuncis', filter: `colla_id=eq.${collaActiva.id}` }, () => loadData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'event_rsvp' }, () => loadData())
+    if (!collaId) return
+    carrega()
+    const canal = supabase.channel(`inici-${collaId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'anuncis', filter: `colla_id=eq.${collaId}` }, carrega)
       .subscribe()
-    return () => { if (channelRef.current) { supabase.removeChannel(channelRef.current); channelRef.current = null } }
-  }, [collaActiva?.id]))
+    return () => { supabase.removeChannel(canal) }
+  }, [collaId, carrega]))
 
-  async function loadData() {
-    if (!collaActiva) return
-    const cacheKey = `home_${collaActiva.id}`
-    const hasData = events.length > 0 || activitat.length > 0
-    if (!hasData) setLoading(true)
-    if (!refreshing && !screenCache.isStale(cacheKey) && hasData) return
-    screenCache.touch(cacheKey)
-
-    const { data: { user } } = await supabase.auth.getUser()
-    const now = new Date().toISOString()
-    const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0)
-    const todayStr = startOfToday.toISOString()
-
-    const weekStart = new Date()
-    weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7))
-    weekStart.setHours(0, 0, 0, 0)
-    const weekEnd = new Date(weekStart); weekEnd.setDate(weekEnd.getDate() + 6)
-
-    const [eventsRes, anuncisRes, myRsvpRes, votacionsRes, myVotsRes, tornRes, quotesRes, pendentsRes, despesesRes, liquidacionsRes] = await Promise.all([
-      supabase.from('events').select('*, event_rsvp(estat)').eq('colla_id', collaActiva.id)
-        .or(`data_fi.gte.${now},and(data_fi.is.null,data_inici.gte.${todayStr})`)
-        .order('data_inici', { ascending: true }).limit(5),
-      supabase.from('anuncis').select('*, profiles(nom)').eq('colla_id', collaActiva.id)
-        .order('created_at', { ascending: false }).limit(5),
-      user ? supabase.from('event_rsvp').select('event_id, estat').eq('user_id', user.id) : null,
-      supabase.from('votacions').select('id, pregunta, tipus').eq('colla_id', collaActiva.id)
-        .or(`data_limit.is.null,data_limit.gte.${now}`)
-        .order('created_at', { ascending: false }).limit(10),
-      user ? supabase.from('vots').select('votacio_id').eq('user_id', user.id) : null,
-      user ? supabase.from('torns_neteja')
-        .select('id, torn_membres(user_id)')
-        .eq('colla_id', collaActiva.id)
-        .gte('data_inici', weekStart.toISOString().slice(0, 10))
-        .lte('data_inici', weekEnd.toISOString().slice(0, 10))
-        .limit(1).maybeSingle() : null,
-      user ? supabase.from('quotes')
-        .select('id', { count: 'exact', head: true })
-        .eq('colla_id', collaActiva.id).eq('user_id', user.id).eq('estat', 'pendent') : null,
-      isComissioActiva() ? supabase.from('colla_membres')
-        .select('id', { count: 'exact', head: true })
-        .eq('colla_id', collaActiva.id).eq('estat', 'pendent') : null,
-      user ? supabase.from('despeses_compartides')
-        .select('id, import, pagador_id, data, parts:despesa_parts(user_id, pes)')
-        .eq('colla_id', collaActiva.id) : null,
-      user ? supabase.from('liquidacions_tricount')
-        .select('pagador_id, receptor_id, import')
-        .eq('colla_id', collaActiva.id) : null,
-    ])
-
-    setEvents(eventsRes.data ?? [])
-    setActivitat(anuncisRes.data ?? [])
-
-    if (myRsvpRes?.data) {
-      const map: Record<string, string> = {}
-      for (const r of myRsvpRes.data) map[r.event_id] = r.estat
-      setRsvpMap(map)
-    }
-
-    const myVotIds = new Set(myVotsRes?.data?.map((v: any) => v.votacio_id) ?? [])
-    setVotacionsPendents((votacionsRes.data ?? []).filter(v => !myVotIds.has(v.id)))
-
-    if (tornRes?.data && user) {
-      setIsTornMeu(tornRes.data.torn_membres?.some((m: any) => m.user_id === user.id) ?? false)
-    } else {
-      setIsTornMeu(false)
-    }
-
-    setQuotesPendents((quotesRes as any)?.count ?? 0)
-    setMembresPendents((pendentsRes as any)?.count ?? 0)
-
-    if (user && despesesRes?.data && liquidacionsRes?.data) {
-      let bal = 0
-      let oldestDebt: string | null = null
-      for (const d of despesesRes.data) {
-        const parts: { user_id: string; pes: number }[] = d.parts ?? []
-        const totalPes = parts.reduce((s, p) => s + p.pes, 0)
-        if (totalPes === 0) continue
-        for (const part of parts) {
-          if (part.user_id === d.pagador_id) continue
-          const share = (d.import * part.pes) / totalPes
-          if (part.user_id === user.id) {
-            bal -= share
-            if (!oldestDebt || d.data < oldestDebt) oldestDebt = d.data
-          } else if (d.pagador_id === user.id) {
-            bal += share
-          }
-        }
-      }
-      for (const l of liquidacionsRes.data) {
-        if (l.pagador_id === user.id) bal += l.import
-        if (l.receptor_id === user.id) bal -= l.import
-      }
-      setTricountBal(bal)
-      setTricountOldestDebt(oldestDebt)
-    }
-
-    setLoading(false)
+  async function commutaRsvp(id: string) {
+    if (!dades || !profile) return
+    setApuntant(true)
+    const hiVaig = dades.rsvp[id] === 'apuntat'
+    const { error } = hiVaig
+      ? await supabase.from('event_rsvp').delete().eq('event_id', id).eq('user_id', profile.id)
+      : await supabase.from('event_rsvp').upsert({ event_id: id, user_id: profile.id, estat: 'apuntat' }, { onConflict: 'event_id,user_id' })
+    if (!error) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
+    await carrega()
+    if (collaId) useXats.getState().carrega(collaId)
+    setApuntant(false)
   }
 
-  async function toggleRsvp(eventId: string) {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
-    setRsvpLoading(eventId)
-    const current = rsvpMap[eventId]
-    if (current === 'apuntat') {
-      await supabase.from('event_rsvp').delete().eq('event_id', eventId).eq('user_id', user.id)
-      setRsvpMap(m => { const n = { ...m }; delete n[eventId]; return n })
-    } else {
-      await supabase.from('event_rsvp').upsert({ event_id: eventId, user_id: user.id, estat: 'apuntat' }, { onConflict: 'event_id,user_id' })
-      setRsvpMap(m => ({ ...m, [eventId]: 'apuntat' }))
-    }
-    setRsvpLoading(null)
-  }
+  async function refresca() { setRefrescant(true); await carrega(); setRefrescant(false) }
 
-  async function onRefresh() {
-    setRefreshing(true)
-    await loadData()
-    setRefreshing(false)
-  }
+  const h = new Date().getHours()
+  const salut = t(h >= 6 && h < 14 ? 'home.greeting.morning' : h >= 14 && h < 21 ? 'home.greeting.afternoon' : 'home.greeting.evening')
+  const deuteVell = !!dades?.deuteDes && dades.balanc < -0.005 && Date.now() - new Date(dades.deuteDes + 'T00:00:00').getTime() > 30 * 86400000
 
-  const isApuntat = (id: string) => rsvpMap[id] === 'apuntat'
-
-  const tricountOldDebt = tricountBal < -0.005 && tricountOldestDebt !== null &&
-    Date.now() - new Date(tricountOldestDebt + 'T00:00:00').getTime() > 30 * 24 * 60 * 60 * 1000
-
-  const perATuItems = [
-    isTornMeu && { icon: '🧹', text: 'Et toca el torn de neteja aquesta setmana', color: '#f59e0b', route: `/colla/${collaActiva?.id}/torns` },
-    quotesPendents > 0 && { icon: '💶', text: `Tens ${quotesPendents} quota${quotesPendents > 1 ? 'es' : ''} pendent${quotesPendents > 1 ? 's' : ''}`, color: colors.danger[500], route: `/colla/${collaActiva?.id}/quotes` },
-    votacionsPendents.length > 0 && { icon: '🗳️', text: `Tens ${votacionsPendents.length} votació${votacionsPendents.length > 1 ? 'ns' : ''} per votar`, color: colors.primary[600], route: `/colla/${collaActiva?.id}/votacions` },
-    membresPendents > 0 && { icon: '👤', text: `${membresPendents} sol·licitud${membresPendents > 1 ? 's' : ''} d'entrada pendent${membresPendents > 1 ? 's' : ''}`, color: colors.warning?.[600] ?? '#d97706', route: `/colla/${collaActiva?.id}/membres` },
-    tricountBal < -5 && { icon: '🧾', text: `Deus ${(-tricountBal).toFixed(2).replace('.', ',')} € al Tricount`, color: colors.danger[500], route: `/colla/${collaActiva?.id}/tricount` },
-    !!(tricountBal >= -5 && tricountOldDebt) && { icon: '🧾', text: 'Tens un deute pendent al Tricount', color: '#d97706', route: `/colla/${collaActiva?.id}/tricount` },
-  ].filter(Boolean) as { icon: string; text: string; color: string; route: string }[]
-
-  const QUICK_ACTIONS = [
-    { icon: '📅', label: t('home.qa.event'),  route: '/event/create' },
-    { icon: '📢', label: t('home.qa.anunci'), route: `/colla/${collaActiva?.id}/anuncis/create` },
-    { icon: '🗳️', label: t('home.qa.vote'),   route: `/colla/${collaActiva?.id}/votacions/create` },
+  const pendents: { icon: IconName; text: string; ruta: string }[] = !dades ? [] : [
+    ...(dades.torn ? [{ icon: 'broom' as const, text: t('inici.torn'), ruta: 'torns' }] : []),
+    ...(dades.quotes ? [{ icon: 'coins' as const, text: t('inici.quotes', { count: dades.quotes }), ruta: 'quotes' }] : []),
+    ...(dades.votacions ? [{ icon: 'list-checks' as const, text: t('inici.votacions', { count: dades.votacions }), ruta: 'votacions' }] : []),
+    ...(dades.pendents ? [{ icon: 'user-plus' as const, text: t('inici.solicituds', { count: dades.pendents }), ruta: 'membres' }] : []),
+    ...(dades.balanc < -5 || deuteVell ? [{ icon: 'receipt' as const, text: t('inici.deute', { import: (-dades.balanc).toFixed(2).replace('.', ',') }), ruta: 'tricount' }] : []),
   ]
+  const meus = grups.filter(g => g.soc_membre)
+  const [primer, ...altres] = dades?.events ?? []
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView
-        style={styles.scroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary[600]} />}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Header */}
-        <View style={styles.header}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.salut}>{getGreeting()}</Text>
-            <Text style={styles.nom}>{profile?.nom ?? ''} 👋</Text>
+    <View style={styles.pantalla}>
+      {enfocada && <StatusBar style="light" />}
+      <ScrollView showsVerticalScrollIndicator={false} style={{ backgroundColor: colors.gray[50] }}
+        refreshControl={<RefreshControl refreshing={refrescant} onRefresh={refresca} tintColor={colors.white} colors={[colors.primary[600]]} progressViewOffset={insets.top} />}>
+        <View style={styles.sobre} />
+        <View style={[styles.cap, { paddingTop: insets.top + spacing[4] }]}>
+          <View style={styles.capFila}>
+            <Text style={styles.salut}>{salut}{profile?.nom ? `, ${profile.nom}` : ''}</Text>
+            <Tap onPress={() => router.push('/(tabs)/perfil' as any)} accessibilityLabel={t('tabs.perfil')}>
+              <Avatar name={profile?.nom} uri={profile?.avatar_url} size="md" />
+            </Tap>
           </View>
-          <TouchableOpacity onPress={() => router.push('/(tabs)/perfil' as any)}>
-            <Avatar name={profile?.nom ?? 'U'} uri={profile?.avatar_url} size="lg" />
-          </TouchableOpacity>
+          <Text style={styles.nomColla} numberOfLines={2} adjustsFontSizeToFit accessibilityRole="header">{collaActiva?.nom ?? 'LaColla'}</Text>
+          <Text style={styles.data}>{new Date().toLocaleDateString(idiomaData(), { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
+          {colles.length > 1 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.colles} contentContainerStyle={{ gap: spacing[2], paddingHorizontal: spacing.screenH }}>
+              {colles.map(c => {
+                const activa = c.id === collaId
+                return (
+                  <Tap key={c.id} style={[styles.colla, activa && styles.collaActiva]} onPress={() => setCollaActiva(c.id)} accessibilityState={{ selected: activa }}>
+                    <Text style={[styles.collaText, activa && { color: colors.primary[700] }]}>{c.nom}</Text>
+                  </Tap>
+                )
+              })}
+            </ScrollView>
+          )}
         </View>
+        <Sanefa llavor={collaActiva?.nom ?? 'LaColla'} mida={30} />
 
-        {/* Colla selector (only if multiple colles) */}
-        {colles.length > 1 && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.collesRow}>
-            {colles.map(c => (
-              <TouchableOpacity
-                key={c.id}
-                style={[styles.collaChip, c.id === collaActiva?.id && styles.collaChipActive]}
-                onPress={() => setCollaActiva(c.id)}
-              >
-                <Text style={[styles.collaChipText, c.id === collaActiva?.id && styles.collaChipTextActive]}>
-                  🌩 {c.nom}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        )}
-
-        {loading ? (
-          <View style={styles.loadingBox}>
-            <ActivityIndicator color={colors.primary[600]} />
-          </View>
-        ) : (
-          <View style={styles.content}>
-
-            {/* Per a tu */}
-            {perATuItems.length > 0 && (
-              <View style={styles.perATuCard}>
-                <Text style={styles.perATuTitle}>{t('home.forYou')}</Text>
-                {perATuItems.map((item, i) => (
-                  <TouchableOpacity key={i} style={styles.perATuRow} onPress={() => router.push(item.route as any)}>
-                    <Text style={styles.perATuIcon}>{item.icon}</Text>
-                    <Text style={[styles.perATuText, { color: item.color }]} numberOfLines={1}>{item.text}</Text>
-                    <Ionicons name="chevron-forward" size={16} color={colors.gray[300]} />
-                  </TouchableOpacity>
+        {!dades ? <SkeletonLlista /> : (
+          <View style={styles.cos}>
+            {pendents.length > 0 && (
+              <View style={styles.pendents}>
+                {pendents.map((p, i) => (
+                  <Tap key={p.ruta} style={[styles.pendent, i > 0 && styles.junta]} onPress={() => router.push(`/colla/${collaId}/${p.ruta}` as any)}>
+                    <Icon name={p.icon} size={22} color={colors.gold[700]} />
+                    <Text style={styles.pendentText}>{p.text}</Text>
+                    <Icon name="caret-right" size={16} color={colors.gold[700]} />
+                  </Tap>
                 ))}
               </View>
             )}
 
-            {/* Pròxims esdeveniments */}
-            <View style={styles.section}>
-              <View style={styles.sectionRow}>
-                <Text style={styles.sectionTitle}>{t('home.upcoming')}</Text>
-                <TouchableOpacity onPress={() => router.push('/(tabs)/agenda' as any)}>
-                  <Text style={styles.seeAll}>{t('home.seeAll')}</Text>
-                </TouchableOpacity>
-              </View>
-
-              {events.length === 0 ? (
-                <EmptyState icon="📅" title={t('home.empty.events')} subtitle={t('home.empty.events.sub')} />
+            <View>
+              <SectionHeader title={t('inici.proxim')} linkLabel={t('tabs.agenda')} onLinkPress={() => router.push('/(tabs)/agenda' as any)} />
+              {!primer ? (
+                <View style={styles.targeta}>
+                  <EmptyState icon="calendar-dots" title={t('home.empty.events')} subtitle={t('home.empty.events.sub')} actionLabel={t('home.qa.event')} onAction={() => router.push('/event/create')} />
+                </View>
               ) : (
-                <>
-                  {/* First event — prominent card */}
-                  {(() => {
-                    const ev = events[0]
-                    const apuntat = isApuntat(ev.id)
-                    return (
-                      <View style={styles.eventCardBig}>
-                        <TouchableOpacity style={styles.eventCardBigInner} onPress={() => router.push(`/event/${ev.id}` as any)} activeOpacity={0.8}>
-                          <EventDateBox inici={ev.data_inici} fi={ev.data_fi} />
-                          <View style={{ flex: 1, gap: 4 }}>
-                            <Text style={styles.eventBigTitle} numberOfLines={2}>{ev.titol}</Text>
-                            {ev.lloc ? <Text style={styles.eventBigMeta}>📍 {ev.lloc}</Text> : null}
-                            <Text style={styles.eventBigMeta}>
-                              {`🕐 ${formatHora(ev.data_inici)}  👥 `}
-                              {(() => {
-                                const n = (ev.event_rsvp ?? []).filter((r: any) => r.estat === 'apuntat').length
-                                return ev.limit_places ? `${n}/${ev.limit_places}` : `${n}`
-                              })()}
-                            </Text>
-                          </View>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={[styles.rsvpBtn, apuntat && styles.rsvpBtnActive]}
-                          onPress={() => toggleRsvp(ev.id)}
-                          disabled={rsvpLoading === ev.id}
-                        >
-                          {rsvpLoading === ev.id
-                            ? <ActivityIndicator size="small" color={apuntat ? colors.white : colors.primary[600]} />
-                            : <Text style={[styles.rsvpBtnText, apuntat && styles.rsvpBtnTextActive]}>
-                                {apuntat ? '✓ Apuntat · Cancel·lar' : "M'apunte! 🙋"}
-                              </Text>
-                          }
-                        </TouchableOpacity>
+                <View style={styles.targeta}>
+                  <Tap onPress={() => router.push(`/event/${primer.id}` as any)} activeOpacity={0.95}>
+                    <View style={styles.portada}>
+                      {primer.imatge_url
+                        ? <Image source={{ uri: primer.imatge_url }} style={StyleSheet.absoluteFill} />
+                        : <Enrajolat llavor={primer.titol} mida={66} />}
+                      <View style={styles.dataPortada}><EventDateBox inici={primer.data_inici} fi={primer.data_fi} /></View>
+                    </View>
+                    <View style={styles.eventCos}>
+                      <Text style={styles.eventTitol}>{primer.titol}</Text>
+                      <View style={styles.eventDades}>
+                        <IconText icon="clock" style={styles.meta}>{hora(primer.data_inici)}</IconText>
+                        <IconText icon="users-three" style={styles.meta}>{primer.limit_places ? `${apuntats(primer)}/${primer.limit_places}` : `${apuntats(primer)}`}</IconText>
+                        {primer.lloc ? <IconText icon="map-pin" style={styles.meta} numberOfLines={1} containerStyle={{ flexShrink: 1 }}>{primer.lloc}</IconText> : null}
                       </View>
-                    )
-                  })()}
-
-                  {/* More events — compact horizontal scroll */}
-                  {events.length > 1 && (
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: spacing[2], paddingBottom: spacing[2] }} contentContainerStyle={styles.moreEventsContent}>
-                      {events.slice(1).map(ev => (
-                        <TouchableOpacity key={ev.id} style={styles.eventCardSmall} onPress={() => router.push(`/event/${ev.id}` as any)}>
-                          <EventDateBox inici={ev.data_inici} fi={ev.data_fi} />
-                          <Text style={styles.eventSmallTitle} numberOfLines={2}>{ev.titol}</Text>
-                          {ev.lloc ? <Text style={styles.eventSmallMeta} numberOfLines={1}>📍 {ev.lloc}</Text> : null}
-                          <Text style={styles.eventSmallMeta}>
-                            {`👥 `}
-                            {(() => {
-                              const n = (ev.event_rsvp ?? []).filter((r: any) => r.estat === 'apuntat').length
-                              return ev.limit_places ? `${n}/${ev.limit_places}` : `${n}`
-                            })()}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
-                    </ScrollView>
-                  )}
-                </>
+                    </View>
+                  </Tap>
+                  <Button style={styles.apuntat} loading={apuntant} onPress={() => commutaRsvp(primer.id)}
+                    icon={dades.rsvp[primer.id] === 'apuntat' ? 'check' : 'hand-palm'}
+                    variant={dades.rsvp[primer.id] === 'apuntat' ? 'secondary' : 'primary'}
+                    label={t(dades.rsvp[primer.id] === 'apuntat' ? 'event.attending' : 'event.join')} />
+                </View>
+              )}
+              {altres.length > 0 && (
+                <View style={[styles.targeta, { marginTop: spacing[3] }]}>
+                  {altres.map((ev, i) => (
+                    <Tap key={ev.id} style={[styles.altre, i > 0 && styles.junta]} onPress={() => router.push(`/event/${ev.id}` as any)}>
+                      <EventDateBox inici={ev.data_inici} fi={ev.data_fi} />
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={styles.altreTitol} numberOfLines={1}>{ev.titol}</Text>
+                        <Text style={styles.meta} numberOfLines={1}>{[hora(ev.data_inici), ev.lloc].filter(Boolean).join(' · ')}</Text>
+                      </View>
+                      {dades.rsvp[ev.id] === 'apuntat' && <Icon name="check-circle" size={22} color={colors.success[500]} />}
+                    </Tap>
+                  ))}
+                </View>
               )}
             </View>
 
-            {/* Accions ràpides (comissió only) */}
-            {isComissioActiva() && (
-              <View style={styles.section}>
-                <Text style={styles.sectionTitle}>{t('home.quickActions')}</Text>
-                <View style={styles.quickRow}>
-                  {QUICK_ACTIONS.map(a => (
-                    <TouchableOpacity key={a.label} style={styles.quickBtn} onPress={() => router.push(a.route as any)}>
-                      <View style={styles.quickIcon}>
-                        <Text style={{ fontSize: 26 }}>{a.icon}</Text>
-                      </View>
-                      <Text style={styles.quickLabel}>{a.label}</Text>
-                    </TouchableOpacity>
+            <View>
+              <SectionHeader title={t('inici.grups')} linkLabel={t('home.seeAll')} onLinkPress={() => router.push('/(tabs)/xats' as any)} />
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.sagnat} contentContainerStyle={styles.grups}>
+                {meus.map(g => <GrupRajola key={g.id} g={g} onPress={() => router.push(`/grup/${g.id}` as any)} />)}
+                <Tap style={styles.grup} onPress={() => router.push('/grup/create' as any)}>
+                  <View style={styles.nouGrup}><Icon name="plus" size={28} color={colors.primary[600]} /></View>
+                  <Text style={styles.grupNom} numberOfLines={2}>{t('xats.nouGrup')}</Text>
+                </Tap>
+              </ScrollView>
+            </View>
+
+            {dades.anuncis.length > 0 && (
+              <View>
+                <SectionHeader title={t('modul.anuncis')} linkLabel={t('home.seeAll')} onLinkPress={() => router.push(`/colla/${collaId}/anuncis` as any)} />
+                <View style={styles.targeta}>
+                  {dades.anuncis.map((a, i) => (
+                    <Tap key={a.id} style={[styles.anunci, i > 0 && styles.junta]} onPress={() => router.push(`/colla/${collaId}/anuncis/${a.id}` as any)}>
+                      <Text style={styles.altreTitol} numberOfLines={2}>{a.titol}</Text>
+                      <Text style={styles.meta}>{[a.profiles?.nom, tempsRelatiu(a.created_at)].filter(Boolean).join(' · ')}</Text>
+                    </Tap>
                   ))}
                 </View>
               </View>
             )}
 
-            {/* Activitat recent */}
-            {activitat.length > 0 && (
-              <View style={styles.section}>
-                <View style={styles.sectionRow}>
-                  <Text style={styles.sectionTitle}>{t('home.recentActivity')}</Text>
-                  <TouchableOpacity onPress={() => router.push(`/colla/${collaActiva?.id}/anuncis` as any)}>
-                    <Text style={styles.seeAll}>{t('home.seeAll')}</Text>
-                  </TouchableOpacity>
-                </View>
-                <View style={styles.activityCard}>
-                  {activitat.map((item, idx) => (
-                    <View key={item.id}>
-                      <TouchableOpacity
-                        style={styles.activityRow}
-                        onPress={() => router.push(`/colla/${collaActiva?.id}/anuncis/${item.id}` as any)}
-                        activeOpacity={0.7}
-                      >
-                        <Text style={styles.activityIcon}>📢</Text>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.activityText} numberOfLines={2}>
-                            {item.titol || item.cos || '—'}
-                          </Text>
-                          <Text style={styles.activityMeta}>
-                            {item.profiles?.nom ?? 'Anònim'} · {tempsRelatiu(item.created_at)}
-                          </Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={16} color={colors.gray[300]} />
-                      </TouchableOpacity>
-                      {idx < activitat.length - 1 && <View style={styles.divider} />}
-                    </View>
-                  ))}
-                </View>
-              </View>
-            )}
-
+            <View style={styles.accions}>
+              <Button style={{ flex: 1 }} variant="secondary" icon="calendar-dots" label={t('home.qa.event')} onPress={() => router.push('/event/create')} />
+              {comissio && <Button style={{ flex: 1 }} variant="secondary" icon="megaphone" label={t('home.qa.anunci')} onPress={() => router.push(`/colla/${collaId}/anuncis/create` as any)} />}
+            </View>
           </View>
         )}
-
-        <View style={{ height: spacing[8] }} />
       </ScrollView>
-    </SafeAreaView>
+    </View>
+  )
+}
+
+function GrupRajola({ g, onPress }: { g: Grup; onPress: () => void }) {
+  return (
+    <Tap style={styles.grup} onPress={onPress}>
+      <Rajola llavor={g.nom} icona={g.icona} size={76} />
+      {g.no_llegits > 0 && <View style={styles.grupAvis}><Comptador n={g.no_llegits} /></View>}
+      <Text style={styles.grupNom} numberOfLines={2}>{g.nom}</Text>
+    </Tap>
   )
 }
 
 const styles = StyleSheet.create({
-  safe:               { flex: 1, backgroundColor: colors.gray[50] },
-  scroll:             { flex: 1 },
-
-  // Header
-  header:             { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.screenH, paddingTop: spacing[4], paddingBottom: spacing[3] },
-  salut:              { ...typography.bodySm, color: colors.gray[500] },
-  nom:                { ...typography.h2, color: colors.gray[900] },
-
-  // Colla chips
-  collesRow:          { paddingHorizontal: spacing.screenH, paddingBottom: spacing[4], gap: spacing[2] },
-  collaChip:          { paddingHorizontal: spacing[3], paddingVertical: 6, borderRadius: radius.full, backgroundColor: colors.gray[100] },
-  collaChipActive:    { backgroundColor: colors.primary[50], borderWidth: 1.5, borderColor: colors.primary[600] },
-  collaChipText:      { ...typography.bodySm, color: colors.gray[600], fontWeight: '600' },
-  collaChipTextActive:{ color: colors.primary[600] },
-
-  loadingBox:         { height: 200, justifyContent: 'center', alignItems: 'center' },
-  content:            { gap: spacing[4], paddingBottom: spacing[4] },
-
-  // Per a tu
-  perATuCard:         { marginHorizontal: spacing.screenH, backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], gap: spacing[3], ...shadows.sm },
-  perATuTitle:        { ...typography.label, color: colors.gray[500] },
-  perATuRow:          { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
-  perATuIcon:         { fontSize: 20, width: 28, textAlign: 'center' },
-  perATuText:         { ...typography.body, fontWeight: '600', flex: 1 },
-
-  // Sections
-  section:            { marginHorizontal: spacing.screenH },
-  sectionRow:         { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing[3] },
-  sectionTitle:       { ...typography.h3, color: colors.gray[900] },
-  seeAll:             { ...typography.bodySm, color: colors.primary[600], fontWeight: '600' },
-
-  // Big event card
-  eventCardBig:       { backgroundColor: colors.white, borderRadius: radius.md, ...shadows.sm, overflow: 'hidden' },
-  eventCardBigInner:  { flexDirection: 'row', alignItems: 'center', padding: spacing[4], gap: spacing[3] },
-  eventBigTitle:      { ...typography.h3, color: colors.gray[900] },
-  eventBigMeta:       { ...typography.caption, color: colors.gray[500] },
-  rsvpBtn:            { margin: spacing[3], marginTop: 0, borderRadius: radius.sm, paddingVertical: 10, alignItems: 'center', borderWidth: 1.5, borderColor: colors.primary[600] },
-  rsvpBtnActive:      { backgroundColor: colors.primary[600] },
-  rsvpBtnText:        { fontSize: 13, fontWeight: '600', color: colors.primary[600] },
-  rsvpBtnTextActive:  { color: colors.white },
-
-  // Date box
-
-  // Small event cards (horizontal scroll)
-  moreEventsContent:  { gap: spacing[2], paddingRight: spacing[1], paddingBottom: 2 },
-  eventCardSmall:     { backgroundColor: colors.white, borderRadius: radius.md, ...shadows.sm, padding: spacing[3], gap: spacing[2], width: 140 },
-  eventSmallTitle:    { ...typography.bodySm, color: colors.gray[900], fontWeight: '600' },
-  eventSmallMeta:     { ...typography.caption, color: colors.gray[500] },
-
-  // Quick actions
-  quickRow:           { flexDirection: 'row', gap: spacing[3] },
-  quickBtn:           { flex: 1, alignItems: 'center', gap: spacing[2] },
-  quickIcon:          { width: 60, height: 60, borderRadius: radius.md, backgroundColor: colors.white, justifyContent: 'center', alignItems: 'center', ...shadows.sm },
-  quickLabel:         { ...typography.caption, color: colors.gray[600], fontWeight: '600', textAlign: 'center' },
-
-  // Activity feed
-  activityCard:       { backgroundColor: colors.white, borderRadius: radius.md, ...shadows.sm },
-  activityRow:        { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3], padding: spacing[3] },
-  activityIcon:       { fontSize: 18, marginTop: 1 },
-  activityText:       { ...typography.body, color: colors.gray[700], lineHeight: 20 },
-  activityMeta:       { ...typography.caption, color: colors.gray[400], marginTop: 3 },
-  divider:            { height: 1, backgroundColor: colors.gray[100], marginHorizontal: spacing[3] },
+  pantalla:    { flex: 1, backgroundColor: colors.primary[600] },
+  // En estirar cap avall a iOS es veu blau, no blanc
+  sobre:       { position: 'absolute', top: -600, left: 0, right: 0, height: 600, backgroundColor: colors.primary[600] },
+  cap:         { backgroundColor: colors.primary[600], paddingBottom: spacing[5] },
+  capFila:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.screenH, marginBottom: spacing[4] },
+  salut:       { ...typography.bodyLg, color: colors.primary[100], flex: 1 },
+  nomColla:    { ...typography.mega, color: colors.white, paddingHorizontal: spacing.screenH },
+  data:        { ...typography.body, color: colors.gold[300], paddingHorizontal: spacing.screenH, marginTop: 4 },
+  colles:      { marginTop: spacing[4], flexGrow: 0 },
+  colla:       { borderWidth: 1, borderColor: colors.primary[300], borderRadius: radius.xs, paddingHorizontal: 14, minHeight: 38, justifyContent: 'center' },
+  collaActiva: { backgroundColor: colors.white, borderColor: colors.white },
+  collaText:   { ...typography.label, color: colors.white },
+  cos:         { padding: spacing.screenH, gap: spacing[8], paddingBottom: spacing[10] },
+  junta:       { borderTopWidth: 1, borderTopColor: colors.gray[200] },
+  pendents:    { backgroundColor: colors.gold[50], borderRadius: radius.md, borderWidth: 1, borderColor: colors.gold[300] },
+  pendent:     { flexDirection: 'row', alignItems: 'center', gap: spacing[3], minHeight: 52, paddingHorizontal: spacing[4], paddingVertical: spacing[2], borderTopColor: colors.gold[100] },
+  pendentText: { ...typography.body, fontWeight: '600', color: colors.gray[800], flex: 1 },
+  targeta:     { backgroundColor: colors.white, borderRadius: radius.md, overflow: 'hidden', ...surfaces.card },
+  portada:     { height: 132, backgroundColor: colors.primary[100] },
+  dataPortada: { position: 'absolute', left: spacing[4], bottom: -spacing[4] },
+  eventCos:    { padding: spacing[4], paddingTop: spacing[6] + 2, gap: spacing[2] },
+  eventTitol:  { ...typography.h1, color: colors.gray[900] },
+  eventDades:  { flexDirection: 'row', gap: spacing[4] },
+  meta:        { ...typography.body, color: colors.gray[500] },
+  apuntat:     { marginHorizontal: spacing[4], marginBottom: spacing[4] },
+  altre:       { flexDirection: 'row', alignItems: 'center', gap: spacing[3], padding: spacing[3] },
+  altreTitol:  { ...typography.h3, color: colors.gray[900] },
+  sagnat:      { marginHorizontal: -spacing.screenH },
+  grups:       { gap: spacing[4], paddingHorizontal: spacing.screenH, paddingTop: 6 },
+  grup:        { width: 80, alignItems: 'center', gap: 6 },
+  grupNom:     { ...typography.caption, fontWeight: '600', color: colors.gray[800], textAlign: 'center' },
+  grupAvis:    { position: 'absolute', top: -6, right: -4 },
+  nouGrup:     { width: 76, height: 76, borderRadius: 5, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.primary[300], justifyContent: 'center', alignItems: 'center' },
+  anunci:      { padding: spacing[4], gap: 2 },
+  accions:     { flexDirection: 'row', gap: spacing[3] },
 })

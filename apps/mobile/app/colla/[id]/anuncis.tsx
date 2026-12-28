@@ -1,25 +1,21 @@
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, Alert } from 'react-native'
+import { View, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native'
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router'
 import { useState, useCallback, useEffect } from 'react'
 import { useDataCache } from '@/stores/dataCache'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { Ionicons } from '@expo/vector-icons'
 import { useTranslation } from 'react-i18next'
-import { supabase } from '@/lib/supabase'
+import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
 import type { SavedBlock } from '@/components/ui/RichBody'
-
-function tempsRelatiu(dateStr: string): string {
-  const diff = Date.now() - new Date(dateStr).getTime()
-  const mins = Math.floor(diff / 60000)
-  if (mins < 60) return `fa ${mins}m`
-  const h = Math.floor(mins / 60)
-  if (h < 24) return `fa ${h}h`
-  return `fa ${Math.floor(h / 24)} dies`
-}
+import { Text } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon } from '@/components/ui/Icon'
+import { tempsRelatiu } from '@/lib/temps'
+import { ScreenHeader } from '@/components/ui/ScreenHeader'
+import { Fab } from '@/components/ui/Fab'
 
 export default function AnuncisScreen() {
   const { id: collaId } = useLocalSearchParams<{ id: string }>()
@@ -51,7 +47,7 @@ export default function AnuncisScreen() {
         .eq('colla_id', collaId)
         .order('fixat', { ascending: false })
         .order('created_at', { ascending: false }),
-      supabase.auth.getUser(),
+      getUsuari(),
     ])
     const list = data ?? []
     setAnuncis(list)
@@ -77,22 +73,16 @@ export default function AnuncisScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text style={styles.backText}>←</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>{t('anuncis.title')}</Text>
-        <View style={{ width: 36 }} />
-      </View>
+      <ScreenHeader title={t('anuncis.title')} />
 
       {loading ? (
         <ActivityIndicator color={colors.primary[600]} style={styles.loader} />
       ) : anuncis.length === 0 ? (
-        <EmptyState icon="📢" title={t('anuncis.empty.title')} subtitle={t('anuncis.empty.sub')} />
+        <EmptyState icon="megaphone" title={t('anuncis.empty.title')} subtitle={t('anuncis.empty.sub')} />
       ) : (
         <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
           {anuncis.map(a => (
-            <TouchableOpacity
+            <Tap
               key={a.id}
               style={styles.card}
               onPress={() => router.push(`/colla/${collaId}/anuncis/${a.id}` as any)}
@@ -103,14 +93,14 @@ export default function AnuncisScreen() {
                 {a.fixat && <Badge label={t('anuncis.pinned')} variant="primary" size="sm" />}
                 <Text style={styles.time}>{tempsRelatiu(a.created_at)}</Text>
                 {canManage(a) && (
-                  <TouchableOpacity style={styles.iconBtn} onPress={e => { e.stopPropagation?.(); router.push(`/colla/${collaId}/anuncis/create?anunciId=${a.id}` as any) }}>
-                    <Ionicons name="pencil-outline" size={15} color={colors.gray[400]} />
-                  </TouchableOpacity>
+                  <Tap style={styles.iconBtn} onPress={e => { e.stopPropagation?.(); router.push(`/colla/${collaId}/anuncis/create?anunciId=${a.id}` as any) }}>
+                    <Icon name="pencil-simple" size={15} color={colors.gray[400]} />
+                  </Tap>
                 )}
                 {canManage(a) && (
-                  <TouchableOpacity style={styles.iconBtn} onPress={e => { e.stopPropagation?.(); handleDelete(a) }}>
-                    <Ionicons name="trash-outline" size={15} color={colors.gray[400]} />
-                  </TouchableOpacity>
+                  <Tap style={styles.iconBtn} onPress={e => { e.stopPropagation?.(); handleDelete(a) }}>
+                    <Icon name="trash" size={15} color={colors.gray[400]} />
+                  </Tap>
                 )}
               </View>
               {a.titol ? <Text style={styles.titol}>{a.titol}</Text> : null}
@@ -121,19 +111,14 @@ export default function AnuncisScreen() {
                 : <Text style={styles.cos} numberOfLines={3}>{a.cos}</Text>
               }
               <Text style={styles.llegirMes}>{t('anuncis.readMore')}</Text>
-            </TouchableOpacity>
+            </Tap>
           ))}
           <View style={{ height: spacing[8] }} />
         </ScrollView>
       )}
 
       {isComissioActiva() && (
-        <TouchableOpacity
-          style={styles.fab}
-          onPress={() => router.push(`/colla/${collaId}/anuncis/create` as any)}
-        >
-          <Text style={styles.fabText}>+</Text>
-        </TouchableOpacity>
+        <Fab label={t('common.create')} onPress={() => router.push(`/colla/${collaId}/anuncis/create` as any)} />
       )}
     </SafeAreaView>
   )
@@ -146,7 +131,7 @@ const styles = StyleSheet.create({
   title:      { ...typography.h3, color: colors.gray[900] },
   loader:     { flex: 1 },
   list:       { padding: spacing.screenH, gap: spacing[3] },
-  card:       { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], gap: spacing[2], ...shadows.sm },
+  card:       { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], gap: spacing[2], ...surfaces.card },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   autor:      { ...typography.label, color: colors.gray[700], fontWeight: '700' },
   time:       { ...typography.caption, color: colors.gray[400], marginLeft: 'auto' },
@@ -154,6 +139,4 @@ const styles = StyleSheet.create({
   cos:        { ...typography.body, color: colors.gray[600], lineHeight: 21 },
   llegirMes:  { ...typography.bodySm, color: colors.primary[600], fontWeight: '600', marginTop: spacing[1] },
   iconBtn:    { padding: 5 },
-  fab:        { position: 'absolute', bottom: spacing[6], right: spacing.screenH, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primary[600], justifyContent: 'center', alignItems: 'center', ...shadows.lg },
-  fabText:    { color: colors.white, fontSize: 28, fontWeight: '300', lineHeight: 32 },
 })

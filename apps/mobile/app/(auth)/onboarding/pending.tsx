@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native'
+import { View, StyleSheet, ActivityIndicator } from 'react-native'
 import { useRouter, useLocalSearchParams } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
 import { colors, typography, spacing } from '@/theme'
 import { Button } from '@/components/ui/Button'
+import { Text } from '@/components/ui/Text'
+import { Icon } from '@/components/ui/Icon'
 
 export default function PendingScreen() {
   const router = useRouter()
@@ -47,7 +49,7 @@ export default function PendingScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.content}>
-        <Text style={styles.icon}>⏳</Text>
+        <Icon name="hourglass-medium" size={72} color={colors.gray[600]} />
         <Text style={styles.title}>Sol·licitud enviada!</Text>
         <Text style={styles.body}>
           La comissió de{' '}

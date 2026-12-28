@@ -1,15 +1,22 @@
-import { Platform } from 'react-native'
+export const fonts = {
+  titol:    'Gloock_400Regular',
+  regular:  'HankenGrotesk_400Regular',
+  medium:   'HankenGrotesk_500Medium',
+  semibold: 'HankenGrotesk_600SemiBold',
+  bold:     'HankenGrotesk_700Bold',
+} as const
 
-const fontFamily = Platform.select({ ios: 'System', android: 'Roboto', default: 'System' })
-
+// Gloock (titulars) només té un pes. El text corrent tria la família a partir
+// de `fontWeight` — ho fa components/ui/Text.tsx.
 export const typography = {
-  display: { fontSize: 28, fontWeight: '800' as const, letterSpacing: -0.5, fontFamily },
-  h1:      { fontSize: 24, fontWeight: '700' as const, fontFamily },
-  h2:      { fontSize: 20, fontWeight: '700' as const, fontFamily },
-  h3:      { fontSize: 17, fontWeight: '600' as const, fontFamily },
-  bodyLg:  { fontSize: 16, fontWeight: '400' as const, lineHeight: 24, fontFamily },
-  body:    { fontSize: 14, fontWeight: '400' as const, lineHeight: 20, fontFamily },
-  bodySm:  { fontSize: 13, fontWeight: '400' as const, lineHeight: 18, fontFamily },
-  caption: { fontSize: 12, fontWeight: '400' as const, fontFamily },
-  label:   { fontSize: 11, fontWeight: '600' as const, letterSpacing: 0.5, textTransform: 'uppercase' as const, fontFamily },
+  mega:    { fontSize: 44, lineHeight: 48, letterSpacing: -0.8, fontFamily: fonts.titol },
+  display: { fontSize: 32, lineHeight: 38, letterSpacing: -0.4, fontFamily: fonts.titol },
+  h1:      { fontSize: 26, lineHeight: 32, letterSpacing: -0.2, fontFamily: fonts.titol },
+  h2:      { fontSize: 21, lineHeight: 27, fontFamily: fonts.titol },
+  h3:      { fontSize: 17, lineHeight: 23, fontWeight: '600' as const },
+  bodyLg:  { fontSize: 16, lineHeight: 24, fontWeight: '400' as const },
+  body:    { fontSize: 15, lineHeight: 21, fontWeight: '400' as const },
+  bodySm:  { fontSize: 13, lineHeight: 18, fontWeight: '400' as const },
+  caption: { fontSize: 12, lineHeight: 16, fontWeight: '400' as const },
+  label:   { fontSize: 13, lineHeight: 18, fontWeight: '600' as const },
 } as const

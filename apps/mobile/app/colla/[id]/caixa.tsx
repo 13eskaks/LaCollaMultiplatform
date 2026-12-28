@@ -1,15 +1,18 @@
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, TextInput, Modal, useWindowDimensions } from 'react-native'
+import { View, ScrollView, StyleSheet, ActivityIndicator, Alert, Modal, useWindowDimensions } from 'react-native'
 import { useLocalSearchParams, useFocusEffect } from 'expo-router'
 import { useState, useCallback } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { supabase } from '@/lib/supabase'
+import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
-import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Button } from '@/components/ui/Button'
 import { DatePicker } from '@/components/ui/DatePicker'
+import { Text, TextInput } from '@/components/ui/Text'
+import { Tap } from '@/components/ui/Tap'
+import { Icon } from '@/components/ui/Icon'
+import { Fab } from '@/components/ui/Fab'
 
 type TipusMoviment = 'ingrés' | 'despesa'
 type Periodicitat = 'mensual' | 'trimestral' | 'anual'
@@ -147,7 +150,7 @@ export default function CaixaScreen() {
       return
     }
 
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getUsuari()
     const { error } = await supabase.from('caixa_moviments').insert({
       colla_id: collaId,
       autor_id: user?.id,
@@ -168,7 +171,7 @@ export default function CaixaScreen() {
   }
 
   async function handleRegistrar(p: any) {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getUsuari()
     const { error } = await supabase.from('caixa_moviments').insert({
       colla_id: collaId,
       autor_id: user?.id,
@@ -203,7 +206,7 @@ export default function CaixaScreen() {
       return
     }
     setSavingPeriodic(true)
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getUsuari()
     const { error } = await supabase.from('caixa_periodics').insert({
       colla_id: collaId,
       autor_id: user?.id,
@@ -229,7 +232,7 @@ export default function CaixaScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScreenHeader
         title="Caixa"
-        rightAction={isComissioActiva() ? { label: `🔄 Periòdics${periodicsVencuts.length > 0 ? ` (${periodicsVencuts.length})` : ''}`, onPress: () => { setShowPeriodics(true); loadPeriodics() } } : undefined}
+        rightAction={isComissioActiva() ? { label: `Periòdics${periodicsVencuts.length > 0 ? ` (${periodicsVencuts.length})` : ''}`, onPress: () => { setShowPeriodics(true); loadPeriodics() } } : undefined}
       />
 
       {/* Saldo */}
@@ -243,7 +246,7 @@ export default function CaixaScreen() {
       {loading ? (
         <ActivityIndicator color={colors.primary[600]} style={{ marginTop: spacing[8] }} />
       ) : moviments.length === 0 ? (
-        <EmptyState icon="💶" title="Cap moviment registrat" subtitle="Afegeix el primer moviment a la caixa" />
+        <EmptyState icon="coins" title="Cap moviment registrat" subtitle="Afegeix el primer moviment a la caixa" />
       ) : (
         <ScrollView contentContainerStyle={styles.list}>
           {moviments.map(m => (
@@ -258,12 +261,12 @@ export default function CaixaScreen() {
               </Text>
               {isComissioActiva() && (
                 <>
-                  <TouchableOpacity onPress={() => openEdit(m)} hitSlop={8}>
-                    <Text style={[styles.deleteBtn, { color: colors.gray[400] }]}>✏️</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleDelete(m)} hitSlop={8}>
-                    <Text style={styles.deleteBtn}>🗑</Text>
-                  </TouchableOpacity>
+                  <Tap onPress={() => openEdit(m)} hitSlop={8}>
+                    <Icon name="pencil-simple" size={14} color={colors.gray[400]} />
+                  </Tap>
+                  <Tap onPress={() => handleDelete(m)} hitSlop={8}>
+                    <Icon name="trash" size={14} color={colors.gray[400]} />
+                  </Tap>
                 </>
               )}
             </View>
@@ -273,9 +276,7 @@ export default function CaixaScreen() {
       )}
 
       {isComissioActiva() && (
-        <TouchableOpacity style={styles.fab} onPress={openCreate}>
-          <Text style={styles.fabText}>+</Text>
-        </TouchableOpacity>
+        <Fab label="Afegir" onPress={openCreate} />
       )}
 
       {/* Modal nou moviment */}
@@ -286,7 +287,7 @@ export default function CaixaScreen() {
 
             <View style={styles.typeRow}>
               {(['ingrés', 'despesa'] as TipusMoviment[]).map(t => (
-                <TouchableOpacity
+                <Tap
                   key={t}
                   style={[styles.typeBtn, tipus === t && (t === 'ingrés' ? styles.typeBtnIngres : styles.typeBtnDespesa)]}
                   onPress={() => setTipus(t)}
@@ -294,7 +295,7 @@ export default function CaixaScreen() {
                   <Text style={[styles.typeText, tipus === t && styles.typeTextActive]}>
                     {t === 'ingrés' ? '+ Ingrés' : '− Despesa'}
                   </Text>
-                </TouchableOpacity>
+                </Tap>
               ))}
             </View>
 
@@ -316,9 +317,9 @@ export default function CaixaScreen() {
           <View style={[styles.modal, { maxHeight: '85%' }]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={styles.modalTitle}>Moviments periòdics</Text>
-              <TouchableOpacity onPress={() => setShowPeriodics(false)}>
-                <Text style={{ color: colors.gray[400], fontSize: 20 }}>✕</Text>
-              </TouchableOpacity>
+              <Tap onPress={() => setShowPeriodics(false)}>
+                <Icon name="x" size={20} color={colors.gray[400]} />
+              </Tap>
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: screenH * 0.55 }}>
@@ -344,13 +345,13 @@ export default function CaixaScreen() {
                         {p.tipus === 'ingrés' ? '+' : '-'}{p.import.toFixed(2)} €
                       </Text>
                       {due && (
-                        <TouchableOpacity style={styles.registrarBtn} onPress={() => handleRegistrar(p)}>
+                        <Tap style={styles.registrarBtn} onPress={() => handleRegistrar(p)}>
                           <Text style={styles.registrarText}>Registrar</Text>
-                        </TouchableOpacity>
+                        </Tap>
                       )}
-                      <TouchableOpacity onPress={() => handleDeletePeriodic(p)} hitSlop={8}>
-                        <Text style={styles.deleteBtn}>🗑</Text>
-                      </TouchableOpacity>
+                      <Tap onPress={() => handleDeletePeriodic(p)} hitSlop={8}>
+                        <Icon name="trash" size={14} color={colors.gray[400]} />
+                      </Tap>
                     </View>
                   )
                 })
@@ -375,7 +376,7 @@ export default function CaixaScreen() {
 
             <View style={styles.typeRow}>
               {(['ingrés', 'despesa'] as TipusMoviment[]).map(t => (
-                <TouchableOpacity
+                <Tap
                   key={t}
                   style={[styles.typeBtn, pTipus === t && (t === 'ingrés' ? styles.typeBtnIngres : styles.typeBtnDespesa)]}
                   onPress={() => setPTipus(t)}
@@ -383,7 +384,7 @@ export default function CaixaScreen() {
                   <Text style={[styles.typeText, pTipus === t && styles.typeTextActive]}>
                     {t === 'ingrés' ? '+ Ingrés' : '− Despesa'}
                   </Text>
-                </TouchableOpacity>
+                </Tap>
               ))}
             </View>
 
@@ -393,7 +394,7 @@ export default function CaixaScreen() {
             {/* Periodicitat selector */}
             <View style={styles.typeRow}>
               {(['mensual', 'trimestral', 'anual'] as Periodicitat[]).map(p => (
-                <TouchableOpacity
+                <Tap
                   key={p}
                   style={[styles.typeBtn, pPeriodicitat === p && styles.typeBtnIngres]}
                   onPress={() => setPPeriodicitat(p)}
@@ -401,7 +402,7 @@ export default function CaixaScreen() {
                   <Text style={[styles.typeText, { fontSize: 12 }, pPeriodicitat === p && styles.typeTextActive]}>
                     {PERIODICITAT_LABEL[p]}
                   </Text>
-                </TouchableOpacity>
+                </Tap>
               ))}
             </View>
 
@@ -425,7 +426,7 @@ const styles = StyleSheet.create({
   saldoLabel:    { ...typography.label, color: colors.gray[500] },
   saldoNum:      { ...typography.display, fontWeight: '700' },
   list:          { padding: spacing.screenH, gap: spacing[2] },
-  row:           { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], flexDirection: 'row', alignItems: 'center', gap: spacing[3], ...shadows.sm },
+  row:           { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], flexDirection: 'row', alignItems: 'center', gap: spacing[3], ...surfaces.card },
   periodicRow:   { flexDirection: 'row', alignItems: 'center', gap: spacing[2], paddingVertical: spacing[3], borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
   deleteBtn:     { fontSize: 14, color: colors.gray[400] },
   dot:           { width: 10, height: 10, borderRadius: 5 },
@@ -435,10 +436,8 @@ const styles = StyleSheet.create({
   rowImport:     { ...typography.h3, fontWeight: '700' },
   registrarBtn:  { backgroundColor: colors.primary[600], borderRadius: radius.sm, paddingHorizontal: spacing[2], paddingVertical: 4 },
   registrarText: { ...typography.caption, color: colors.white, fontWeight: '600' },
-  fab:           { position: 'absolute', bottom: spacing[6], right: spacing.screenH, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primary[600], justifyContent: 'center', alignItems: 'center', ...shadows.lg },
-  fabText:       { color: colors.white, fontSize: 28, fontWeight: '300', lineHeight: 32 },
-  modalOverlay:  { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modal:         { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing[5], gap: spacing[3] },
+  modalOverlay:  { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
+  modal:         { backgroundColor: colors.white, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing[5], gap: spacing[3] },
   modalTitle:    { ...typography.h2, color: colors.gray[900], textAlign: 'center' },
   typeRow:       { flexDirection: 'row', gap: spacing[2] },
   typeBtn:       { flex: 1, paddingVertical: spacing[3], borderRadius: radius.md, alignItems: 'center', backgroundColor: colors.gray[100] },

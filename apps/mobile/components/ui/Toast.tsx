@@ -1,14 +1,16 @@
 import { useEffect, useRef } from 'react'
-import { Animated, Text, StyleSheet, View } from 'react-native'
+import { Animated, StyleSheet } from 'react-native'
+import { Icon, type IconName } from './Icon'
 import { colors, typography, spacing, radius, shadows } from '@/theme'
+import { Text } from '@/components/ui/Text'
 
 type ToastVariant = 'success' | 'error' | 'info' | 'warning'
 
-const VARIANT_STYLES: Record<ToastVariant, { bg: string; text: string; icon: string }> = {
-  success: { bg: colors.success[100], text: colors.success[500], icon: '✅' },
-  error:   { bg: colors.danger[100],  text: colors.danger[500],  icon: '❌' },
-  info:    { bg: colors.primary[50],  text: colors.primary[600], icon: 'ℹ️' },
-  warning: { bg: colors.warning[100], text: colors.warning[500], icon: '⚠️' },
+const VARIANT_STYLES: Record<ToastVariant, { bg: string; text: string; icon: IconName }> = {
+  success: { bg: colors.success[100], text: colors.success[500], icon: 'check-circle' },
+  error:   { bg: colors.danger[100],  text: colors.danger[500],  icon: 'x-circle' },
+  info:    { bg: colors.primary[50],  text: colors.primary[600], icon: 'info' },
+  warning: { bg: colors.warning[100], text: colors.warning[500], icon: 'warning' },
 }
 
 interface ToastProps {
@@ -45,7 +47,7 @@ export function Toast({ message, variant = 'info', visible, onHide, duration = 3
 
   return (
     <Animated.View style={[styles.container, { transform: [{ translateY }], opacity, backgroundColor: bg }]}>
-      <Text style={{ fontSize: 16 }}>{icon}</Text>
+      <Icon name={icon} size={20} color={text} />
       <Text style={[styles.text, { color: text }]}>{message}</Text>
     </Animated.View>
   )

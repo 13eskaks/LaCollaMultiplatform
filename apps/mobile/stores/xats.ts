@@ -1,0 +1,110 @@
+import { create } from 'zustand'
+import type { IconName } from '@/components/ui/Icon'
+import { supabase } from '@/lib/supabase'
+import { useDataCache } from '@/stores/dataCache'
+
+export interface Grup {
+  id: string
+  colla_id: string
+  colla_nom: string
+  nom: string
+  descripcio: string | null
+  icona: IconName
+  visibilitat: 'colla' | 'public'
+  soc_membre: boolean
+  membres: number
+  subxats: number
+  no_llegits: number
+  ultim_at: string | null
+  ultim_text: string | null
+  ultim_autor: string | null
+  /** Títol del subxat de l'últim missatge; null si és del general */
+  ultim_xat: string | null
+}
+
+export interface Xat {
+  id: string
+  colla_id: string
+  grup_id: string | null
+  grup_nom: string | null
+  grup_icona: IconName | null
+  event_id: string | null
+  event_inici: string | null
+  es_general: boolean
+  titol: string
+  creador_id: string | null
+  segueix: boolean
+  silenciat: boolean
+  participants: number
+  no_llegits: number
+  puc_moderar: boolean
+  ultim_at: string | null
+  ultim_text: string | null
+  ultim_autor: string | null
+}
+
+export interface Missatge {
+  id: string
+  xat_id: string
+  user_id: string | null
+  autor_nom: string
+  autor_avatar: string | null
+  text: string
+  image_url: string | null
+  resposta_id: string | null
+  resposta_autor: string | null
+  resposta_text: string | null
+  eliminat: boolean
+  created_at: string
+  /** Només al mòbil, mentre s'envia */
+  estat?: 'enviant' | 'error'
+}
+
+interface XatsState {
+  grups: Grup[]
+  /** Xats d'events que seguisc sense estar en cap grup */
+  solts: Xat[]
+  carregat: boolean
+  error: boolean
+  carrega: (collaId: string | null) => Promise<void>
+  reinicia: () => void
+}
+
+let peticio = 0
+
+export const useXats = create<XatsState>((set, get) => ({
+  grups: [],
+  solts: [],
+  carregat: false,
+  error: false,
+
+  carrega: async (collaId) => {
+    const meua = ++peticio
+    const clau = `xats_${collaId}`
+    if (!get().carregat) {
+      const vist = useDataCache.getState().get<{ grups: Grup[]; solts: Xat[] }>(clau)
+      if (vist) set({ ...vist, carregat: true })
+    }
+    const [grups, solts] = await Promise.all([
+      supabase.rpc('llista_grups', { p_colla: collaId }),
+      collaId ? supabase.rpc('llista_xats', { p_solts: collaId }) : null,
+    ])
+    if (meua !== peticio) return // ha eixit una petició més nova (canvi de colla)
+    if (grups.error || solts?.error) { set({ carregat: true, error: true }); return }
+    const dades = { grups: (grups.data ?? []) as Grup[], solts: (solts?.data ?? []) as Xat[] }
+    set({ ...dades, carregat: true, error: false })
+    useDataCache.getState().put(clau, dades)
+  },
+
+  reinicia: () => { peticio++; set({ grups: [], solts: [], carregat: false, error: false }) },
+}))
+
+export const totalNoLlegits = (s: XatsState) =>
+  s.grups.reduce((n, g) => n + g.no_llegits, 0) + s.solts.reduce((n, x) => n + (x.silenciat ? 0 : x.no_llegits), 0)
+
+/** Text d'una línia per a les llistes */
+export function resum(x: { ultim_text: string | null; ultim_autor: string | null; ultim_at: string | null }, foto: string, buit: string) {
+  if (!x.ultim_at) return buit
+  if (x.ultim_text === null) return buit
+  return `${x.ultim_autor}: ${x.ultim_text || foto}`
+}

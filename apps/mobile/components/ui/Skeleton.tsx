@@ -1,52 +1,46 @@
 import { useEffect, useRef } from 'react'
-import { View, Animated, StyleSheet, ViewStyle } from 'react-native'
-import { colors, radius } from '@/theme'
+import { View, Animated, StyleSheet, type DimensionValue, type ViewStyle } from 'react-native'
+import { colors, radius, surfaces } from '@/theme'
 
 interface SkeletonProps {
-  width?: number | string
+  width?: DimensionValue
   height?: number
   borderRadius?: number
   style?: ViewStyle
 }
 
-export function Skeleton({ width = '100%', height = 16, borderRadius = radius.sm, style }: SkeletonProps) {
-  const opacity = useRef(new Animated.Value(0.4)).current
+export function Skeleton({ width = '100%', height = 16, borderRadius = radius.xs, style }: SkeletonProps) {
+  const opacity = useRef(new Animated.Value(0.45)).current
 
   useEffect(() => {
-    const anim = Animated.loop(
-      Animated.sequence([
-        Animated.timing(opacity, { toValue: 1, duration: 600, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 0.4, duration: 600, useNativeDriver: true }),
-      ])
-    )
+    const anim = Animated.loop(Animated.sequence([
+      Animated.timing(opacity, { toValue: 1, duration: 700, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 0.45, duration: 700, useNativeDriver: true }),
+    ]))
     anim.start()
     return () => anim.stop()
-  }, [])
+  }, [opacity])
 
-  return (
-    <Animated.View
-      style={[{ width: width as any, height, borderRadius, backgroundColor: colors.gray[200], opacity }, style]}
-    />
-  )
+  return <Animated.View style={[{ width, height, borderRadius, backgroundColor: colors.gray[200], opacity }, style]} />
 }
 
 export function SkeletonCard() {
   return (
     <View style={styles.card}>
-      <View style={styles.row}>
-        <Skeleton width={44} height={44} borderRadius={22} />
-        <View style={{ flex: 1, gap: 8 }}>
-          <Skeleton width="70%" height={14} />
-          <Skeleton width="50%" height={12} />
-        </View>
+      <Skeleton width={48} height={48} borderRadius={radius.xs} />
+      <View style={{ flex: 1, gap: 8 }}>
+        <Skeleton width="65%" height={15} />
+        <Skeleton width="90%" height={12} />
       </View>
-      <Skeleton height={12} style={{ marginTop: 12 }} />
-      <Skeleton width="80%" height={12} style={{ marginTop: 6 }} />
     </View>
   )
 }
 
+export function SkeletonLlista({ n = 5 }: { n?: number }) {
+  return <View style={styles.llista}>{Array.from({ length: n }, (_, i) => <SkeletonCard key={i} />)}</View>
+}
+
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.white, borderRadius: radius.md, padding: 16, gap: 12, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 8, elevation: 2 },
-  row:  { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  llista: { padding: 20, gap: 12 },
+  card:   { flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: colors.white, borderRadius: radius.md, padding: 16, ...surfaces.card },
 })
