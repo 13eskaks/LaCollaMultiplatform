@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import Image from 'next/image'
 import type { Metadata } from 'next'
+import { Enrajolat, Marca } from '@/components/Rajola'
 import { formatData } from '@lacolla/shared'
 
 interface Props {
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   return {
     title: `${colla.nom} · LaColla`,
-    description: colla.descripcio ?? `${colla.nom} — ${colla.localitat}. Gestiona la teua colla amb LaColla.`,
+    description: colla.descripcio ?? `${colla.nom} — ${colla.localitat}`,
     openGraph: {
       title: colla.nom,
       description: colla.descripcio ?? '',
@@ -59,11 +60,7 @@ export default async function CollaLandingPage({ params }: Props) {
   if (!colla || !colla.colla_config?.perfil_public) notFound()
 
   // Recompte de membres (sense noms per a anònims)
-  const { count: numMembres } = await supabase
-    .from('colla_membres')
-    .select('*', { count: 'exact', head: true })
-    .eq('colla_id', colla.id)
-    .eq('estat', 'actiu')
+  const { data: numMembres } = await supabase.rpc('get_colla_membres_count', { p_colla_id: colla.id })
 
   // Events públics
   const { data: events } = colla.colla_config.mostrar_events_publics
@@ -105,148 +102,85 @@ export default async function CollaLandingPage({ params }: Props) {
     : null
 
   return (
-    <main className="min-h-screen bg-white">
-      {/* Hero */}
-      <section className="relative h-64 bg-gray-200">
-        {colla.portada_url && (
-          <Image
-            src={colla.portada_url}
-            alt={`Portada de ${colla.nom}`}
-            fill
-            className="object-cover"
-            priority
-          />
-        )}
-        <div className="absolute inset-0 bg-black/40 flex items-end">
-          <div className="p-6 text-white">
-            <div className="flex items-center gap-4">
-              {colla.avatar_url && (
-                <Image
-                  src={colla.avatar_url}
-                  alt={colla.nom}
-                  width={64}
-                  height={64}
-                  className="rounded-full border-2 border-white"
-                />
-              )}
-              <div>
-                <h1 className="text-2xl font-bold">{colla.nom}</h1>
-                <p className="text-sm opacity-90">
-                  {colla.localitat}
-                  {numMembres ? ` · ${numMembres} membres` : ''}
-                  {anysFundada ? ` · ${anysFundada} anys` : ''}
-                </p>
-              </div>
-            </div>
+    <main>
+      <div className="relative h-64 overflow-hidden md:h-80">
+        {colla.portada_url
+          ? <Image src={colla.portada_url} alt="" fill sizes="100vw" className="object-cover" priority />
+          : <Enrajolat llavor={colla.nom} mida={96} />}
+      </div>
+
+      <div className="mx-auto max-w-2xl px-5 pb-20">
+        <header className="border-b border-gray-200 pb-8 pt-8">
+          {colla.avatar_url && (
+            <Image src={colla.avatar_url} alt="" width={96} height={96} className="relative -mt-20 mb-5 h-24 w-24 rounded-full border-4 border-white object-cover" />
+          )}
+          <h1 className="text-5xl">{colla.nom}</h1>
+          <p className="mt-3 text-gray-500">
+            {[colla.localitat, numMembres ? `${numMembres} membres` : null, anysFundada ? `${anysFundada} anys` : null].filter(Boolean).join(' · ')}
+          </p>
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+            <a href={`/auth/register?colla=${colla.id}`} className="boto">Demanar entrar</a>
+            <a href={`/auth/login?redirect=/colla/${params.slug}`} className="boto-linia">Ja en soc membre</a>
           </div>
-        </div>
-      </section>
+        </header>
 
-      <div className="max-w-2xl mx-auto px-4 py-6 space-y-8">
-        {/* CTA */}
-        <div className="flex gap-3">
-          <a
-            href={`/auth/login?redirect=/colla/${params.slug}`}
-            className="flex-1 text-center py-3 border border-gray-300 rounded-xl font-medium text-gray-700 hover:bg-gray-50 transition"
-          >
-            Ja sóc membre
-          </a>
-          <a
-            href={`/auth/register?colla=${colla.id}`}
-            className="flex-1 text-center py-3 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 transition"
-          >
-            Sol·licitar unir-me
-          </a>
-        </div>
-
-        {/* Descripció */}
-        {colla.descripcio && (
-          <section>
-            <h2 className="text-lg font-semibold mb-2">Sobre nosaltres</h2>
-            <p className="text-gray-600 leading-relaxed">{colla.descripcio}</p>
+        {(colla.descripcio || colla.web || colla.instagram || colla.facebook) && (
+          <section className="mt-10">
+            <h2 className="mb-3 text-3xl">Qui som</h2>
+            {colla.descripcio && <p className="whitespace-pre-line text-lg leading-relaxed text-gray-600">{colla.descripcio}</p>}
+            <p className="mt-4 flex gap-6 font-semibold text-blue-600">
+              {colla.web && <a href={colla.web} target="_blank" rel="noopener noreferrer" className="hover:underline">Web</a>}
+              {colla.instagram && <a href={`https://instagram.com/${colla.instagram.replace('@', '')}`} target="_blank" rel="noopener noreferrer" className="hover:underline">Instagram</a>}
+              {colla.facebook && <a href={colla.facebook} target="_blank" rel="noopener noreferrer" className="hover:underline">Facebook</a>}
+            </p>
           </section>
         )}
 
-        {/* Xarxes socials */}
-        {(colla.web || colla.instagram || colla.facebook) && (
-          <section className="flex gap-4 text-sm text-blue-600">
-            {colla.web && <a href={colla.web} target="_blank" rel="noopener noreferrer">🌐 Web</a>}
-            {colla.instagram && (
-              <a href={`https://instagram.com/${colla.instagram.replace('@', '')}`} target="_blank" rel="noopener noreferrer">
-                📷 Instagram
-              </a>
-            )}
-            {colla.facebook && <a href={colla.facebook} target="_blank" rel="noopener noreferrer">📘 Facebook</a>}
+        {!!events?.length && (
+          <section className="mt-12">
+            <h2 className="mb-3 text-3xl">Properes activitats</h2>
+            <ul className="divide-y divide-gray-200 border-y border-gray-200">
+              {events.map(event => (
+                <li key={event.id} className="flex gap-5 py-4">
+                  <span className="w-28 shrink-0 font-semibold text-blue-600">{formatData(event.data_inici, 'ca-ES')}</span>
+                  <span>
+                    <span className="block font-semibold">{event.titol}</span>
+                    {event.lloc && <span className="text-gray-500">{event.lloc}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 
-        {/* Events públics */}
-        {events && events.length > 0 && (
-          <section>
-            <h2 className="text-lg font-semibold mb-3">Pròxims events oberts</h2>
-            <div className="space-y-2">
-              {events.map((event) => (
-                <div key={event.id} className="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">
-                  <div className="text-sm font-medium text-blue-600 w-24 shrink-0">
-                    {formatData(event.data_inici, 'ca-ES')}
-                  </div>
-                  <div>
-                    <p className="font-medium text-gray-900">{event.titol}</p>
-                    {event.lloc && <p className="text-sm text-gray-500">📍 {event.lloc}</p>}
-                  </div>
+        {!!fotos?.length && (
+          <section className="mt-12">
+            <h2 className="mb-4 text-3xl">Fotos</h2>
+            <div className="grid grid-cols-3 gap-1.5">
+              {fotos.map(foto => (
+                <div key={foto.id} className="relative aspect-square overflow-hidden rounded-lg bg-gray-100">
+                  <Image src={foto.url} alt="" fill sizes="(min-width: 672px) 220px, 33vw" className="object-cover" />
                 </div>
               ))}
             </div>
           </section>
         )}
 
-        {/* Fotos */}
-        {fotos && fotos.length > 0 && (
-          <section>
-            <h2 className="text-lg font-semibold mb-3">Fotos recents</h2>
-            <div className="grid grid-cols-3 gap-2">
-              {fotos.map((foto) => (
-                <div key={foto.id} className="aspect-square relative rounded-xl overflow-hidden bg-gray-100">
-                  <Image src={foto.url} alt="" fill className="object-cover" />
-                </div>
+        {!!anuncis?.length && (
+          <section className="mt-12">
+            <h2 className="mb-3 text-3xl">Notícies</h2>
+            <ul className="divide-y divide-gray-200 border-y border-gray-200">
+              {anuncis.map(anunci => (
+                <li key={anunci.id} className="py-4">
+                  <p>{anunci.cos}</p>
+                  <p className="mt-1 text-sm text-gray-500">{formatData(anunci.created_at)}</p>
+                </li>
               ))}
-            </div>
+            </ul>
           </section>
         )}
 
-        {/* Anuncis */}
-        {anuncis && anuncis.length > 0 && (
-          <section>
-            <h2 className="text-lg font-semibold mb-3">Darreres notícies</h2>
-            <div className="space-y-2">
-              {anuncis.map((anunci) => (
-                <div key={anunci.id} className="p-3 bg-gray-50 rounded-xl">
-                  <p className="text-gray-700 text-sm">📢 {anunci.cos}</p>
-                  <p className="text-xs text-gray-400 mt-1">{formatData(anunci.created_at)}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* CTA bottom */}
-        <section className="border rounded-xl p-5 text-center space-y-3">
-          <p className="font-semibold text-gray-800">Formes part de la colla?</p>
-          <div className="flex gap-3">
-            <a
-              href={`/auth/login?redirect=/colla/${params.slug}`}
-              className="flex-1 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50"
-            >
-              Entrar
-            </a>
-            <a
-              href={`/auth/register?colla=${colla.id}`}
-              className="flex-1 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700"
-            >
-              Sol·licitar
-            </a>
-          </div>
-        </section>
+        <footer className="mt-16"><a href="/"><Marca /></a></footer>
       </div>
     </main>
   )

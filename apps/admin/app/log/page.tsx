@@ -17,7 +17,7 @@ export default async function LogPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Log d'accions</h1>
+      <h1 className="text-3xl text-gray-900 mb-6">Log d'accions</h1>
 
       <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
         <table className="w-full text-sm">
@@ -33,7 +33,7 @@ export default async function LogPage() {
           <tbody className="divide-y divide-gray-100">
             {logs?.map((log) => (
               <tr key={log.id} className="hover:bg-gray-50">
-                <td className="px-4 py-3 text-gray-400 text-xs whitespace-nowrap">
+                <td className="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">
                   {new Date(log.created_at).toLocaleString('ca-ES')}
                 </td>
                 <td className="px-4 py-3 text-gray-600">
@@ -49,14 +49,14 @@ export default async function LogPage() {
                 <td className="px-4 py-3 text-gray-500 text-xs">
                   {log.entitat_tipus}
                 </td>
-                <td className="px-4 py-3 text-gray-400 text-xs font-mono">
+                <td className="px-4 py-3 text-gray-500 text-xs font-mono">
                   {log.detall ? JSON.stringify(log.detall) : '—'}
                 </td>
               </tr>
             ))}
             {!logs?.length && (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-gray-400">
+                <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
                   Encara no hi ha accions registrades
                 </td>
               </tr>

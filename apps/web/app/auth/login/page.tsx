@@ -1,13 +1,16 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
+import { Acces } from '@/components/Acces'
 import { createClient } from '@/lib/supabase/client'
 
-export default function LoginPage() {
+function Login() {
   const searchParams = useSearchParams()
-  const redirect = searchParams.get('redirect') ?? '/'
+  const desti = searchParams.get('redirect') ?? '/'
+  // Només camins de la mateixa web: res d'enviar la gent a una altra pàgina
+  const redirect = /^\/(?![\/\\])/.test(desti) ? desti : '/'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -21,7 +24,7 @@ export default function LoginPage() {
 
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) {
-      setError(error.message)
+      setError(error.message === 'Invalid login credentials' ? 'El correu o la contrasenya no són correctes.' : error.message)
       setLoading(false)
     } else {
       window.location.href = redirect
@@ -29,18 +32,8 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-      <div className="w-full max-w-sm">
-        <div className="text-center mb-8">
-          <Link href="/" className="inline-flex items-center gap-2 mb-6">
-            <span className="text-3xl">🌩</span>
-            <span className="text-xl font-bold text-gray-900">LaColla</span>
-          </Link>
-          <h1 className="text-2xl font-bold text-gray-900">Benvingut/da de nou</h1>
-          <p className="text-gray-500 mt-1">Accedeix al teu compte</p>
-        </div>
-
-        <form onSubmit={handleLogin} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
+    <Acces titol="Hola de nou" sub="Entra al teu compte">
+        <form onSubmit={handleLogin} className="space-y-5">
           {error && (
             <div className="bg-red-50 border border-red-100 text-red-700 text-sm px-4 py-3 rounded-xl">
               {error}
@@ -48,25 +41,27 @@ export default function LoginPage() {
           )}
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+            <label htmlFor="camp-1" className="etiqueta">Email</label>
             <input
+              id="camp-1"
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="la@teucol.la"
+              className="camp"
+              placeholder="correu@exemple.com"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Contrasenya</label>
+            <label htmlFor="camp-2" className="etiqueta">Contrasenya</label>
             <input
+              id="camp-2"
               type="password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="camp"
               placeholder="••••••••"
             />
           </div>
@@ -74,19 +69,19 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-blue-600 text-white py-3 rounded-xl font-semibold hover:bg-blue-700 transition disabled:opacity-60"
+            className="boto w-full"
           >
             {loading ? 'Entrant...' : 'Entrar'}
           </button>
         </form>
-
-        <p className="text-center text-sm text-gray-500 mt-6">
+        <p className="mt-6 text-gray-500">
           Encara no tens compte?{' '}
-          <Link href="/auth/register" className="text-blue-600 font-medium hover:underline">
-            Crea'n un gratis
-          </Link>
+          <Link href="/auth/register" className="font-semibold text-blue-600 hover:underline">Crea'n un gratis</Link>
         </p>
-      </div>
-    </div>
+    </Acces>
   )
+}
+
+export default function LoginPage() {
+  return <Suspense><Login /></Suspense>
 }

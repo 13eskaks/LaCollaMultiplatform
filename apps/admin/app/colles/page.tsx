@@ -35,7 +35,7 @@ export default async function CollesPage({ searchParams }: Props) {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Colles</h1>
+        <h1 className="text-3xl text-gray-900">Colles</h1>
       </div>
 
       {/* Filtres */}
@@ -86,10 +86,10 @@ export default async function CollesPage({ searchParams }: Props) {
                   {colla.is_premium ? (
                     <span className="text-yellow-500">⭐ Premium</span>
                   ) : (
-                    <span className="text-gray-400">Free</span>
+                    <span className="text-gray-500">Free</span>
                   )}
                 </td>
-                <td className="px-4 py-3 text-gray-400 text-xs">
+                <td className="px-4 py-3 text-gray-500 text-xs">
                   {new Date(colla.created_at).toLocaleDateString('ca-ES')}
                 </td>
                 <td className="px-4 py-3">
@@ -104,7 +104,7 @@ export default async function CollesPage({ searchParams }: Props) {
             ))}
             {!colles?.length && (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-gray-400">
+                <td colSpan={7} className="px-4 py-8 text-center text-gray-500">
                   Cap colla trobada
                 </td>
               </tr>

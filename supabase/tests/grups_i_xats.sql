@@ -132,9 +132,21 @@ select pg_temp.soc('ana');
 update colla_membres set estat = 'actiu' where user_id = pg_temp.id('fora');
 select pg_temp.ok('la comissió sí que aprova', (select estat = 'actiu' from colla_membres where user_id = pg_temp.id('fora')));
 insert into colles (id, nom) values ('00000000-0000-4000-8000-0000000000c1', 'Colla Nòva · Òrgans');
-select pg_temp.ok('l''adreça conserva totes les lletres', (select slug = 'colla-nova-organs' from colles where id = '00000000-0000-4000-8000-0000000000c1'));
 insert into colla_membres (colla_id, user_id, rol, estat) values ('00000000-0000-4000-8000-0000000000c1', pg_temp.id('ana'), 'president', 'actiu');
 select pg_temp.ok('qui funda una colla n''és president', (select rol = 'president' and estat = 'actiu' from colla_membres where colla_id = '00000000-0000-4000-8000-0000000000c1'));
+select pg_temp.ok('l''adreça conserva totes les lletres', (select slug = 'colla-nova-organs' from colles where id = '00000000-0000-4000-8000-0000000000c1'));
 
+-- La pàgina pública es veu sense sessió; la privada, no
+update colla_config set perfil_public = (colla_id = '00000000-0000-4000-8000-0000000000c1')
+  where colla_id in (pg_temp.id('colla'), '00000000-0000-4000-8000-0000000000c1');
 reset role;
+update colles set estat = 'activa' where id = '00000000-0000-4000-8000-0000000000c1';
+create temp table vist as select null::uuid id where false;
+grant all on vist to anon;
+set local role anon;
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+insert into vist select c.id from colles c join colla_config f on f.colla_id = c.id;
+reset role;
+select pg_temp.ok('sense sessió es veu la colla pública', exists (select 1 from vist where id = '00000000-0000-4000-8000-0000000000c1'));
+select pg_temp.ok('i no la privada', not exists (select 1 from vist where id = pg_temp.id('colla')));
 rollback;

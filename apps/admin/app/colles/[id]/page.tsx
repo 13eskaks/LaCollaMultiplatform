@@ -72,8 +72,8 @@ export default function CollaDetailPage({ params }: Props) {
     setActionLoading(false)
   }
 
-  if (loading) return <div className="p-8 text-gray-400">Carregant...</div>
-  if (!colla) return <div className="p-8 text-gray-400">Colla no trobada</div>
+  if (loading) return <div className="p-8 text-gray-500">Carregant...</div>
+  if (!colla) return <div className="p-8 text-gray-500">Colla no trobada</div>
 
   const estatColors: Record<string, string> = {
     pendent:  'bg-yellow-100 text-yellow-700',
@@ -85,8 +85,8 @@ export default function CollaDetailPage({ params }: Props) {
   return (
     <div className="max-w-3xl">
       <div className="flex items-center gap-3 mb-6">
-        <button onClick={() => router.back()} className="text-gray-400 hover:text-gray-600">←</button>
-        <h1 className="text-2xl font-bold text-gray-900">{colla.nom}</h1>
+        <button onClick={() => router.back()} className="text-gray-500 hover:text-gray-600">←</button>
+        <h1 className="text-3xl text-gray-900">{colla.nom}</h1>
         <span className={`px-2 py-1 rounded-full text-xs font-medium ${estatColors[colla.estat]}`}>
           {colla.estat}
         </span>
@@ -113,7 +113,7 @@ export default function CollaDetailPage({ params }: Props) {
               disabled={actionLoading}
               className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 disabled:opacity-50"
             >
-              ✓ Aprovar colla
+              Aprovar colla
             </button>
           )}
           {colla.estat === 'activa' && (
@@ -162,7 +162,7 @@ export default function CollaDetailPage({ params }: Props) {
                 <p className="text-sm font-medium text-gray-900">
                   {m.profiles?.nom} {m.profiles?.cognoms}
                 </p>
-                <p className="text-xs text-gray-400">{m.profiles?.email}</p>
+                <p className="text-xs text-gray-500">{m.profiles?.email}</p>
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-gray-500">{m.rol}</span>

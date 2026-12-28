@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Acces } from '@/components/Acces'
 import { createClient } from '@/lib/supabase/server'
 import type { Metadata } from 'next'
 
@@ -25,36 +26,15 @@ export default async function SolicitudPendingPage({ searchParams }: Props) {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-      <div className="max-w-sm w-full text-center">
-        <div className="text-6xl mb-6">⏳</div>
-        <h1 className="text-2xl font-bold text-gray-900 mb-3">Sol·licitud enviada!</h1>
-        <p className="text-gray-500 mb-2">
-          La teua sol·licitud per unir-te a{' '}
-          {collaNom ? <strong>{collaNom}</strong> : 'la colla'} ha sigut enviada.
-        </p>
-        <p className="text-gray-400 text-sm mb-8">
-          La comissió de la colla l'haurà d'aprovar. Rebràs una notificació quan ho facen.
-        </p>
-
-        <div className="space-y-3">
-          <a
-            href="https://apps.apple.com/app/lacolla"
-            className="block bg-black text-white py-3 px-6 rounded-xl font-medium hover:bg-gray-800 transition"
-          >
-             Descarrega l'app per iOS
-          </a>
-          <a
-            href="https://play.google.com/store/apps/details?id=app.lacolla"
-            className="block bg-black text-white py-3 px-6 rounded-xl font-medium hover:bg-gray-800 transition"
-          >
-            ▶ Descarrega l'app per Android
-          </a>
-          <Link href="/" className="block text-blue-600 text-sm hover:underline pt-2">
-            Tornar a l'inici
-          </Link>
-        </div>
+    <Acces
+      titol="Sol·licitud enviada"
+      sub={<>{collaNom ? <strong className="text-gray-900">{collaNom}</strong> : 'La colla'} ja té la teua petició. Quan la comissió l'aprove, hi podràs entrar des de l'app.</>}
+    >
+      <div className="flex flex-col gap-3">
+        <a href="https://apps.apple.com/app/lacolla" className="boto">Baixar per a iPhone</a>
+        <a href="https://play.google.com/store/apps/details?id=app.lacolla" className="boto-linia">Baixar per a Android</a>
+        <Link href="/" className="mt-3 font-semibold text-blue-600 hover:underline">Tornar a l'inici</Link>
       </div>
-    </div>
+    </Acces>
   )
 }

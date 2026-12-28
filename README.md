@@ -17,11 +17,21 @@ lacolla/
     └── functions/        # Edge Functions (Deno)
 ```
 
+## Grups i xats
+
+- Cada colla té **grups** (Sports, Menjars, Pel·lis…), privats de la colla o públics.
+- Cada grup té un xat general i tants **subxats** com calga.
+- Cada **event** obri el seu propi xat. Qui s'hi apunta el segueix; a la resta no els arriben avisos.
+
+L'estètica es definix en `apps/mobile/theme/` i, per a les webs, en `packages/shared/tailwind-preset.js`.
+
+---
+
 ## Stack
 
 | Capa | Tecnologia |
 |------|-----------|
-| Mobile | Expo 51 + React Native |
+| Mobile | Expo 54 + React Native |
 | Web pública | Next.js 14 App Router |
 | Panel admin | Next.js 14 App Router |
 | Backend | Supabase (PostgreSQL + Auth + Storage + Realtime) |
@@ -64,8 +74,12 @@ supabase db push
 ```
 
 O manualment des del SQL Editor de Supabase:
-1. Executa `supabase/migrations/001_schema.sql`
-2. Executa `supabase/migrations/002_rls.sql`
+executa tots els fitxers de `supabase/migrations/` en ordre numèric. Si la base ja existia,
+només cal executar els nous: `038_grups_i_xats.sql` i després `039_seguretat_i_columnes.sql`
+(es poden repetir sense perill).
+
+Per a comprovar permisos i xats en una base local de proves:
+`psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/grups_i_xats.sql` (ho desfà tot en acabar).
 
 ### 2.3 Configurar Storage
 Al panell de Supabase → Storage, crea els buckets:

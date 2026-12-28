@@ -85,3 +85,9 @@ begin
   return new;
 end;
 $$ language plpgsql set search_path = public;
+
+-- 7. La pàgina pública de cada colla llig colla_config, però només els membres
+--    en tenien permís: sense sessió, tota colla pública donava «no trobada».
+drop policy if exists "colla_config_select_publica" on colla_config;
+create policy "colla_config_select_publica" on colla_config for select
+  using (perfil_public = true);

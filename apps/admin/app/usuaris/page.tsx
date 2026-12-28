@@ -26,7 +26,7 @@ export default async function UsuarisPage({ searchParams }: Props) {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Usuaris</h1>
+        <h1 className="text-3xl text-gray-900">Usuaris</h1>
       </div>
 
       {/* Filtres */}
@@ -45,7 +45,7 @@ export default async function UsuarisPage({ searchParams }: Props) {
             searchParams.beta === 'true' ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-200'
           }`}
         >
-          🧪 Mode Explorador
+          Mode Explorador
         </a>
       </div>
 
@@ -65,7 +65,7 @@ export default async function UsuarisPage({ searchParams }: Props) {
               <tr key={u.id} className="hover:bg-gray-50">
                 <td className="px-4 py-3">
                   <p className="font-medium text-gray-900">{u.nom} {u.cognoms ?? ''}</p>
-                  <p className="text-xs text-gray-400">{u.email}</p>
+                  <p className="text-xs text-gray-500">{u.email}</p>
                 </td>
                 <td className="px-4 py-3 text-gray-500">{u.localitat ?? '—'}</td>
                 <td className="px-4 py-3 text-gray-500">
@@ -73,19 +73,19 @@ export default async function UsuarisPage({ searchParams }: Props) {
                 </td>
                 <td className="px-4 py-3">
                   {u.beta_user ? (
-                    <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full">🧪 Explorador</span>
+                    <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full">Explorador</span>
                   ) : (
-                    <span className="text-xs text-gray-400">Free</span>
+                    <span className="text-xs text-gray-500">Free</span>
                   )}
                 </td>
-                <td className="px-4 py-3 text-gray-400 text-xs">
+                <td className="px-4 py-3 text-gray-500 text-xs">
                   {new Date(u.created_at).toLocaleDateString('ca-ES')}
                 </td>
               </tr>
             ))}
             {!usuaris?.length && (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-gray-400">
+                <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
                   Cap usuari trobat
                 </td>
               </tr>

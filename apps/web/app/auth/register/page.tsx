@@ -1,12 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import Link from 'next/link'
-import { useSearchParams, useRouter } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
+import { Acces } from '@/components/Acces'
 import { createClient } from '@/lib/supabase/client'
 
-export default function RegisterPage() {
-  const router = useRouter()
+function Registre() {
   const searchParams = useSearchParams()
   const collaId = searchParams.get('colla')
 
@@ -28,7 +28,7 @@ export default function RegisterPage() {
     }
     setLoading(true)
 
-    const { data, error } = await supabase.auth.signUp({
+    const { error } = await supabase.auth.signUp({
       email,
       password,
       options: {
@@ -53,39 +53,18 @@ export default function RegisterPage() {
 
   if (done) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-        <div className="w-full max-w-sm text-center">
-          <div className="text-6xl mb-6">📬</div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">Comprova el teu email</h1>
-          <p className="text-gray-500 mb-8">
-            T'hem enviat un link de verificació a <strong>{email}</strong>.
-            Fes clic al link per activar el compte.
-          </p>
-          <Link href="/" className="text-blue-600 text-sm hover:underline">
-            Tornar a l'inici
-          </Link>
-        </div>
-      </div>
+      <Acces titol="Mira el correu" sub={<>T'hem enviat un enllaç a <strong className="text-gray-900">{email}</strong>. Obri'l per a activar el compte.</>}>
+        <Link href="/" className="font-semibold text-blue-600 hover:underline">Tornar a l'inici</Link>
+      </Acces>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-      <div className="w-full max-w-sm">
-        <div className="text-center mb-8">
-          <Link href="/" className="inline-flex items-center gap-2 mb-6">
-            <span className="text-3xl">🌩</span>
-            <span className="text-xl font-bold text-gray-900">LaColla</span>
-          </Link>
-          <h1 className="text-2xl font-bold text-gray-900">
-            {collaId ? 'Sol·licitar unir-se' : 'Crea el teu compte'}
-          </h1>
-          <p className="text-gray-500 mt-1">
-            {collaId ? 'Omple les dades per demanar accés a la colla' : 'Comença a gestionar la teua colla'}
-          </p>
-        </div>
-
-        <form onSubmit={handleRegister} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
+    <Acces
+      titol={collaId ? 'Demana entrar a la colla' : 'Crea el teu compte'}
+      sub={collaId ? 'La comissió rebrà la teua sol·licitud.' : 'Un compte per a totes les teues colles.'}
+    >
+        <form onSubmit={handleRegister} className="space-y-5">
           {error && (
             <div className="bg-red-50 border border-red-100 text-red-700 text-sm px-4 py-3 rounded-xl">
               {error}
@@ -94,47 +73,51 @@ export default function RegisterPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Nom *</label>
+              <label htmlFor="camp-1" className="etiqueta">Nom *</label>
               <input
+              id="camp-1"
                 required
                 value={nom}
                 onChange={(e) => setNom(e.target.value)}
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="camp"
                 placeholder="Maria"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Cognoms</label>
+              <label htmlFor="camp-2" className="etiqueta">Cognoms</label>
               <input
+              id="camp-2"
                 value={cognoms}
                 onChange={(e) => setCognoms(e.target.value)}
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="camp"
                 placeholder="García"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Email *</label>
+            <label htmlFor="camp-3" className="etiqueta">Email *</label>
             <input
+              id="camp-3"
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="camp"
               placeholder="tu@email.com"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Contrasenya *</label>
+            <label htmlFor="camp-4" className="etiqueta">Contrasenya *</label>
             <input
+              id="camp-4"
               type="password"
               required
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="camp"
               placeholder="Mínim 8 caràcters"
             />
           </div>
@@ -142,26 +125,26 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-blue-600 text-white py-3 rounded-xl font-semibold hover:bg-blue-700 transition disabled:opacity-60"
+            className="boto w-full"
           >
             {loading ? 'Creant compte...' : collaId ? 'Sol·licitar accés' : 'Crear compte gratuït'}
           </button>
 
-          <p className="text-xs text-gray-400 text-center">
+          <p className="text-sm text-gray-500">
             En registrar-te acceptes els nostres{' '}
             <Link href="/legal/termes" className="underline">Termes d'ús</Link>
             {' '}i la{' '}
             <Link href="/legal/privacitat" className="underline">Política de privacitat</Link>.
           </p>
         </form>
-
-        <p className="text-center text-sm text-gray-500 mt-6">
+        <p className="mt-6 text-gray-500">
           Ja tens compte?{' '}
-          <Link href="/auth/login" className="text-blue-600 font-medium hover:underline">
-            Entra aquí
-          </Link>
+          <Link href="/auth/login" className="font-semibold text-blue-600 hover:underline">Entra ací</Link>
         </p>
-      </div>
-    </div>
+    </Acces>
   )
+}
+
+export default function RegisterPage() {
+  return <Suspense><Registre /></Suspense>
 }

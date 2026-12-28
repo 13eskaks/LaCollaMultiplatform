@@ -2,10 +2,21 @@
 @tailwind components;
 @tailwind utilities;
 
-* {
-  box-sizing: border-box;
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply bg-white font-sans text-gray-900 antialiased; }
+  h1, h2 { @apply font-titol font-normal; text-wrap: balance; }
+  :focus-visible { outline: 3px solid #F2C75F; outline-offset: 2px; }
 }
 
-body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+@layer components {
+  .boto { @apply inline-flex min-h-[48px] items-center justify-center rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700 active:scale-[.98] disabled:opacity-60; }
+  .boto-linia { @apply inline-flex min-h-[48px] items-center justify-center rounded-lg border border-blue-600 px-6 py-3 font-semibold text-blue-600 transition hover:bg-blue-50 active:scale-[.98]; }
+  .camp { @apply w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-base placeholder:text-gray-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200; }
+  .etiqueta { @apply mb-1.5 block text-sm font-semibold text-gray-700; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
 }

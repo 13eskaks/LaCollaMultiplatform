@@ -1,20 +1,23 @@
 import type { Metadata } from 'next'
+import { lletres } from '@/lib/fonts'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'LaColla · Gestiona la teua colla',
-  description: 'La plataforma digital per gestionar colles: events, membres, votacions, forum i molt més.',
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://lacolla.app'),
+  title: 'LaColla · Tota la colla en una app',
+  description: 'Grups, xats, events, votacions i comptes de la teua colla, en una sola app.',
   openGraph: {
     title: 'LaColla',
-    description: 'La plataforma digital per a colles valencianes i catalanes.',
+    description: 'Grups, xats, events, votacions i comptes de la teua colla, en una sola app.',
     type: 'website',
+    images: ['/og.png'],
   },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ca">
-      <body className="bg-white text-gray-900 antialiased">
+    <html lang="ca" className={lletres}>
+      <body>
         {children}
       </body>
     </html>

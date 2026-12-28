@@ -47,7 +47,7 @@ export default async function DashboardPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Dashboard</h1>
+      <h1 className="text-3xl text-gray-900 mb-6">Dashboard</h1>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
         {stats.map((stat) => (
@@ -65,7 +65,7 @@ export default async function DashboardPage() {
       {(collesPendent ?? 0) > 0 && (
         <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-6">
           <p className="font-medium text-yellow-800">
-            ⏳ Hi ha {collesPendent} colla{(collesPendent ?? 0) > 1 ? 's' : ''} pendent{(collesPendent ?? 0) > 1 ? 's' : ''} d'aprovació
+            Hi ha {collesPendent} colla{(collesPendent ?? 0) > 1 ? 's' : ''} pendent{(collesPendent ?? 0) > 1 ? 's' : ''} d'aprovació
           </p>
           <a href="/colles?estat=pendent" className="text-sm text-yellow-700 underline mt-1 inline-block">
             Revisar ara →
@@ -76,7 +76,7 @@ export default async function DashboardPage() {
       {(solicitutsPendents ?? 0) > 0 && (
         <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-6">
           <p className="font-medium text-red-800">
-            👥 Hi ha {solicitutsPendents} sol·licitud{(solicitutsPendents ?? 0) > 1 ? 's' : ''} d'entrada pendents
+            Hi ha {solicitutsPendents} sol·licitud{(solicitutsPendents ?? 0) > 1 ? 's' : ''} d'entrada pendents
           </p>
           <a href="/usuaris?estat=pendent" className="text-sm text-red-700 underline mt-1 inline-block">
             Revisar ara →

@@ -1,10 +1,12 @@
 'use client'
 
-import { useEffect } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
+import { Acces } from '@/components/Acces'
 import { createClient } from '@/lib/supabase/client'
 
-export default function CollaRedirectPage() {
+function Redireccio() {
+  const [errada, setErrada] = useState<string | null>(null)
   const searchParams = useSearchParams()
   const router = useRouter()
   const collaId = searchParams.get('id')
@@ -20,7 +22,7 @@ export default function CollaRedirectPage() {
       const { data: { user } } = await supabase.auth.getUser()
 
       if (!user) {
-        router.replace(`/auth/login?redirect=/colla-redirect?id=${collaId}`)
+        router.replace(`/auth/login?redirect=${encodeURIComponent(`/colla-redirect?id=${collaId}`)}`)
         return
       }
 
@@ -30,7 +32,7 @@ export default function CollaRedirectPage() {
         .select('id, estat')
         .eq('colla_id', collaId)
         .eq('user_id', user.id)
-        .single()
+        .maybeSingle()
 
       if (existing) {
         if (existing.estat === 'pendent') {
@@ -48,12 +50,16 @@ export default function CollaRedirectPage() {
       }
 
       // Insert pending membership
-      await supabase.from('colla_membres').insert({
+      const { error } = await supabase.from('colla_membres').insert({
         colla_id: collaId,
         user_id: user.id,
         estat: 'pendent',
         rol: 'membre',
       })
+      if (error) {
+        setErrada(error.message)
+        return
+      }
 
       router.replace(`/solicitud-pending?colla=${collaId}`)
     }
@@ -62,11 +68,12 @@ export default function CollaRedirectPage() {
   }, [collaId])
 
   return (
-    <div className="min-h-screen flex items-center justify-center">
-      <div className="text-center">
-        <div className="animate-spin text-4xl mb-4">🌩</div>
-        <p className="text-gray-500">Processant la teua sol·licitud...</p>
-      </div>
-    </div>
+    <Acces titol={errada ? "No s'ha pogut enviar" : 'Un moment…'} sub={errada ?? 'Enviant la teua sol·licitud'}>
+      {errada && <button className="boto" onClick={() => window.location.reload()}>Tornar-ho a provar</button>}
+    </Acces>
   )
+}
+
+export default function CollaRedirectPage() {
+  return <Suspense><Redireccio /></Suspense>
 }

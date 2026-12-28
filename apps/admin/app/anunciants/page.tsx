@@ -54,7 +54,7 @@ export default function AnunciantsPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Anunciants</h1>
+        <h1 className="text-3xl text-gray-900">Anunciants</h1>
         <button
           onClick={() => setShowForm(!showForm)}
           className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700"
@@ -113,7 +113,7 @@ export default function AnunciantsPage() {
                   <option key={c} value={c}>{c}</option>
                 ))}
               </select>
-              <p className="text-xs text-gray-400 mt-1">Ctrl+click per seleccionar múltiples. Buit = totes.</p>
+              <p className="text-xs text-gray-500 mt-1">Ctrl+click per seleccionar múltiples. Buit = totes.</p>
             </div>
             <div>
               <label className="block text-xs text-gray-500 mb-1">Data inici</label>
@@ -155,7 +155,7 @@ export default function AnunciantsPage() {
             )}
             <div className="flex-1 min-w-0">
               <p className="font-medium text-gray-900">{anunci.anunciant}</p>
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-gray-500">
                 {anunci.data_inici} → {anunci.data_fi}
                 {anunci.comarques?.length > 0 && ` · ${anunci.comarques.join(', ')}`}
               </p>
@@ -189,7 +189,7 @@ export default function AnunciantsPage() {
           </div>
         ))}
         {!loading && anuncis.length === 0 && (
-          <div className="text-center py-12 text-gray-400">
+          <div className="text-center py-12 text-gray-500">
             Encara no hi ha anunciants. Crea el primer!
           </div>
         )}

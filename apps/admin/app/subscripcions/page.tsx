@@ -26,7 +26,7 @@ export default async function SubscripcionsPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Subscripcions</h1>
+      <h1 className="text-3xl text-gray-900 mb-6">Subscripcions</h1>
 
       {/* Resum financer */}
       <div className="grid grid-cols-4 gap-4 mb-8">
@@ -70,12 +70,12 @@ export default async function SubscripcionsPage() {
                       <p className="font-medium text-gray-900">
                         {sub.profiles?.nom} {sub.profiles?.cognoms}
                       </p>
-                      <p className="text-xs text-gray-400">{sub.profiles?.email}</p>
+                      <p className="text-xs text-gray-500">{sub.profiles?.email}</p>
                     </div>
                   ) : (
                     <div>
-                      <p className="font-medium text-gray-900">🌩 {sub.colles?.nom}</p>
-                      <p className="text-xs text-gray-400">
+                      <p className="font-medium text-gray-900">{sub.colles?.nom}</p>
+                      <p className="text-xs text-gray-500">
                         Tramo {sub.premium_tramos?.membres_min}–{sub.premium_tramos?.membres_max ?? '∞'} membres
                       </p>
                     </div>
@@ -97,14 +97,14 @@ export default async function SubscripcionsPage() {
                     ? (sub.import / 12).toFixed(2)
                     : sub.import.toFixed(2)}€/mes
                 </td>
-                <td className="px-4 py-3 text-gray-400 text-xs">
+                <td className="px-4 py-3 text-gray-500 text-xs">
                   {new Date(sub.inici).toLocaleDateString('ca-ES')}
                 </td>
               </tr>
             ))}
             {!subs?.length && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-gray-400">
+                <td colSpan={6} className="px-4 py-8 text-center text-gray-500">
                   Encara no hi ha subscripcions actives
                 </td>
               </tr>
