@@ -109,7 +109,7 @@ export default function CollaScreen() {
             </View>
           ) : comissio ? (
             <Tap style={[styles.landing, styles.landingBuida]} onPress={() => router.push(`/colla/${id}/landing-editor` as any)}>
-              <Rajola llavor={collaActiva.nom} size={64} dins={<Emoji codi="barraca" size={32} />} />
+              <Rajola llavor={collaActiva.nom} size={64} dins={<Emoji e="🏰" size={32} />} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.lemaTitol}>{t('colla.portada.buida')}</Text>
                 <Text style={styles.xifraText}>{t('colla.portada.buida.sub')}</Text>

@@ -8,6 +8,7 @@ import { formatHora } from '@lacolla/shared'
 import { nomDelDia } from '@/lib/temps'
 import { useTranslation } from 'react-i18next'
 import { useCollaStore } from '@/stores/colla'
+import { useDataCache } from '@/stores/dataCache'
 import { useAuthStore } from '@/stores/auth'
 import { colors, typography, spacing, radius, shadows, surfaces } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
@@ -29,12 +30,15 @@ export default function EventScreen() {
   const { t } = useTranslation()
   const { isComissioActiva, collaActiva } = useCollaStore()
   const { profile } = useAuthStore()
-  const [event, setEvent] = useState<any>(null)
-  const [rsvps, setRsvps] = useState<any[]>([])
-  const [myRsvp, setMyRsvp] = useState<string | null>(null)
+  const jo = useAuthStore(s => s.session?.user.id)
+  // Recent creat o ja vist: es pinta a l'instant i es refresca per darrere
+  const [vist] = useState(() => useDataCache.getState().get<{ event: any; rsvps: any[] }>(`event_${id}`))
+  const [event, setEvent] = useState<any>(() => vist?.event ?? null)
+  const [rsvps, setRsvps] = useState<any[]>(() => vist?.rsvps ?? [])
+  const [myRsvp, setMyRsvp] = useState<string | null>(() => vist?.rsvps.find(r => r.user_id === jo)?.estat ?? null)
   const [rsvpLoading, setRsvpLoading] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [userId, setUserId] = useState<string | null>(null)
+  const [loading, setLoading] = useState(!vist)
+  const [userId, setUserId] = useState<string | null>(jo ?? null)
   const [carpoolingKey, setCarpoolingKey] = useState(0)
   const [xat, setXat] = useState<Xat | null>(null)
   const torna = useTorna()
@@ -54,6 +58,7 @@ export default function EventScreen() {
     setEvent(eventRes.data)
     const allRsvps = rsvpRes.data ?? []
     setRsvps(allRsvps)
+    if (eventRes.data) useDataCache.getState().put(`event_${id}`, { event: eventRes.data, rsvps: allRsvps })
 
     if (user) {
       const mine = allRsvps.find((r: any) => r.user_id === user.id)

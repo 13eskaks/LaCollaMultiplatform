@@ -32,7 +32,7 @@ self.addEventListener('fetch', e => {
     return
   }
   // El nom d'estos fitxers canvia quan canvia el contingut
-  if (/\/(_expo|assets)\//.test(request.url)) {
+  if (/\/(_expo|assets|emoji)\//.test(request.url)) {
     e.respondWith(caches.open(CAU).then(async cau => {
       const guardat = await cau.match(request)
       if (guardat) return guardat

@@ -4,6 +4,8 @@ import { useTorna } from '@/lib/enrere'
 import { useRouter, useLocalSearchParams } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
+import { useAuthStore } from '@/stores/auth'
+import { useDataCache } from '@/stores/dataCache'
 import { useCollaStore } from '@/stores/colla'
 import { uuid } from '@/lib/uuid'
 import { useXats } from '@/stores/xats'
@@ -134,19 +136,20 @@ export default function CreateEventScreen() {
         if (!collaActiva) return
         const id = uuid()
         const saved = await uploadBlocks(blocks, 'event', id)
-        const { data: event, error } = await supabase.from('events').insert({
+        const { data: { user } } = await getUsuari()
+        const nou = {
           ...payload,
           id,
           descripcio_blocks: saved.length ? saved : null,
           colla_id: collaActiva.id,
           notificar_membres: notificar,
-        }).select().single()
-        if (error || !event) throw error ?? new Error('Error creant l\'event')
-        const { data: { user } } = await getUsuari()
-        if (user) {
-          await supabase.from('event_rsvp').insert({ event_id: event.id, user_id: user.id, estat: 'apuntat' })
         }
-        router.replace(`/event/${event.id}`)
+        const { error } = await supabase.from('events').insert(nou)
+        if (error) throw error
+        // Apuntar qui el crea no ha de fer esperar: la pantalla de l'event ho recull quan arriba
+        if (user) supabase.from('event_rsvp').insert({ event_id: id, user_id: user.id, estat: 'apuntat' }).then(() => {})
+        useDataCache.getState().put(`event_${id}`, { event: { ...nou, created_by: user?.id, colles: { nom: collaActiva.nom } }, rsvps: user ? [{ user_id: user.id, estat: 'apuntat', profiles: useAuthStore.getState().profile }] : [] })
+        router.replace(`/event/${id}`)
       }
     } catch (e: any) {
       Alert.alert("No s'ha pogut guardar", e.message)
@@ -236,6 +239,7 @@ export default function CreateEventScreen() {
               label="Hora inici"
               value={horaInici}
               onChange={setHoraInici}
+              onClear={() => setHoraInici(null)}
               mode="time"
             />
           </View>
@@ -247,6 +251,7 @@ export default function CreateEventScreen() {
               label="Data fi (opcional)"
               value={dataFi}
               onChange={setDataFi}
+              onClear={() => { setDataFi(null); setHoraFi(null) }}
               error={errors.dataFi}
               minimumDate={dataInici ?? undefined}
             />
@@ -257,6 +262,7 @@ export default function CreateEventScreen() {
               label="Hora fi"
               value={horaFi}
               onChange={setHoraFi}
+              onClear={() => setHoraFi(null)}
               mode="time"
             />
           </View>

@@ -112,7 +112,7 @@ export default function GrupFormScreen() {
             <Text style={styles.etiqueta}>{t('grup.imatge')}</Text>
             <Segments<'emoji' | 'icona' | 'foto'> style={{ paddingHorizontal: 0 }} valor={tipus} onChange={v => setTipus(v)}
               opcions={[{ key: 'emoji', label: 'Emoji' }, { key: 'icona', label: t('grup.icona') }, { key: 'foto', label: t('grup.foto') }]} />
-            {tipus === 'emoji' && <PanellEmojis nomesPropis triat={foto ? undefined : icona} onTria={posa} />}
+            {tipus === 'emoji' && <PanellEmojis style={styles.panell} triat={foto ? undefined : icona} onTria={posa} />}
             {tipus === 'icona' && (
               <View style={styles.icones}>
                 {ICONES.map(i => {
@@ -162,6 +162,7 @@ export default function GrupFormScreen() {
 }
 
 const styles = StyleSheet.create({
+  panell:      { height: 340, borderWidth: 1, borderColor: colors.gray[200], borderRadius: radius.md, overflow: 'hidden' },
   pantalla:    { flex: 1, backgroundColor: colors.white },
   form:        { padding: spacing.screenH, gap: spacing[5], paddingBottom: spacing[8] },
   mostra:      { alignItems: 'center', gap: spacing[3] },

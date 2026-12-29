@@ -213,7 +213,7 @@ export default function CreateVotacioScreen() {
           </View>
         ))}
 
-        <DatePicker label="Data límit (opcional)" value={dataLimit} onChange={setDataLimit} minimumDate={new Date()} />
+        <DatePicker label="Data límit (opcional)" value={dataLimit} onChange={setDataLimit} onClear={() => setDataLimit(null)} minimumDate={new Date()} />
 
         <Button
           label={isEdit ? 'Guardar canvis' : 'Crear votació'}

@@ -1,5 +1,5 @@
 import { forwardRef, useRef } from 'react'
-import { Animated, Pressable, StyleSheet, type GestureResponderEvent, type PressableProps, type StyleProp, type View, type ViewStyle } from 'react-native'
+import { Animated, Platform, Pressable, StyleSheet, type GestureResponderEvent, type PressableProps, type StyleProp, type View, type ViewStyle } from 'react-native'
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 
@@ -26,6 +26,7 @@ export const Tap = forwardRef<View, TapProps>(function Tap(
       ref={ref}
       accessibilityRole="button"
       {...props}
+      {...(Platform.OS === 'web' ? aria(props.accessibilityState) : null)}
       disabled={disabled}
       onPressIn={(e: GestureResponderEvent) => { anima(1); onPressIn?.(e) }}
       onPressOut={(e: GestureResponderEvent) => { anima(0); onPressOut?.(e) }}
@@ -41,6 +42,10 @@ export const Tap = forwardRef<View, TapProps>(function Tap(
     </AnimatedPressable>
   )
 })
+
+// La web no entén `accessibilityState`
+const aria = (e: PressableProps['accessibilityState']) =>
+  e && { 'aria-checked': e.checked, 'aria-selected': e.selected, 'aria-expanded': e.expanded }
 
 // L'estil pot portar la seua opacitat (p. ex. desactivat): s'ha de respectar.
 function opacitatPropia(style: StyleProp<ViewStyle>): number {

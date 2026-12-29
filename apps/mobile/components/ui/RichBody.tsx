@@ -1,6 +1,6 @@
 import { View, StyleSheet } from 'react-native'
 import * as ImagePicker from 'expo-image-picker'
-import { pujaImatge } from '@/lib/upload'
+import { avançaImatge, pujaAvançada } from '@/lib/upload'
 import { colors, typography, spacing, radius } from '@/theme'
 import { Text, TextInput } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
@@ -79,7 +79,7 @@ export async function uploadBlocks(
       if (b.url) {
         out.push({ type: 'image', url: b.url })
       } else if (b.uri) {
-        out.push({ type: 'image', url: await pujaImatge('imatges', `${entityType}/${entityId}/foto`, b.uri) })
+        out.push({ type: 'image', url: await pujaAvançada('imatges', `${entityType}/${entityId}/foto`, b.uri) })
       }
     } else if (b.type === 'stat_item') {
       out.push({ type: 'stat_item', num: b.num, label: b.label, ...(b.icon ? { icon: b.icon } : {}) })
@@ -144,6 +144,7 @@ export function RichBodyEditor({
   async function addImageAfter(idx: number) {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'images', quality: 0.8 })
     if (res.canceled) return
+    avançaImatge('imatges', `editor/${uid()}/foto`, res.assets[0].uri)
     const imgBlock: RichBlock = { type: 'image', id: uid(), uri: res.assets[0].uri }
     const next = [...blocks]
     next.splice(idx + 1, 0, imgBlock)

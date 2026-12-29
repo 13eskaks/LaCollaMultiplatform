@@ -13,6 +13,8 @@ interface Props {
   label?: string
   value: Date | null
   onChange: (date: Date) => void
+  /** Camp opcional: mostra una creu per a buidar-lo */
+  onClear?: () => void
   mode?: 'date' | 'time'
   minimumDate?: Date
   maximumDate?: Date
@@ -27,7 +29,7 @@ const dos = (n: number) => String(n).padStart(2, '0')
 const dia = (a: number, m: number, d: number) => new Date(a, m, d, 12)
 const majuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-export function DatePicker({ label, value, onChange, mode = 'date', minimumDate, maximumDate, error, placeholder }: Props) {
+export function DatePicker({ label, value, onChange, onClear, mode = 'date', minimumDate, maximumDate, error, placeholder }: Props) {
   const { t } = useTranslation()
   const [obert, setObert] = useState(false)
   const esHora = mode === 'time'
@@ -39,11 +41,15 @@ export function DatePicker({ label, value, onChange, mode = 'date', minimumDate,
   return (
     <View style={styles.camp}>
       {label && <Text style={styles.label}>{label}</Text>}
+      <View>
       <Tap style={[styles.caixa, obert && styles.caixaOberta, !!error && styles.caixaError]} onPress={() => setObert(true)}
         accessibilityLabel={`${label ?? ''} ${text ?? buit}`.trim()}>
         <Text style={[styles.valor, !text && styles.buit]} numberOfLines={1}>{text ?? buit}</Text>
-        <Icon name={esHora ? 'clock' : 'calendar-dots'} size={20} color={text ? colors.primary[600] : colors.gray[500]} />
+        {!(text && onClear) && <Icon name={esHora ? 'clock' : 'calendar-dots'} size={20} color={text ? colors.primary[600] : colors.gray[500]} />}
       </Tap>
+      {/* Germana de la caixa, no filla: un botó no en pot contindre un altre */}
+      {!!text && onClear && <Tap style={styles.creu} onPress={onClear} accessibilityLabel={`${t('common.esborra')} ${label ?? ''}`.trim()}><Icon name="x" size={18} color={colors.gray[500]} /></Tap>}
+      </View>
       {error && <Text style={styles.error}>{error}</Text>}
       <Full visible={obert} onClose={() => setObert(false)} title={label?.replace(/\s*[*(].*$/, '') || buit}>
         {/* Es munta en obrir: comença sempre des del valor actual */}
@@ -152,6 +158,7 @@ const styles = StyleSheet.create({
   camp:        { gap: 6 },
   label:       { ...typography.label, color: colors.gray[700] },
   caixa:       { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing[2], borderWidth: 1.5, borderColor: colors.gray[200], borderRadius: radius.sm, backgroundColor: colors.white, paddingHorizontal: 14 },
+  creu:        { position: 'absolute', right: 0, top: 0, bottom: 0, width: 44, alignItems: 'center', justifyContent: 'center' },
   caixaOberta: { borderColor: colors.primary[600] },
   caixaError:  { borderColor: colors.danger[500] },
   valor:       { fontSize: 15, color: colors.gray[900], flex: 1 },

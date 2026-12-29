@@ -4,6 +4,8 @@ import { Modal } from '@/components/ui/Modal'
 import { useLocalSearchParams } from 'expo-router'
 import { useState, useEffect } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { diaLocal, idiomaData } from '@/lib/temps'
+import { confirma } from '@/lib/confirma'
 import { supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
 import { colors, typography, spacing, radius, surfaces } from '@/theme'
@@ -16,6 +18,12 @@ import { DatePicker } from '@/components/ui/DatePicker'
 import { Text, TextInput } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
 import { Icon } from '@/components/ui/Icon'
+
+const PERIODES = ['mensual', 'trimestral', 'semestral', 'anual'] as const
+type Periode = typeof PERIODES[number]
+const NOM_PERIODE: Record<Periode, string> = { mensual: 'Cada mes', trimestral: 'Cada 3 mesos', semestral: 'Cada 6 mesos', anual: 'Cada any' }
+const dataCurta = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(idiomaData(), { day: 'numeric', month: 'short', year: 'numeric' })
+const hui = () => { const d = new Date(); d.setHours(12, 0, 0, 0); return d }
 
 type Tab = 'Pendent' | 'Pagat' | 'Tots'
 const TABS: Tab[] = ['Pendent', 'Pagat', 'Tots']
@@ -32,8 +40,12 @@ export default function QuotesScreen() {
   // Create modal state
   const [showCreate, setShowCreate] = useState(false)
   const [membres, setMembres] = useState<any[]>([])
-  const [selUserId, setSelUserId] = useState<string | null>(null)
-  const [nouConcepte, setNouConcepte] = useState('Quota anual')
+  // null: tota la colla
+  const [triats, setTriats] = useState<string[] | null>(null)
+  const [periode, setPeriode] = useState<Periode | null>(null)
+  const [inici, setInici] = useState<Date>(hui)
+  const [periodiques, setPeriodiques] = useState<any[]>([])
+  const [nouConcepte, setNouConcepte] = useState('')
   const [nouImport, setNouImport] = useState('')
   const [nouDataLimit, setNouDataLimit] = useState<Date | null>(null)
   const [creating, setCreating] = useState(false)
@@ -42,6 +54,7 @@ export default function QuotesScreen() {
   useAlEntrar(() => { loadQuotes() }, [collaId, tab])
 
   async function loadQuotes() {
+    await supabase.rpc('genera_quotes', { p_colla: collaId })
     let q = supabase
       .from('quotes')
       .select('*, profiles(nom, cognoms, avatar_url)')
@@ -51,11 +64,13 @@ export default function QuotesScreen() {
     if (tab === 'Pendent') q = q.eq('estat', 'pendent')
     else if (tab === 'Pagat') q = q.eq('estat', 'pagat')
 
-    const [quotesRes, statsRes] = await Promise.all([
+    const [quotesRes, statsRes, periodRes] = await Promise.all([
       q,
       supabase.from('quotes').select('import, estat').eq('colla_id', collaId),
+      supabase.from('quotes_periodiques').select('*').eq('colla_id', collaId).order('propera'),
     ])
 
+    setPeriodiques(periodRes.data ?? [])
     setQuotes(quotesRes.data ?? [])
 
     const stats = statsRes.data ?? []
@@ -92,8 +107,8 @@ export default function QuotesScreen() {
       .eq('colla_id', collaId)
       .eq('estat', 'actiu')
     setMembres(data ?? [])
-    setSelUserId(null)
-    setNouConcepte('Quota anual')
+    setTriats(null); setPeriode(null); setInici(hui())
+    setNouConcepte('')
     setNouImport('')
     setNouDataLimit(null)
     setShowCreate(true)
@@ -101,22 +116,33 @@ export default function QuotesScreen() {
 
   async function handleCreate() {
     const num = parseFloat(nouImport.replace(',', '.'))
-    if (!selUserId) { Alert.alert('Error', 'Selecciona un membre'); return }
-    if (isNaN(num) || num <= 0) { Alert.alert('Error', 'Import invàlid'); return }
+    if (triats && !triats.length) { Alert.alert('Falta gent', 'Tria almenys una persona, o tota la colla'); return }
+    if (isNaN(num) || num <= 0) { Alert.alert('Import invàlid', 'Escriu una quantitat, per exemple 20'); return }
+    const concepte = nouConcepte.trim() || (periode ? `Quota ${periode}` : 'Quota')
+    if (periode && nouDataLimit && diaLocal(nouDataLimit) < diaLocal(inici)) { Alert.alert('Venciment', 'Ha de ser després del dia que comença'); return }
     setCreating(true)
-    const { error } = await supabase.from('quotes').insert({
-      colla_id: collaId,
-      user_id: selUserId,
-      concepte: nouConcepte.trim() || 'Quota anual',
-      import: num,
-      data_limit: nouDataLimit ? nouDataLimit.toISOString().slice(0, 10) : null,
-      estat: 'pendent',
-    })
+    const { error } = periode
+      ? await supabase.from('quotes_periodiques').insert({
+          colla_id: collaId, user_ids: triats, concepte, import: num, periodicitat: periode, inici: diaLocal(inici), propera: diaLocal(inici),
+          dies_termini: nouDataLimit ? Math.round((Date.parse(diaLocal(nouDataLimit)) - Date.parse(diaLocal(inici))) / 86400000) : null,
+        })
+      : await supabase.from('quotes').insert((triats ?? membres.map(m => m.user_id)).map(user_id => ({
+          colla_id: collaId, user_id, concepte, import: num, data_limit: nouDataLimit ? diaLocal(nouDataLimit) : null, estat: 'pendent',
+        })))
     setCreating(false)
     if (error) { Alert.alert('Error', error.message); return }
     setShowCreate(false)
     loadQuotes()
   }
+
+  async function atura(p: any) {
+    if (!(await confirma('Parar la quota', `«${p.concepte}» no es tornarà a demanar. Les que ja estan fetes es queden.`, 'Parar', 'Cancel·lar'))) return
+    const { error } = await supabase.from('quotes_periodiques').delete().eq('id', p.id)
+    if (error) Alert.alert('Error', error.message)
+    else loadQuotes()
+  }
+
+  const commuta = (id: string) => setTriats(t => (!t ? [id] : t.includes(id) ? t.filter(x => x !== id) : [...t, id]))
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -151,6 +177,21 @@ export default function QuotesScreen() {
         ))}
       </View>
 
+      {!loading && periodiques.length > 0 && (
+        <View style={styles.periodiques}>
+          {periodiques.map(p => (
+            <View key={p.id} style={styles.periodica}>
+              <Icon name="arrows-clockwise" size={20} color={colors.primary[600]} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.nom} numberOfLines={1}>{p.concepte} · {Number(p.import).toFixed(2)} €</Text>
+                <Text style={styles.concepte}>{NOM_PERIODE[p.periodicitat as Periode]} · pròxima {dataCurta(p.propera)}</Text>
+              </View>
+              {isComissioActiva() && <Tap onPress={() => atura(p)} style={styles.para} accessibilityLabel={`Parar ${p.concepte}`}><Icon name="trash" size={18} color={colors.gray[500]} /></Tap>}
+            </View>
+          ))}
+        </View>
+      )}
+
       {loading ? (
         <ActivityIndicator color={colors.primary[600]} style={{ marginTop: spacing[8] }} />
       ) : quotes.length === 0 ? (
@@ -166,9 +207,9 @@ export default function QuotesScreen() {
               />
               <View style={styles.info}>
                 <Text style={styles.nom}>{quota.profiles?.nom} {quota.profiles?.cognoms}</Text>
-                <Text style={styles.concepte}>{quota.concepte ?? 'Quota anual'}</Text>
+                <Text style={styles.concepte}>{quota.concepte ?? 'Quota'}{quota.periode ? ` · ${new Date(`${quota.periode}T12:00:00`).toLocaleDateString(idiomaData(), { month: 'long', year: 'numeric' })}` : ''}</Text>
                 {quota.data_limit && (
-                  <Text style={styles.dataLimit}>Venciment: {new Date(quota.data_limit).toLocaleDateString('ca-ES')}</Text>
+                  <Text style={styles.dataLimit}>Venciment: {dataCurta(quota.data_limit)}</Text>
                 )}
               </View>
               <View style={styles.right}>
@@ -199,36 +240,36 @@ export default function QuotesScreen() {
       {/* Create modal */}
       <Modal visible={showCreate} transparent animationType="slide" onRequestClose={() => setShowCreate(false)}>
         <View style={styles.overlay}>
-          <View style={styles.modal}>
+          <ScrollView style={styles.modal} contentContainerStyle={{ gap: spacing[3], paddingBottom: spacing[8] }} keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>Nova quota</Text>
 
-            <Text style={styles.fieldLabel}>Membre *</Text>
-            <ScrollView style={styles.membersList} showsVerticalScrollIndicator={false}>
-              {membres.map(m => (
-                <Tap
-                  key={m.user_id}
-                  style={[styles.memberRow, selUserId === m.user_id && styles.memberRowSel]}
-                  onPress={() => setSelUserId(m.user_id)}
-                >
-                  <Avatar
-                    name={`${m.profiles?.nom ?? ''} ${m.profiles?.cognoms ?? ''}`}
-                    uri={m.profiles?.avatar_url}
-                    size="sm"
-                  />
-                  <Text style={[styles.memberName, selUserId === m.user_id && { color: colors.primary[700], fontWeight: '700' }]}>
-                    {m.profiles?.nom} {m.profiles?.cognoms}
-                  </Text>
-                  {selUserId === m.user_id && <Icon name="check" size={16} color={colors.primary[600]} />}
-                </Tap>
-              ))}
-            </ScrollView>
+            <Text style={styles.fieldLabel}>Qui paga</Text>
+            <View style={styles.opcions}>
+              <Tap style={[styles.opcio, !triats && styles.opcioOn]} onPress={() => setTriats(null)} accessibilityRole="radio" accessibilityState={{ checked: !triats }}><Text style={[styles.opcioText, !triats && styles.opcioTextOn]}>Tota la colla</Text></Tap>
+              <Tap style={[styles.opcio, !!triats && styles.opcioOn]} onPress={() => setTriats(t => t ?? [])} accessibilityRole="radio" accessibilityState={{ checked: !!triats }}><Text style={[styles.opcioText, !!triats && styles.opcioTextOn]}>Tria persones{triats?.length ? ` (${triats.length})` : ''}</Text></Tap>
+            </View>
+            {triats && (
+              <View style={styles.membersList}>
+                {membres.map(m => {
+                  const si = triats.includes(m.user_id)
+                  return (
+                    <Tap key={m.user_id} style={[styles.memberRow, si && styles.memberRowSel]} onPress={() => commuta(m.user_id)} accessibilityRole="checkbox" accessibilityState={{ checked: si }}>
+                      <Avatar name={`${m.profiles?.nom ?? ''} ${m.profiles?.cognoms ?? ''}`} uri={m.profiles?.avatar_url} size="sm" />
+                      <Text style={[styles.memberName, si && { color: colors.primary[700], fontWeight: '700' }]}>{m.profiles?.nom} {m.profiles?.cognoms}</Text>
+                      {si && <Icon name="check" size={16} color={colors.primary[600]} />}
+                    </Tap>
+                  )
+                })}
+              </View>
+            )}
 
             <Text style={styles.fieldLabel}>Concepte</Text>
             <TextInput
               style={styles.input}
               value={nouConcepte}
               onChangeText={setNouConcepte}
-              placeholder="Quota anual"
+              placeholder="Ex: Quota de soci"
+              placeholderTextColor={colors.gray[400]}
             />
 
             <Text style={styles.fieldLabel}>Import (€) *</Text>
@@ -236,18 +277,29 @@ export default function QuotesScreen() {
               style={styles.input}
               value={nouImport}
               onChangeText={setNouImport}
-              placeholder="0.00"
+              placeholder="0,00"
+              placeholderTextColor={colors.gray[400]}
               keyboardType="decimal-pad"
             />
 
-            <Text style={styles.fieldLabel}>Venciment (opcional)</Text>
-            <DatePicker value={nouDataLimit ?? new Date()} onChange={setNouDataLimit} />
+            <Text style={styles.fieldLabel}>Es repetix?</Text>
+            <View style={styles.opcions}>
+              {[null, ...PERIODES].map(p => (
+                <Tap key={p ?? 'no'} style={[styles.opcio, periode === p && styles.opcioOn]} onPress={() => setPeriode(p)} accessibilityRole="radio" accessibilityState={{ checked: periode === p }}>
+                  <Text style={[styles.opcioText, periode === p && styles.opcioTextOn]}>{p ? NOM_PERIODE[p] : 'Una vegada'}</Text>
+                </Tap>
+              ))}
+            </View>
+
+            {periode && <DatePicker label="Comença" value={inici} onChange={setInici} minimumDate={hui()} />}
+            <DatePicker label={periode ? 'Venciment de la primera (opcional)' : 'Venciment (opcional)'} value={nouDataLimit} onChange={setNouDataLimit} onClear={() => setNouDataLimit(null)} placeholder="Sense venciment" />
+            {periode && <Text style={styles.concepte}>Es crearà una quota nova {NOM_PERIODE[periode].toLowerCase()}{triats ? '' : ', també per a qui entre després'}.</Text>}
 
             <View style={styles.modalBtns}>
               <Button label="Cancel·lar" variant="secondary" size="md" onPress={() => setShowCreate(false)} style={{ flex: 1 }} />
               <Button label="Crear" size="md" loading={creating} onPress={handleCreate} style={{ flex: 1 }} />
             </View>
-          </View>
+          </ScrollView>
         </View>
       </Modal>
     </SafeAreaView>
@@ -277,12 +329,20 @@ const styles = StyleSheet.create({
   pagarBtn:     { backgroundColor: colors.primary[600], borderRadius: radius.sm, paddingHorizontal: spacing[2], paddingVertical: 4 },
   pagarText:    { ...typography.caption, color: colors.white, fontWeight: '600' },
   deleteBtn:    { fontSize: 14, color: colors.gray[400] },
+  periodiques:  { backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.gray[200] },
+  periodica:    { flexDirection: 'row', alignItems: 'center', gap: spacing[3], minHeight: 58, paddingLeft: spacing.screenH, paddingRight: spacing[2] },
+  para:         { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  opcions:      { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
+  opcio:        { minHeight: 40, justifyContent: 'center', paddingHorizontal: spacing[3], borderRadius: radius.sm, borderWidth: 1.5, borderColor: colors.gray[200] },
+  opcioOn:      { borderColor: colors.primary[600], backgroundColor: colors.primary[50] },
+  opcioText:    { ...typography.label, color: colors.gray[700] },
+  opcioTextOn:  { color: colors.primary[700] },
   // Modal
   overlay:      { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
-  modal:        { backgroundColor: colors.white, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing[5], gap: spacing[3], maxHeight: '85%' },
+  modal:        { backgroundColor: colors.white, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing[5], maxHeight: '90%', flexGrow: 0 },
   modalTitle:   { ...typography.h2, color: colors.gray[900], textAlign: 'center' },
   fieldLabel:   { ...typography.label, color: colors.gray[600] },
-  membersList:  { maxHeight: 180, borderWidth: 1, borderColor: colors.gray[200], borderRadius: radius.sm },
+  membersList:  { overflow: 'hidden', borderWidth: 1, borderColor: colors.gray[200], borderRadius: radius.sm },
   memberRow:    { flexDirection: 'row', alignItems: 'center', gap: spacing[3], padding: spacing[3], borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
   memberRowSel: { backgroundColor: colors.primary[50] },
   memberName:   { ...typography.body, color: colors.gray[800], flex: 1 },

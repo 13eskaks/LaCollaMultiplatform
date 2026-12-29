@@ -30,9 +30,10 @@ interface Props {
   placeholder?: string
   error?: string
   collaId?: string
+  onEsborra?: () => void
 }
 
-export function LocationInput({ label, value, onChangeText, onSelect, placeholder, error, collaId }: Props) {
+export function LocationInput({ label, value, onChangeText, onSelect, placeholder, error, collaId, onEsborra }: Props) {
   const [collaLlocs, setCollaLlocs] = useState<any[]>([])
   const [focused, setFocused] = useState(false)
   const [suggestions, setSuggestions] = useState<NominatimResult[]>([])
@@ -113,6 +114,11 @@ export function LocationInput({ label, value, onChangeText, onSelect, placeholde
         {searching && (
           <ActivityIndicator size="small" color={colors.primary[600]} style={{ marginRight: spacing[2] }} />
         )}
+        {!!value && (
+          <Tap style={styles.creu} onPress={() => { handleChange(''); onEsborra?.() }} accessibilityLabel="Lleva el lloc">
+            <Icon name="x" size={18} color={colors.gray[500]} />
+          </Tap>
+        )}
       </View>
       {!!error && <Text style={styles.errorText}>{error}</Text>}
 
@@ -164,6 +170,7 @@ const styles = StyleSheet.create({
   inputRow:       { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.gray[200], borderRadius: radius.sm, backgroundColor: colors.white },
   inputRowError:  { borderColor: '#ef4444' },
   input:          { flex: 1, paddingHorizontal: spacing[3], paddingVertical: spacing[3], ...typography.body, color: colors.gray[900] },
+  creu:           { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   errorText:      { ...typography.caption, color: '#ef4444' },
   dropdown:       { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.gray[200], borderRadius: radius.sm, marginTop: 2 },
   sectionHeader:  { ...typography.caption, color: colors.gray[400], fontWeight: '700', paddingHorizontal: spacing[3], paddingTop: spacing[2], paddingBottom: spacing[1], backgroundColor: colors.gray[50] },

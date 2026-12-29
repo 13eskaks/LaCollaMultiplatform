@@ -11,6 +11,7 @@ interface ScreenHeaderProps {
   title: string
   subtitle?: string
   onBack?: () => void
+  onTitlePress?: () => void
   /** `x` per a pantalles que s'obrin damunt; `arrow-left` per a la resta */
   backIcon?: IconName
   rightAction?: { label: string; icon?: IconName; onPress: () => void }
@@ -18,15 +19,15 @@ interface ScreenHeaderProps {
   style?: StyleProp<ViewStyle>
 }
 
-export function ScreenHeader({ title, subtitle, onBack, backIcon = 'arrow-left', rightAction, right, style }: ScreenHeaderProps) {
+export function ScreenHeader({ title, subtitle, onBack, onTitlePress, backIcon = 'arrow-left', rightAction, right, style }: ScreenHeaderProps) {
   const torna = useTorna()
   return (
     <View style={[styles.header, style]}>
       <IconButton icon={backIcon} onPress={onBack ?? torna} label={backIcon === 'x' ? 'Tancar' : 'Tornar'} color={colors.gray[900]} style={styles.back} />
-      <View style={styles.titols}>
+      <Tap style={styles.titols} disabled={!onTitlePress} activeOpacity={onTitlePress ? 0.6 : 1} onPress={onTitlePress}>
         <Text style={styles.title} numberOfLines={1} accessibilityRole="header">{title}</Text>
         {subtitle ? <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text> : null}
-      </View>
+      </Tap>
       {right ?? (rightAction && (
         <Tap onPress={rightAction.onPress} hitSlop={8} style={styles.accio}>
           {rightAction.icon && <Icon name={rightAction.icon} size={18} color={colors.primary[600]} />}

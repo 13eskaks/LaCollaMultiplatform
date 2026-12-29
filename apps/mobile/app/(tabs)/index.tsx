@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import * as Haptics from 'expo-haptics'
 import { isComissio } from '@lacolla/shared'
-import { useAlEntrar } from '@/lib/dades'
+import { avisaCanvi, useAlEntrar } from '@/lib/dades'
 import { useEnfocada } from '@/lib/useEnfocada'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { diaLocal, hora, idiomaData, tempsRelatiu } from '@/lib/temps'
@@ -70,6 +70,8 @@ function balancTricount(despeses: any[], liquidacions: any[], jo: string) {
 async function carregaInici(collaId: string, comissio: boolean): Promise<Dades | null> {
   const { data: { user } } = await getUsuari()
   if (!user) return null
+  // Les quotes periòdiques que ja toquen es creen ací; quasi sempre no n'hi ha cap
+  supabase.rpc('genera_quotes', { p_colla: collaId }).then(({ data }) => { if (data) avisaCanvi() })
   const ara = new Date().toISOString()
   const avui = new Date(); avui.setHours(0, 0, 0, 0)
   const dilluns = new Date(avui); dilluns.setDate(dilluns.getDate() - ((dilluns.getDay() + 6) % 7))

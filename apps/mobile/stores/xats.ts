@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { DadesEnquesta } from '@/components/xats/Enquesta'
 import { pla } from '@/components/ui/emojis.data'
 import { supabase } from '@/lib/supabase'
 import { useDataCache } from '@/stores/dataCache'
@@ -52,6 +53,7 @@ export interface Missatge {
   autor_avatar: string | null
   text: string
   image_url: string | null
+  enquesta?: DadesEnquesta | null
   resposta_id: string | null
   resposta_autor: string | null
   resposta_text: string | null

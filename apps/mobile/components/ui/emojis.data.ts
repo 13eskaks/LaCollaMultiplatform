@@ -73,13 +73,12 @@ export const EMOJIS: Emoji[] = [
 
 export const PER_CODI: Record<string, Emoji> = Object.fromEntries(EMOJIS.map(x => [x.codi, x]))
 
-/** Emojis del sistema que casen amb la festa, per grups */
-export const DEL_SISTEMA: { icona: string; llista: string[] }[] = [
-  { icona: '🎉', llista: '🎉 🎊 🥳 🎈 🎆 🎇 🧨 🔥 💥 ✨ 🌟 🕺 💃 🪩 🎭 🎪 🎡 🎠 👑 🏆 🥇 🎁 🪅 🏮 🕯️ 💣 📣'.split(' ') },
-  { icona: '🍻', llista: '🍻 🍺 🍷 🥂 🍾 🥃 🍹 🍸 🧉 🥤 🧃 ☕ 🧊 🥘 🍚 🍤 🦐 🦑 🐙 🐚 🥓 🍖 🍗 🥩 🌭 🥪 🥖 🧀 🥔 🍟 🥙 🍕 🫒 🥜 🌽 🍅 🥕 🧄 🌶️ 🍋 🍊 🍉 🍇 🍈 🍩 🍫 🍦 🍰 🎂 🍪 🍮'.split(' ') },
-  { icona: '🎶', llista: '🎶 🎵 🥁 🎺 🎷 🎸 🪗 🎻 🪘 🎤 🎧 🔊 📸 🎬 🃏 🎲 🎯 🎮 ⚽ 🏀 🎾 🏓 🏸 🥎 🚴 🏊 🏕️ ⛺ 🏖️ 🌊 🌅 🌙 🌞 ⛱️ 🚌 🚗 🛵 ✈️ 🗺️'.split(' ') },
-  { icona: '😂', llista: '😂 🤣 😅 😊 😍 😘 😎 🤩 😋 🤪 😜 🥴 🥵 🥶 😴 🤯 😱 😭 😤 😡 🤢 🤮 🤡 👻 💀 🙈 👏 🙌 🤝 💪 👍 👎 🤙 🤘 ✌️ 🤞 👌 🫶 🙏 👀 🍑 ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💯 ✅ ❌ ❓ ❗'.split(' ') },
-  { icona: '🐂', llista: '🐂 🐃 🦇 🐓 🐔 🐷 🐑 🐴 🐕 🐈 🦆 🐸 🐝 🌾 🌴 🌳 🌵 🌹 🌻 🌸 🌿 🍀 🏰 ⛪ 🏠 🛖 🚜 🧹 🧺 🪑 🔨 🪣 🧯 🔑 💰 🧾 📅 📌 🚩'.split(' ') },
+/** Emojis del teclat que casen amb la festa */
+export const FESTA = [
+  ...'🎉 🎊 🥳 🎈 🎆 🎇 🧨 🔥 💥 ✨ 🌟 🕺 💃 🪩 🎭 🎪 🎡 🎠 👑 🏆 🥇 🎁 🪅 🏮 🕯️ 💣 📣'.split(' '),
+  ...'🍻 🍺 🍷 🥂 🍾 🥃 🍹 🍸 🧉 🥤 🧃 ☕ 🧊 🥘 🍚 🍤 🦐 🦑 🐙 🐚 🥓 🍖 🍗 🥩 🌭 🥪 🥖 🧀 🥔 🍟 🥙 🍕 🫒 🥜 🌽 🍅 🥕 🧄 🌶️ 🍋 🍊 🍉 🍇 🍈 🍩 🍫 🍦 🍰 🎂 🍪 🍮'.split(' '),
+  ...'🎶 🎵 🥁 🎺 🎷 🎸 🪗 🎻 🪘 🎤 🎧 🔊 📸 🎬 🃏 🎲 🎯 🎮 ⚽ 🏀 🎾 🏓 🏸 🥎 🚴 🏊 🏕️ ⛺ 🏖️ 🌊 🌅 🌙 🌞 ⛱️ 🚌 🚗 🛵 ✈️ 🗺️'.split(' '),
+  ...'🐂 🐃 🦇 🐓 🐔 🐷 🐑 🐴 🐕 🐈 🦆 🐸 🐝 🌾 🌴 🌳 🌵 🌹 🌻 🌸 🌿 🍀 🏰 ⛪ 🏠 🛖 🚜 🧹 🧺 🪑 🔨 🪣 🧯 🔑 💰 🧾 📅 📌 🚩'.split(' '),
 ]
 
 const CODI = /:([a-z]+):/g

@@ -84,6 +84,8 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
   const [horaSortida, setHoraSortida] = useState<Date | null>(null)
   const [saving, setSaving] = useState(false)
   const [garage, setGarage] = useState<{ id: string; model: string | null; color: string; places_totals: number }[]>([])
+  // Cotxe del garatge triat: ja porta places, color i model. null: se n'escriu un altre
+  const [delGaratge, setDelGaratge] = useState<string | null>(null)
   const [carMembers, setCarMembers] = useState<{ user_id: string; nom: string }[]>([])
   const [selectedConductorId, setSelectedConductorId] = useState<string>('self')
 
@@ -122,7 +124,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
     if (!userId) return
     setModel(''); setCarColor(COLORS_COTXE[0]); setPlaces(3); setPuntTrobada('')
     setPuntTrobadaLat(null); setPuntTrobadaLng(null)
-    setNomConductor(''); setHoraSortida(null)
+    setNomConductor(''); setHoraSortida(null); setDelGaratge(null)
     // If user is already a passenger or conductor, default to external conductor
     setSelectedConductorId(myPassengerCarId || myDriverCarId ? 'extern' : 'self')
     setShowModal(true)
@@ -133,11 +135,17 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
         : { data: [] },
     ])
     setGarage(garageRes.data ?? [])
+    if (!myPassengerCarId && !myDriverCarId) triaGaratge(garageRes.data?.[0])
     setCarMembers(
       ((membresRes.data ?? []) as any[])
         .filter(m => m.user_id !== userId)
         .map(m => ({ user_id: m.user_id, nom: m.profiles?.nom ?? '?' }))
     )
+  }
+
+  function triaGaratge(car?: { id: string; model: string | null; color: string; places_totals: number }) {
+    setDelGaratge(car?.id ?? null)
+    setModel(car?.model ?? ''); setCarColor(car?.color ?? COLORS_COTXE[0]); setPlaces(car?.places_totals ?? 3)
   }
 
   const myPassengerCarId = cotxes.find(c => c.event_cotxe_passatgers?.some(p => p.user_id === userId))?.id
@@ -519,15 +527,16 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
                 <Text style={styles.fieldLabel}>Des del garatge</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing[2] }}>
                   {garage.map(car => (
-                    <Tap
-                      key={car.id}
-                      style={[styles.garageChip, { borderColor: car.color }]}
-                      onPress={() => { setModel(car.model ?? ''); setCarColor(car.color); setPlaces(car.places_totals) }}
-                    >
-                      <Cotxe color={car.color} places={car.places_totals} width={46} />
-                      <Text style={styles.garageChipText}>{car.model || 'Cotxe'} · {car.places_totals}p</Text>
+                    <Tap key={car.id} style={[styles.garageChip, delGaratge === car.id && styles.garageChipOn]} onPress={() => triaGaratge(car)} accessibilityRole="radio" accessibilityState={{ checked: delGaratge === car.id }}>
+                      <Cotxe color={car.color} places={car.places_totals} width={64} />
+                      <Text style={styles.garageChipText}>{car.model || 'Cotxe'}</Text>
+                      <Text style={styles.cardMeta}>{car.places_totals} places</Text>
                     </Tap>
                   ))}
+                  <Tap style={[styles.garageChip, !delGaratge && styles.garageChipOn]} onPress={() => triaGaratge()} accessibilityRole="radio" accessibilityState={{ checked: !delGaratge }}>
+                    <View style={{ height: 33, justifyContent: 'center' }}><Icon name="plus" size={24} color={colors.primary[600]} /></View>
+                    <Text style={styles.garageChipText}>Un altre</Text>
+                  </Tap>
                 </ScrollView>
               </View>
             )}
@@ -563,6 +572,8 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
                 )}
               </View>
 
+              {!delGaratge && (
+              <>
               <View>
                 <Text style={styles.fieldLabel}>Places per a passatgers</Text>
                 <View style={styles.placesRow}>
@@ -583,15 +594,6 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
                 <TriaColorCotxe color={carColor} places={places} onChange={setCarColor} />
               </View>
 
-              <LocationInput
-                label="Punt de trobada (opcional)"
-                value={puntTrobada}
-                onChangeText={t => { setPuntTrobada(t); setPuntTrobadaLat(null); setPuntTrobadaLng(null) }}
-                onSelect={(loc: LocVal) => { setPuntTrobada(loc.nom); setPuntTrobadaLat(loc.lat); setPuntTrobadaLng(loc.lng) }}
-                placeholder="Busca o escriu el punt de trobada..."
-                collaId={collaId}
-              />
-
               <View style={styles.inputWrap}>
                 <Text style={styles.fieldLabel}>Model del cotxe (opcional)</Text>
                 <TextInput
@@ -602,8 +604,19 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
                   placeholderTextColor={colors.gray[400]}
                 />
               </View>
+              </>
+              )}
 
-              <DatePicker label="Hora de sortida (opcional)" value={horaSortida} onChange={setHoraSortida} mode="time" />
+              <LocationInput
+                label="Punt de trobada (opcional)"
+                value={puntTrobada}
+                onChangeText={t => { setPuntTrobada(t); setPuntTrobadaLat(null); setPuntTrobadaLng(null) }}
+                onSelect={(loc: LocVal) => { setPuntTrobada(loc.nom); setPuntTrobadaLat(loc.lat); setPuntTrobadaLng(loc.lng) }}
+                placeholder="Busca o escriu el punt de trobada..."
+                collaId={collaId}
+              />
+
+              <DatePicker label="Hora de sortida (opcional)" value={horaSortida} onChange={setHoraSortida} onClear={() => setHoraSortida(null)} mode="time" />
 
               <View style={styles.modalBtns}>
                 <Button label="Cancel·lar" variant="secondary" size="md" onPress={() => setShowModal(false)} style={{ flex: 1 }} />
@@ -761,7 +774,8 @@ const styles = StyleSheet.create({
   conductorChipText:      { ...typography.bodySm, color: colors.gray[600], fontWeight: '600' },
   conductorChipTextOn:    { color: colors.primary[700] },
   conductorChipTextDisabled: { color: colors.gray[400] },
-  garageChip:     { flexDirection: 'row', alignItems: 'center', gap: spacing[1], borderWidth: 1.5, borderRadius: radius.xs, paddingHorizontal: spacing[3], paddingVertical: 6 },
+  garageChip:    { alignItems: 'center', gap: 2, minWidth: 96, paddingHorizontal: spacing[3], paddingVertical: spacing[2], borderRadius: radius.sm, borderWidth: 1.5, borderColor: colors.gray[200] },
+  garageChipOn:  { borderColor: colors.primary[600], backgroundColor: colors.primary[50] },
   garageChipDot:  { width: 10, height: 10, borderRadius: 5 },
   garageChipText: { ...typography.bodySm, color: colors.gray[700], fontWeight: '600' },
   inputWrap:      { gap: spacing[1] },
