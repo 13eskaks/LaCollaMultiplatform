@@ -11,19 +11,13 @@ import { useCollaStore } from '@/stores/colla'
 import { isComissio } from '@lacolla/shared'
 import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
+import { deRol, ROLS } from '@/lib/rols'
 import { Badge } from '@/components/ui/Badge'
 import { Text, TextInput } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
 import { Icon } from '@/components/ui/Icon'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 
-const ROL_CONFIG: Record<string, { label: string; variant: any }> = {
-  president:  { label: 'President', variant: 'premium' },
-  secretari:  { label: 'Secretari', variant: 'primary' },
-  tresorer:   { label: 'Tresorer', variant: 'success' },
-  junta:      { label: 'Junta', variant: 'default' },
-  membre:     { label: 'Membre', variant: 'default' },
-}
 
 const TABS = ['Tots', 'Junta', 'Nous'] as const
 type Tab = typeof TABS[number]
@@ -38,7 +32,7 @@ export default function MembresScreen() {
   const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState<Tab>((tabParam as Tab) ?? 'Tots')
   const [query, setQuery] = useState('')
-  const [rolModal, setRolModal] = useState<{ id: string; nom: string } | null>(null)
+  const [rolModal, setRolModal] = useState<{ id: string; rol: string; nom: string } | null>(null)
   const [kickModal, setKickModal] = useState<{ id: string; nom: string } | null>(null)
   const [kickMotiu, setKickMotiu] = useState('')
   const [kickando, setKickando] = useState(false)
@@ -214,12 +208,12 @@ export default function MembresScreen() {
                   <Tap
                     key={m.id}
                     style={styles.juntaCard}
-                    onPress={amComissio ? () => setRolModal({ id: m.id, nom: `${m.profiles?.nom ?? ''}` }) : undefined}
+                    onPress={amComissio ? () => setRolModal({ id: m.id, rol: m.rol, nom: `${m.profiles?.nom ?? ''}` }) : undefined}
                     activeOpacity={amComissio ? 0.7 : 1}
                   >
                     <Avatar name={`${m.profiles?.nom ?? ''} ${m.profiles?.cognoms ?? ''}`} uri={m.profiles?.avatar_url} size="xl" />
                     <Text style={styles.juntaNom} numberOfLines={1}>{m.profiles?.nom}</Text>
-                    <Badge label={t(`membres.rol.${m.rol}`, { defaultValue: m.rol })} variant={ROL_CONFIG[m.rol]?.variant ?? 'default'} size="sm" />
+                    <Badge label={t(`membres.rol.${m.rol}`, { defaultValue: m.rol })} variant={deRol(m.rol).variant} icon={deRol(m.rol).icona} size="sm" />
                     {amComissio && <Text style={styles.juntaEditHint}>···</Text>}
                   </Tap>
                 ))}
@@ -237,11 +231,12 @@ export default function MembresScreen() {
                 <Text style={styles.membreMeta}>{t('perfil.memberSince', { year: new Date(m.data_ingres).getFullYear() })}</Text>
               </View>
               {amComissio ? (
-                <Tap onPress={() => setRolModal({ id: m.id, nom: `${m.profiles?.nom ?? ''}` })} style={styles.rolBtn}>
+                <Tap onPress={() => setRolModal({ id: m.id, rol: m.rol, nom: `${m.profiles?.nom ?? ''}` })} style={styles.rolBtn}>
+                  <Icon name={deRol(m.rol).icona} size={16} color={colors.gray[600]} />
                   <Text style={styles.rolBtnText}>{t(`membres.rol.${m.rol}`, { defaultValue: m.rol })}</Text>
                 </Tap>
               ) : (
-                isComissio(m.rol) && <Badge label={t(`membres.rol.${m.rol}`, { defaultValue: m.rol })} variant={ROL_CONFIG[m.rol]?.variant ?? 'default'} size="sm" />
+                isComissio(m.rol) && <Badge label={t(`membres.rol.${m.rol}`, { defaultValue: m.rol })} variant={deRol(m.rol).variant} icon={deRol(m.rol).icona} size="sm" />
               )}
             </View>
           ))}
@@ -255,9 +250,14 @@ export default function MembresScreen() {
         <Tap style={styles.modalOverlay} activeOpacity={1} onPress={() => setRolModal(null)}>
           <View style={styles.modalSheet}>
             <Text style={styles.modalTitle}>{rolModal?.nom}</Text>
-            {Object.keys(ROL_CONFIG).map(rol => (
-              <Tap key={rol} style={styles.modalOption} onPress={() => canviarRol(rolModal!.id, rol)}>
-                <Text style={styles.modalOptionText}>{t(`membres.rol.${rol}`, { defaultValue: rol })}</Text>
+            {ROLS.map(rol => (
+              <Tap key={rol} style={styles.modalOption} onPress={() => canviarRol(rolModal!.id, rol)} accessibilityState={{ selected: rolModal?.rol === rol }}>
+                <View style={styles.rolIcona}><Icon name={deRol(rol).icona} size={22} color={colors.primary[600]} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.modalOptionText}>{t(`membres.rol.${rol}`, { defaultValue: rol })}</Text>
+                  <Text style={styles.membreMeta}>{t(`membres.rol.${rol}.sub`)}</Text>
+                </View>
+                {rolModal?.rol === rol && <Icon name="check" size={20} color={colors.primary[600]} />}
               </Tap>
             ))}
             <View style={styles.modalDivider} />
@@ -265,6 +265,7 @@ export default function MembresScreen() {
               style={styles.modalOption}
               onPress={() => openKick({ id: rolModal!.id, nom: rolModal!.nom })}
             >
+              <View style={styles.rolIcona}><Icon name="user-minus" size={22} color={colors.danger[500]} /></View>
               <Text style={styles.modalExpulsarText}>{t('membres.kick.title')}...</Text>
             </Tap>
             <Tap style={styles.modalCancel} onPress={() => setRolModal(null)}>
@@ -338,14 +339,15 @@ const styles = StyleSheet.create({
   rebutjarBtn: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.gray[200], justifyContent: 'center', alignItems: 'center' },
   rebutjarText:{ color: colors.gray[600], fontWeight: '700' },
   emptyText:   { ...typography.body, color: colors.gray[400], textAlign: 'center', paddingVertical: spacing[6] },
-  rolBtn:      { backgroundColor: colors.gray[100], borderRadius: radius.sm, paddingHorizontal: spacing[2], paddingVertical: 4 },
+  rolBtn:      { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 36, backgroundColor: colors.gray[100], borderRadius: radius.sm, paddingHorizontal: spacing[2], paddingVertical: 4 },
   rolBtnText:  { ...typography.caption, color: colors.gray[600], fontWeight: '600' },
 
   // Modals
   modalOverlay:      { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
   modalSheet:        { backgroundColor: colors.white, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing[6], gap: spacing[2] },
   modalTitle:        { ...typography.h3, color: colors.gray[900], marginBottom: spacing[2] },
-  modalOption:       { paddingVertical: spacing[3], borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
+  rolIcona:          { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.gray[50], alignItems: 'center', justifyContent: 'center' },
+  modalOption:       { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingVertical: spacing[2], borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
   modalOptionText:   { ...typography.body, color: colors.gray[800] },
   modalDivider:      { height: 1, backgroundColor: colors.gray[200], marginVertical: spacing[1] },
   modalExpulsarText: { ...typography.body, color: colors.danger[500] },

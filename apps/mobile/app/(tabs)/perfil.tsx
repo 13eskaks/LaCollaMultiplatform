@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import { confirma } from '@/lib/confirma'
+import { deRol } from '@/lib/rols'
 import { useInstala } from '@/lib/instala'
 import { useAuthStore } from '@/stores/auth'
 import { useCollaStore } from '@/stores/colla'
@@ -70,7 +71,7 @@ export default function PerfilScreen() {
         {collaActiva && (
           <View style={styles.colla}>
             <Text style={styles.collaNom} numberOfLines={1}>{collaActiva.nom}</Text>
-            {membershipActiva && <Badge label={t(`rol.${membershipActiva.rol}`, { defaultValue: membershipActiva.rol })} variant="premium" size="sm" />}
+            {membershipActiva && <Badge label={t(`rol.${membershipActiva.rol}`, { defaultValue: membershipActiva.rol })} variant="premium" icon={deRol(membershipActiva.rol).icona} size="sm" />}
           </View>
         )}
         <Sanefa llavor={nomSencer || 'LaColla'} mida={22} />

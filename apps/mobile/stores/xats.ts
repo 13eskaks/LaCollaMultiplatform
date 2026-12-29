@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { IconName } from '@/components/ui/Icon'
+import { pla } from '@/components/ui/emojis.data'
 import { supabase } from '@/lib/supabase'
 import { useDataCache } from '@/stores/dataCache'
 
@@ -9,7 +9,8 @@ export interface Grup {
   colla_nom: string
   nom: string
   descripcio: string | null
-  icona: IconName
+  /** Icona, `:emoji:` de la casa o adreça d'una foto. Vegeu ImatgeGrup. */
+  icona: string
   visibilitat: 'colla' | 'public'
   soc_membre: boolean
   membres: number
@@ -27,7 +28,7 @@ export interface Xat {
   colla_id: string
   grup_id: string | null
   grup_nom: string | null
-  grup_icona: IconName | null
+  grup_icona: string | null
   event_id: string | null
   event_inici: string | null
   es_general: boolean
@@ -108,5 +109,5 @@ export const totalNoLlegits = (s: XatsState) =>
 export function resum(x: { ultim_text: string | null; ultim_autor: string | null; ultim_at: string | null }, foto: string, buit: string) {
   if (!x.ultim_at) return buit
   if (x.ultim_text === null) return buit
-  return `${x.ultim_autor}: ${x.ultim_text || foto}`
+  return `${x.ultim_autor}: ${x.ultim_text ? pla(x.ultim_text) : foto}`
 }

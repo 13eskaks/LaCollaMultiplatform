@@ -10,6 +10,7 @@ import { pujaImatge } from '@/lib/upload'
 import { MODULS } from '@/lib/moduls'
 import { useDataCache } from '@/stores/dataCache'
 import { colors, typography, spacing, radius, surfaces } from '@/theme'
+import { BotoExemple } from '@/components/PrimersPassos'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -382,6 +383,7 @@ export default function CollaSettingsScreen() {
 
           <Button label={t('settings.save')} size="lg" loading={saving} onPress={handleSaveGeneral} />
           <View style={{ height: spacing[8] }} />
+          <View style={{ marginTop: spacing[4] }}><BotoExemple collaId={collaId!} /></View>
         </ScrollView>
       )}
 

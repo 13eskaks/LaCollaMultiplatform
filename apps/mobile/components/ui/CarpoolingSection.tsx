@@ -5,6 +5,8 @@ import { supabase } from '@/lib/supabase'
 import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
+import { Badge } from '@/components/ui/Badge'
+import { COLORS_COTXE, Cotxe, TriaColorCotxe } from '@/components/ui/Cotxe'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { LocationInput } from '@/components/ui/LocationInput'
 import type { LocVal } from '@/components/ui/LocationInput'
@@ -13,7 +15,6 @@ import { Tap } from '@/components/ui/Tap'
 import { Icon } from '@/components/ui/Icon'
 import { IconText } from '@/components/ui/IconText'
 
-const CAR_PALETTE = ['#3b82f6', '#ef4444', '#22c55e', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#f97316']
 
 type Passatger = {
   id: string
@@ -76,7 +77,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
   const [nomConductor, setNomConductor] = useState('')
   const [places, setPlaces] = useState(3)
   const [model, setModel] = useState('')
-  const [carColor, setCarColor] = useState(CAR_PALETTE[0])
+  const [carColor, setCarColor] = useState(COLORS_COTXE[0])
   const [puntTrobada, setPuntTrobada] = useState('')
   const [puntTrobadaLat, setPuntTrobadaLat] = useState<number | null>(null)
   const [puntTrobadaLng, setPuntTrobadaLng] = useState<number | null>(null)
@@ -119,7 +120,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
 
   async function openModal() {
     if (!userId) return
-    setModel(''); setCarColor(CAR_PALETTE[0]); setPlaces(3); setPuntTrobada('')
+    setModel(''); setCarColor(COLORS_COTXE[0]); setPlaces(3); setPuntTrobada('')
     setPuntTrobadaLat(null); setPuntTrobadaLng(null)
     setNomConductor(''); setHoraSortida(null)
     // If user is already a passenger or conductor, default to external conductor
@@ -306,7 +307,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
       ) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {cotxes.map((c, idx) => {
-            const col     = c.color ?? CAR_PALETTE[idx % CAR_PALETTE.length]
+            const col     = c.color ?? COLORS_COTXE[idx % COLORS_COTXE.length]
             const pass    = c.event_cotxe_passatgers ?? []
             const lliures = c.places_totals - pass.length
             const isMine  = canManageCar(c, userId)
@@ -317,22 +318,18 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
               <Tap
                 key={c.id}
                 activeOpacity={0.85}
-                style={[styles.card, { borderTopColor: col, borderTopWidth: 5 }]}
+                style={styles.card}
                 onPress={() => setSelectedCotxe(c)}
               >
                 {/* Top row */}
-                <View style={styles.cardTop}>
-                  <Icon name="car-profile" size={28} color={colors.gray[600]} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.carModel}>{c.model || 'Cotxe'}</Text>
-                    {c.hora_sortida && <IconText icon="clock" style={styles.cardMeta}>{c.hora_sortida.slice(0, 5)}</IconText>}
-                    {c.punt_trobada && <IconText icon="map-pin" style={styles.cardMeta} numberOfLines={1}>{c.punt_trobada}</IconText>}
-                  </View>
-                  {isMine && (
-                    <View style={[styles.myBadge, { backgroundColor: col }]}>
-                      <Text style={styles.myBadgeText}>Conduïxes tu</Text>
-                    </View>
-                  )}
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                  <Cotxe color={col} places={c.places_totals} width={92} />
+                  {isMine && <Badge label="El teu" icon="steering-wheel" variant="primary" size="sm" />}
+                </View>
+                <View>
+                  <Text style={styles.carModel} numberOfLines={1}>{c.model || 'Cotxe'}</Text>
+                  {c.hora_sortida && <IconText icon="clock" style={styles.cardMeta}>{c.hora_sortida.slice(0, 5)}</IconText>}
+                  {c.punt_trobada && <IconText icon="map-pin" style={styles.cardMeta} numberOfLines={1}>{c.punt_trobada}</IconText>}
                 </View>
 
                 {/* Conductor */}
@@ -393,7 +390,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
           <View style={styles.detailSheet}>
             {selectedCotxe && (() => {
               const c   = selectedCotxe
-              const col = c.color ?? CAR_PALETTE[0]
+              const col = c.color ?? COLORS_COTXE[0]
               const pass = c.event_cotxe_passatgers ?? []
               const lliures = c.places_totals - pass.length
               const isMine  = canManageCar(c, userId)
@@ -403,7 +400,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
               return (
                 <>
                   <View style={[styles.detailHeader, { borderTopColor: col, borderTopWidth: 5 }]}>
-                    <Icon name="car-profile" size={32} color={colors.gray[600]} />
+                    <Cotxe color={col} places={c.places_totals} width={104} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.detailTitle}>{c.model || 'Cotxe'}</Text>
                       <Text style={styles.detailConductor}>{conductorDisplayName(c)} · conductor/a</Text>
@@ -527,7 +524,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
                       style={[styles.garageChip, { borderColor: car.color }]}
                       onPress={() => { setModel(car.model ?? ''); setCarColor(car.color); setPlaces(car.places_totals) }}
                     >
-                      <View style={[styles.garageChipDot, { backgroundColor: car.color }]} />
+                      <Cotxe color={car.color} places={car.places_totals} width={46} />
                       <Text style={styles.garageChipText}>{car.model || 'Cotxe'} · {car.places_totals}p</Text>
                     </Tap>
                   ))}
@@ -583,15 +580,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
 
               <View>
                 <Text style={styles.fieldLabel}>Color del cotxe</Text>
-                <View style={styles.colorRow}>
-                  {CAR_PALETTE.map(col => (
-                    <Tap
-                      key={col}
-                      style={[styles.colorDot, { backgroundColor: col }, carColor === col && styles.colorDotOn]}
-                      onPress={() => setCarColor(col)}
-                    />
-                  ))}
-                </View>
+                <TriaColorCotxe color={carColor} places={places} onChange={setCarColor} />
               </View>
 
               <LocationInput

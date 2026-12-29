@@ -11,9 +11,9 @@ import { Text, TextInput } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
 import { Icon } from '@/components/ui/Icon'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
+import { COLORS_COTXE, Cotxe, TriaColorCotxe } from '@/components/ui/Cotxe'
 import { EmptyState } from '@/components/ui/EmptyState'
 
-const CAR_PALETTE = ['#3b82f6', '#ef4444', '#22c55e', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#f97316']
 
 type GarageEntry = {
   id: string
@@ -29,7 +29,7 @@ export default function GaratgeScreen() {
 
   const [showModal, setShowModal] = useState(false)
   const [model, setModel] = useState('')
-  const [color, setColor] = useState(CAR_PALETTE[0])
+  const [color, setColor] = useState(COLORS_COTXE[0])
   const [places, setPlaces] = useState(3)
   const [saving, setSaving] = useState(false)
 
@@ -48,7 +48,7 @@ export default function GaratgeScreen() {
 
   function openAdd() {
     setModel('')
-    setColor(CAR_PALETTE[0])
+    setColor(COLORS_COTXE[0])
     setPlaces(3)
     setShowModal(true)
   }
@@ -94,7 +94,8 @@ export default function GaratgeScreen() {
           <EmptyState icon="car-profile" title="Cap cotxe desat" subtitle="Desa els teus cotxes per a afegir-los de pressa als events" actionLabel="Afegir cotxe" onAction={openAdd} />
         ) : (
           cars.map(car => (
-            <View key={car.id} style={[styles.card, { borderLeftColor: car.color, borderLeftWidth: 5 }]}>
+            <View key={car.id} style={styles.card}>
+              <Cotxe color={car.color} places={car.places_totals} width={112} />
               <View style={styles.cardInfo}>
                 <Text style={styles.carModel}>{car.model || 'Cotxe sense nom'}</Text>
                 <Text style={styles.carMeta}>{car.places_totals} places</Text>
@@ -136,11 +137,7 @@ export default function GaratgeScreen() {
 
             <View>
               <Text style={styles.fieldLabel}>Color</Text>
-              <View style={styles.row}>
-                {CAR_PALETTE.map(col => (
-                  <Tap key={col} style={[styles.colorDot, { backgroundColor: col }, color === col && styles.colorDotOn]} onPress={() => setColor(col)} />
-                ))}
-              </View>
+              <TriaColorCotxe color={color} places={places} onChange={setColor} />
             </View>
 
             <View style={styles.btns}>
@@ -168,7 +165,7 @@ const styles = StyleSheet.create({
   emptyTitle:   { ...typography.h3, color: colors.gray[600] },
   emptySub:     { ...typography.bodySm, color: colors.gray[400], textAlign: 'center' },
 
-  card:         { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], flexDirection: 'row', alignItems: 'center', ...surfaces.card },
+  card:         { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], flexDirection: 'row', alignItems: 'center', gap: spacing[4], ...surfaces.card },
   cardInfo:     { flex: 1, gap: 4 },
   carModel:     { ...typography.body, color: colors.gray[900], fontWeight: '600' },
   carMeta:      { ...typography.bodySm, color: colors.gray[500] },
@@ -185,7 +182,5 @@ const styles = StyleSheet.create({
   placeBtnOn:   { backgroundColor: colors.primary[600] },
   placeBtnTxt:  { fontSize: 18, fontWeight: '700', color: colors.gray[600] },
   placeBtnTxtOn:{ color: colors.white },
-  colorDot:     { width: 32, height: 32, borderRadius: 16 },
-  colorDotOn:   { borderWidth: 3, borderColor: colors.gray[800] },
   btns:         { flexDirection: 'row', gap: spacing[2], marginTop: spacing[2] },
 })

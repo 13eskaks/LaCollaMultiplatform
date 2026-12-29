@@ -15,6 +15,7 @@ import { useCollaStore } from '@/stores/colla'
 import { useDataCache } from '@/stores/dataCache'
 import { useXats, type Grup } from '@/stores/xats'
 import { colors, radius, spacing, surfaces, typography } from '@/theme'
+import { PrimersPassos } from '@/components/PrimersPassos'
 import { Avatar } from '@/components/ui/Avatar'
 import { Comptador } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -23,11 +24,12 @@ import { EventDateBox } from '@/components/ui/EventDateBox'
 import { Icon, type IconName } from '@/components/ui/Icon'
 import { IconText } from '@/components/ui/IconText'
 import { Image } from '@/components/ui/Image'
-import { Enrajolat, Rajola, Sanefa } from '@/components/ui/Rajola'
+import { Enrajolat, Sanefa } from '@/components/ui/Rajola'
 import { SectionHeader } from '@/components/ui/SectionHeader'
 import { SkeletonLlista } from '@/components/ui/Skeleton'
 import { Tap } from '@/components/ui/Tap'
 import { Text } from '@/components/ui/Text'
+import { ImatgeGrup } from '@/components/ui/ImatgeGrup'
 
 interface Dades {
   events: any[]
@@ -204,6 +206,7 @@ export default function IniciScreen() {
 
         {!dades ? <SkeletonLlista /> : (
           <View style={styles.cos}>
+            {collaId && <PrimersPassos key={collaId} collaId={collaId} comissio={comissio} />}
             {pendents.length > 0 && (
               <View style={styles.pendents}>
                 {pendents.map((p, i) => (
@@ -301,7 +304,7 @@ export default function IniciScreen() {
 function GrupRajola({ g, onPress }: { g: Grup; onPress: () => void }) {
   return (
     <Tap style={styles.grup} onPress={onPress}>
-      <Rajola llavor={g.nom} icona={g.icona} size={76} />
+      <ImatgeGrup nom={g.nom} icona={g.icona} size={76} />
       {g.no_llegits > 0 && <View style={styles.grupAvis}><Comptador n={g.no_llegits} /></View>}
       <Text style={styles.grupNom} numberOfLines={2}>{g.nom}</Text>
     </Tap>

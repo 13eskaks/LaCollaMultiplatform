@@ -52,6 +52,7 @@ export interface Colla {
   any_fundacio: number | null
   avatar_url: string | null
   portada_url: string | null
+  landing_blocks?: unknown
   web: string | null
   instagram: string | null
   facebook: string | null

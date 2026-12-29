@@ -11,11 +11,11 @@ import { FilaGrup, FilaXat } from '@/components/xats/FilaXat'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Fab } from '@/components/ui/Fab'
 import { Icon } from '@/components/ui/Icon'
-import { Rajola } from '@/components/ui/Rajola'
 import { Segments } from '@/components/ui/Segments'
 import { SkeletonLlista } from '@/components/ui/Skeleton'
 import { Tap } from '@/components/ui/Tap'
 import { Text } from '@/components/ui/Text'
+import { ImatgeGrup } from '@/components/ui/ImatgeGrup'
 
 type Pestanya = 'meus' | 'descobrix' | 'forum'
 type Element = { tipus: 'grup'; grup: Grup } | { tipus: 'xat'; xat: Xat } | { tipus: 'fitxa'; grup: Grup }
@@ -86,7 +86,7 @@ function Fitxa({ grup, meua, onPress }: { grup: Grup; meua: boolean; onPress: ()
   const { t } = useTranslation()
   return (
     <Tap style={styles.fitxa} onPress={onPress}>
-      <Rajola llavor={grup.nom} icona={grup.icona} size={72} />
+      <ImatgeGrup nom={grup.nom} icona={grup.icona} size={72} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.fitxaNom}>{grup.nom}</Text>
         {grup.descripcio ? <Text style={styles.fitxaDesc} numberOfLines={2}>{grup.descripcio}</Text> : null}

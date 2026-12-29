@@ -96,24 +96,26 @@ interface RajolaProps {
   size?: number
   /** Icona al medalló central */
   icona?: IconName
+  /** Dibuix al medalló en lloc d'una icona */
+  dins?: React.ReactNode
   style?: StyleProp<ViewStyle>
 }
 
-export const Rajola = memo(function Rajola({ llavor, size = 48, icona, style }: RajolaProps) {
+export const Rajola = memo(function Rajola({ llavor, size = 48, icona, dins, style }: RajolaProps) {
   const { e } = disseny(llavor)
-  const medallo = size * 0.62
+  const medallo = size * (dins ? 0.72 : 0.62)
   return (
     <View style={[{ width: size, height: size, borderRadius: Math.max(3, size * 0.07) }, styles.rajola, style]}>
       <Svg width="100%" height="100%" viewBox="0 0 100 100">
-        <Dibuix llavor={llavor} sensCentre={!!icona} />
+        <Dibuix llavor={llavor} sensCentre={!!(icona || dins)} />
       </Svg>
-      {icona && (
+      {(icona || dins) && (
         <View style={[StyleSheet.absoluteFill, styles.centre]}>
           <View style={[styles.centre, {
-            width: medallo, height: medallo, borderRadius: medallo / 2, backgroundColor: e.centre,
-            borderWidth: Math.max(1.5, size * 0.035), borderColor: e.fons === e.centre ? e.accent : e.fons,
+            width: medallo, height: medallo, borderRadius: medallo / 2, backgroundColor: dins ? colors.white : e.centre,
+            borderWidth: Math.max(1.5, size * 0.035), borderColor: dins ? e.accent : e.fons === e.centre ? e.accent : e.fons,
           }]}>
-            <Icon name={icona} size={medallo * 0.58} color={colors.white} />
+            {dins ?? <Icon name={icona!} size={medallo * 0.58} color={colors.white} />}
           </View>
         </View>
       )}

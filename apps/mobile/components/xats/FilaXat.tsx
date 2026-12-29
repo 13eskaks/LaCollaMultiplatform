@@ -7,9 +7,9 @@ import { resum, type Grup, type Xat } from '@/stores/xats'
 import { Comptador } from '@/components/ui/Badge'
 import { EventDateBox } from '@/components/ui/EventDateBox'
 import { Icon } from '@/components/ui/Icon'
-import { Rajola } from '@/components/ui/Rajola'
 import { Tap } from '@/components/ui/Tap'
 import { Text } from '@/components/ui/Text'
+import { ImatgeGrup } from '@/components/ui/ImatgeGrup'
 
 function Fila({ esquerra, titol, marca, linia, at, avisos, apagat, onPress }: {
   esquerra: React.ReactNode; titol: string; marca?: React.ReactNode; linia: string
@@ -40,7 +40,7 @@ export const FilaGrup = memo(function FilaGrup({ grup, onPress }: { grup: Grup; 
   const text = resum(grup, t('xats.foto'), grup.descripcio || t('xats.senseMissatges'))
   return (
     <Fila
-      esquerra={<Rajola llavor={grup.nom} icona={grup.icona} size={54} />}
+      esquerra={<ImatgeGrup nom={grup.nom} icona={grup.icona} size={54} />}
       titol={grup.nom}
       marca={grup.visibilitat === 'public' ? <Icon name="globe" size={15} color={colors.gray[400]} /> : null}
       linia={grup.ultim_xat ? `${grup.ultim_xat} · ${text}` : text}

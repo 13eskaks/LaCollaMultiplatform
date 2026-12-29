@@ -17,9 +17,9 @@ import type { LocVal } from '@/components/ui/LocationInput'
 import { RichBodyEditor, uploadBlocks, blocksFromSaved, makeTextBlock } from '@/components/ui/RichBody'
 import type { RichBlock, SavedBlock } from '@/components/ui/RichBody'
 import { Text } from '@/components/ui/Text'
+import { ImatgeGrup } from '@/components/ui/ImatgeGrup'
 import { Tap } from '@/components/ui/Tap'
 import { Icon } from '@/components/ui/Icon'
-import { Rajola } from '@/components/ui/Rajola'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 
 
@@ -176,7 +176,7 @@ export default function CreateEventScreen() {
                 const triat = (g?.id ?? null) === grupId
                 return (
                   <Tap key={g?.id ?? 'cap'} style={[styles.grup, triat && styles.grupTriat]} onPress={() => setGrupId(g?.id ?? null)} accessibilityState={{ selected: triat }}>
-                    {g ? <Rajola llavor={g.nom} icona={g.icona} size={28} /> : <Icon name="users-three" size={22} color={colors.primary[600]} />}
+                    {g ? <ImatgeGrup nom={g.nom} icona={g.icona} size={28} /> : <Icon name="users-three" size={22} color={colors.primary[600]} />}
                     <Text style={styles.grupText}>{g?.nom ?? t('event.grup.colla')}</Text>
                   </Tap>
                 )

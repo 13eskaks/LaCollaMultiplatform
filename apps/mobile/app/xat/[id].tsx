@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Alert, AppState, FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
@@ -18,6 +18,8 @@ import { useXats, type Missatge, type Xat } from '@/stores/xats'
 import { colors, radius, spacing, typography } from '@/theme'
 import { Avatar, colorDe } from '@/components/ui/Avatar'
 import { Button, IconButton } from '@/components/ui/Button'
+import { PanellEmojis, TextAmbEmojis } from '@/components/ui/Emoji'
+import { pla, trossos } from '@/components/ui/emojis.data'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Full } from '@/components/ui/Full'
 import { Icon } from '@/components/ui/Icon'
@@ -57,6 +59,8 @@ export default function XatScreen() {
   const [triat, setTriat] = useState<Missatge | null>(null)
   const [menu, setMenu] = useState<'menu' | 'nom' | null>(null)
   const [nouTitol, setNouTitol] = useState('')
+  const [emojis, setEmojis] = useState(false)
+  const seleccio = useRef<number | null>(null)
   const [pujant, setPujant] = useState(false)
   const carregantMes = useRef(false)
   const camp = useRef<any>(null)
@@ -149,7 +153,15 @@ export default function XatScreen() {
     if (!net || !jo) return
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
     envia(esborrany({ text: net }))
-    setText(''); setResposta(null)
+    setText(''); setResposta(null); seleccio.current = null
+  }
+
+  function posaEmoji(e: string) {
+    const cursor: number | null = Platform.OS === 'web' ? camp.current?.selectionStart ?? null : seleccio.current
+    const on = Math.min(cursor ?? text.length, text.length)
+    seleccio.current = on + e.length
+    setText(text.slice(0, on) + e + text.slice(on))
+    if (Platform.OS === 'web') requestAnimationFrame(() => camp.current?.setSelectionRange(on + e.length, on + e.length))
   }
 
   async function enviaFoto() {
@@ -281,23 +293,30 @@ export default function XatScreen() {
           <View style={styles.responent}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.citaAutor, { color: colorDe(resposta.autor_nom) }]}>{resposta.autor_nom}</Text>
-              <Text style={styles.citaText} numberOfLines={1}>{resposta.text || t('xats.foto')}</Text>
+              <Text style={styles.citaText} numberOfLines={1}>{resposta.text ? pla(resposta.text) : t('xats.foto')}</Text>
             </View>
             <IconButton icon="x" size={18} label={t('common.cancel')} onPress={() => setResposta(null)} />
           </View>
         )}
-        <View style={[styles.redacta, { paddingBottom: Math.max(insets.bottom, spacing[2]) }]}>
+        {trossos(text).some(x => typeof x !== 'string') && (
+          // Al camp de text només hi caben lletres: ací es veu com quedarà
+          <View style={styles.previa}><TextAmbEmojis style={styles.text}>{text}</TextAmbEmojis></View>
+        )}
+        <View style={[styles.redacta, { paddingBottom: emojis ? spacing[2] : Math.max(insets.bottom, spacing[2]) }]}>
           {pujant ? <ActivityIndicator color={colors.primary[600]} style={styles.boto} /> : <IconButton icon="camera" label={t('xat.foto')} color={colors.primary[600]} style={styles.boto} onPress={enviaFoto} />}
-          <TextInput ref={camp} style={styles.camp} value={text} onChangeText={setText} multiline maxLength={4000}
+          <IconButton icon="smiley" label={t('emoji.obri')} color={emojis ? colors.gold[700] : colors.primary[600]} style={[styles.boto, { marginLeft: -spacing[2] }]}
+            onPress={() => { if (!emojis) Keyboard.dismiss(); setEmojis(!emojis) }} />
+          <TextInput ref={camp} onFocus={() => { if (Platform.OS !== 'web') setEmojis(false) }} onSelectionChange={e => { seleccio.current = e.nativeEvent.selection.start }} style={styles.camp} value={text} onChangeText={setText} multiline maxLength={4000}
             placeholder={t('xat.escriu')} placeholderTextColor={colors.gray[400]} accessibilityLabel={t('xat.escriu')} />
           <IconButton icon="paper-plane-right" label={t('xat.envia')} color={colors.white} fons={colors.primary[600]} style={styles.boto} disabled={!text.trim()} onPress={enviaText} />
         </View>
+        {emojis && <PanellEmojis onTria={posaEmoji} style={{ marginBottom: insets.bottom }} />}
       </KeyboardAvoidingView>
 
       <Full visible={!!triat} onClose={() => setTriat(null)} title={triat?.autor_nom ?? ''}>
         <View style={{ marginHorizontal: -spacing[4] }}>
           <ListItem icon="arrow-bend-up-left" title={t('forum.reply')} chevron={false} onPress={() => { setResposta(triat); setTriat(null); setTimeout(() => camp.current?.focus(), 250) }} />
-          {!!triat?.text && <ListItem icon="copy" title={t('xat.copia')} chevron={false} onPress={() => { Clipboard.setStringAsync(triat.text); setTriat(null) }} />}
+          {!!triat?.text && <ListItem icon="copy" title={t('xat.copia')} chevron={false} onPress={() => { Clipboard.setStringAsync(pla(triat.text)); setTriat(null) }} />}
           {triat && (triat.user_id === jo || xat?.puc_moderar) && <ListItem icon="trash" danger title={t('common.delete')} chevron={false} onPress={() => eliminaMissatge(triat)} />}
         </View>
       </Full>
@@ -340,14 +359,14 @@ const Bafarada = memo(function Bafarada({ m, meu, dia, primer, ultim, onPress }:
           {!m.eliminat && m.resposta_autor && (
             <View style={[styles.cita, { borderLeftColor: meu ? colors.gold[300] : colorDe(m.resposta_autor), backgroundColor: meu ? colors.primary[700] : colors.gray[50] }]}>
               <Text style={[styles.citaAutor, { color: meu ? colors.gold[300] : colorDe(m.resposta_autor) }]}>{m.resposta_autor}</Text>
-              <Text style={[styles.citaText, { color: suau }]} numberOfLines={2}>{m.resposta_text || t('xats.foto')}</Text>
+              <Text style={[styles.citaText, { color: suau }]} numberOfLines={2}>{m.resposta_text ? pla(m.resposta_text) : t('xats.foto')}</Text>
             </View>
           )}
           {!m.eliminat && m.image_url && <Image source={{ uri: m.image_url }} style={styles.foto} accessibilityLabel={t('xats.foto')} />}
           <View style={styles.cosText}>
             {m.eliminat
               ? <Text style={styles.eliminatText}>{t('xat.eliminat')}</Text>
-              : m.text ? <Text selectable={false} style={[styles.text, { color: tinta }]}>{m.text}</Text> : null}
+              : m.text ? <TextAmbEmojis selectable={false} style={[styles.text, { color: tinta }]}>{m.text}</TextAmbEmojis> : null}
             <View style={styles.peu}>
               {m.estat === 'enviant' && <Icon name="clock" size={13} color={suau} />}
               <Text style={[styles.hora, { color: m.eliminat ? colors.gray[500] : suau }]}>{hora(m.created_at)}</Text>
@@ -393,6 +412,7 @@ const styles = StyleSheet.create({
   seguir:     { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: spacing.screenH, paddingVertical: spacing[3], backgroundColor: colors.primary[50] },
   seguirText: { ...typography.bodySm, color: colors.gray[700], flex: 1 },
   responent:  { flexDirection: 'row', alignItems: 'center', paddingLeft: spacing[4], paddingRight: spacing[2], paddingVertical: spacing[1], borderTopWidth: 1, borderTopColor: colors.gray[200], backgroundColor: colors.white },
+  previa:     { paddingHorizontal: spacing[4], paddingVertical: spacing[2], borderTopWidth: 1, borderTopColor: colors.gray[200], backgroundColor: colors.primary[50], maxHeight: 120, overflow: 'hidden' },
   redacta:    { flexDirection: 'row', alignItems: 'flex-end', gap: spacing[2], paddingHorizontal: spacing[3], paddingTop: spacing[2], borderTopWidth: 1, borderTopColor: colors.gray[200], backgroundColor: colors.white },
   camp:       { flex: 1, fontSize: 16, color: colors.gray[900], minHeight: 44, maxHeight: 130, borderRadius: radius.sm, backgroundColor: colors.gray[50], paddingHorizontal: 14, paddingTop: 11, paddingBottom: 11 },
   boto:       { width: 44, height: 44 },

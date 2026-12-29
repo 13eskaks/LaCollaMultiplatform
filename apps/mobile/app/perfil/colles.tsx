@@ -5,6 +5,7 @@ import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
 import { colors, typography, spacing, radius } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
+import { deRol } from '@/lib/rols'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Text } from '@/components/ui/Text'
@@ -64,7 +65,7 @@ export default function CollesScreen() {
                     {isActive && <Badge label="Activa" variant="primary" size="sm" />}
                   </View>
                   {colla.localitat && <IconText icon="map-pin" style={styles.collaMeta}>{colla.localitat}</IconText>}
-                  <Badge label={rol} variant={rol === 'president' ? 'premium' : 'default'} size="sm" />
+                  <Badge label={rol} icon={deRol(rol).icona} variant={deRol(rol).variant} size="sm" />
                 </View>
               </Tap>
 

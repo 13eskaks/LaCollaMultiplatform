@@ -18,7 +18,9 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { Icon } from '@/components/ui/Icon'
 import { IconText } from '@/components/ui/IconText'
 import { Image } from '@/components/ui/Image'
-import { Enrajolat } from '@/components/ui/Rajola'
+import { Emoji } from '@/components/ui/Emoji'
+import { Enrajolat, Rajola } from '@/components/ui/Rajola'
+import { RichBodyView, type SavedBlock } from '@/components/ui/RichBody'
 import { SectionHeader } from '@/components/ui/SectionHeader'
 import { Tap } from '@/components/ui/Tap'
 import { Text } from '@/components/ui/Text'
@@ -56,6 +58,7 @@ export default function CollaScreen() {
   if (!collaActiva) return <View style={[styles.pantalla, { paddingTop: insets.top }]}><EmptyState icon="users-three" title={t('colla.tab.noGroup')} subtitle={t('colla.tab.noGroup.sub')} /></View>
 
   const moduls = MODULS.filter(m => (!dades?.actius || dades.actius.includes(m.key)) && (comissio || !dades?.comissio.includes(m.key)))
+  const portada = (Array.isArray(collaActiva.landing_blocks) ? collaActiva.landing_blocks as SavedBlock[] : []).filter(b => b.type !== 'divider' && b.type !== 'stats' && b.type !== 'kpi')
   const xifres = [
     { n: dades?.membres, text: t('colla.tab.members') },
     { n: dades?.events, text: t('colla.tab.events') },
@@ -96,6 +99,24 @@ export default function CollaScreen() {
         </View>
 
         <View style={styles.cos}>
+          {portada.length > 0 || collaActiva.descripcio ? (
+            <View style={styles.landing}>
+              {portada.length > 0 ? <RichBodyView blocks={portada.slice(0, 3)} /> : <Text style={styles.lema}>{collaActiva.descripcio}</Text>}
+              <Tap style={styles.veure} onPress={() => router.push(`/colla/${id}/landing` as any)}>
+                <Text style={styles.veureText}>{t('colla.publica.veure')}</Text>
+                <Icon name="caret-right" size={15} color={colors.primary[600]} />
+              </Tap>
+            </View>
+          ) : comissio ? (
+            <Tap style={[styles.landing, styles.landingBuida]} onPress={() => router.push(`/colla/${id}/landing-editor` as any)}>
+              <Rajola llavor={collaActiva.nom} size={64} dins={<Emoji codi="barraca" size={32} />} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.lemaTitol}>{t('colla.portada.buida')}</Text>
+                <Text style={styles.xifraText}>{t('colla.portada.buida.sub')}</Text>
+              </View>
+              <Icon name="caret-right" size={16} color={colors.gray[400]} />
+            </Tap>
+          ) : null}
           <SectionHeader title={t('colla.tab.modules')} />
           <View style={styles.graella}>
             {moduls.map(m => (
@@ -132,6 +153,12 @@ const styles = StyleSheet.create({
   xifraN:      { fontFamily: fonts.titol, fontSize: 28, lineHeight: 34, color: colors.primary[600] },
   xifraText:   { ...typography.bodySm, color: colors.gray[500] },
   cos:         { padding: spacing.screenH, paddingTop: spacing[6], paddingBottom: spacing[10] },
+  landing:     { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], gap: spacing[3], marginBottom: spacing[6], ...surfaces.card },
+  landingBuida: { flexDirection: 'row', alignItems: 'center', gap: spacing[4] },
+  lema:        { ...typography.bodyLg, color: colors.gray[700] },
+  lemaTitol:   { ...typography.h3, color: colors.gray[900] },
+  veure:       { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32 },
+  veureText:   { ...typography.label, color: colors.primary[600] },
   graella:     { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: 1, borderLeftWidth: 1, borderColor: colors.gray[200], borderRadius: radius.xs, overflow: 'hidden' },
   // Rajoles juntes amb junta fina: 3 per filera
   modul:       { width: '33.333%', aspectRatio: 1, backgroundColor: colors.white, justifyContent: 'center', alignItems: 'center', gap: spacing[2], borderRightWidth: 1, borderBottomWidth: 1, borderColor: colors.gray[200], padding: 4 },

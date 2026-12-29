@@ -4,14 +4,19 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useTorna } from '@/lib/enrere'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
+import * as ImagePicker from 'expo-image-picker'
 import { supabase } from '@/lib/supabase'
+import { pujaImatge } from '@/lib/upload'
+import { useAuthStore } from '@/stores/auth'
 import { useCollaStore } from '@/stores/colla'
 import { useXats } from '@/stores/xats'
 import { colors, radius, spacing, typography } from '@/theme'
 import { Button } from '@/components/ui/Button'
 import { Icon, type IconName } from '@/components/ui/Icon'
 import { Input } from '@/components/ui/Input'
-import { Rajola } from '@/components/ui/Rajola'
+import { PanellEmojis } from '@/components/ui/Emoji'
+import { esEmoji, esFoto, ImatgeGrup } from '@/components/ui/ImatgeGrup'
+import { Segments } from '@/components/ui/Segments'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { Tap } from '@/components/ui/Tap'
 import { Text } from '@/components/ui/Text'
@@ -34,7 +39,10 @@ export default function GrupFormScreen() {
   const colla = useCollaStore(s => s.collaActiva)
   const [nom, setNom] = useState('')
   const [descripcio, setDescripcio] = useState('')
-  const [icona, setIcona] = useState<IconName>('chats-circle')
+  const [icona, setIcona] = useState('chats-circle')
+  const [tipus, setTipus] = useState<'emoji' | 'icona' | 'foto'>('emoji')
+  const jo = useAuthStore(s => s.session?.user.id)
+  const [foto, setFoto] = useState<{ uri: string; mime?: string } | null>(null)
   const [publica, setPublica] = useState(false)
   const [tots, setTots] = useState(true)
   const [desant, setDesant] = useState(false)
@@ -44,18 +52,30 @@ export default function GrupFormScreen() {
     if (!grupId) return
     supabase.from('grups').select('*').eq('id', grupId).maybeSingle().then(({ data }) => {
       if (!data) return
-      setNom(data.nom); setDescripcio(data.descripcio ?? ''); setIcona(data.icona); setPublica(data.visibilitat === 'public')
+      setNom(data.nom); setDescripcio(data.descripcio ?? ''); setIcona(data.icona); setTipus(esFoto(data.icona) ? 'foto' : esEmoji(data.icona) ? 'emoji' : 'icona'); setPublica(data.visibilitat === 'public')
     })
   }, [grupId])
+
+  async function triaFoto() {
+    const tria = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 })
+    if (!tria.canceled) setFoto({ uri: tria.assets[0].uri, mime: tria.assets[0].mimeType })
+  }
+  const posa = (nova: string) => { setIcona(nova); setFoto(null) }
+  const mostra = foto?.uri ?? icona
 
   async function desa() {
     if (!nom.trim()) { setError(t('grup.error.nom')); return }
     if (!grupId && !colla) return
     setDesant(true)
     const visibilitat = publica ? 'public' : 'colla'
+    let imatge = icona
+    if (foto) {
+      try { imatge = await pujaImatge('avatars', `${jo}/grup`, foto.uri, foto.mime) }
+      catch (e: any) { setDesant(false); Alert.alert(t('common.error'), e.message); return }
+    }
     const res = grupId
-      ? await supabase.from('grups').update({ nom: nom.trim(), descripcio: descripcio.trim() || null, icona, visibilitat }).eq('id', grupId)
-      : await supabase.rpc('crear_grup', { p_colla: colla!.id, p_nom: nom, p_descripcio: descripcio, p_icona: icona, p_visibilitat: visibilitat, p_afegir_tots: tots })
+      ? await supabase.from('grups').update({ nom: nom.trim(), descripcio: descripcio.trim() || null, icona: imatge, visibilitat }).eq('id', grupId)
+      : await supabase.rpc('crear_grup', { p_colla: colla!.id, p_nom: nom, p_descripcio: descripcio, p_icona: imatge, p_visibilitat: visibilitat, p_afegir_tots: tots })
     setDesant(false)
     if (res.error) { Alert.alert(t('common.error'), res.error.message); return }
     useXats.getState().carrega(colla?.id ?? null)
@@ -69,8 +89,8 @@ export default function GrupFormScreen() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
           <View style={styles.mostra}>
-            <Rajola llavor={nom.trim() || 'LaColla'} icona={icona} size={120} />
-            <Text style={styles.mostraText}>{t('grup.rajola')}</Text>
+            <ImatgeGrup nom={nom.trim() || 'LaColla'} icona={mostra} size={120} />
+            {!esFoto(mostra) && <Text style={styles.mostraText}>{t('grup.rajola')}</Text>}
           </View>
 
           <Input label={t('grup.nom')} value={nom} maxLength={60} placeholder={t('grup.nom.ph')} error={error} onChangeText={v => { setNom(v); setError('') }} />
@@ -78,7 +98,7 @@ export default function GrupFormScreen() {
           {!grupId && (
             <View style={styles.idees}>
               {IDEES.map(i => (
-                <Tap key={i.clau} style={styles.idea} onPress={() => { setNom(t(`grup.idea.${i.clau}`)); setIcona(i.icona); setError('') }}>
+                <Tap key={i.clau} style={styles.idea} onPress={() => { setNom(t(`grup.idea.${i.clau}`)); posa(i.icona); setTipus('icona'); setError('') }}>
                   <Icon name={i.icona} size={17} color={colors.primary[600]} />
                   <Text style={styles.ideaText}>{t(`grup.idea.${i.clau}`)}</Text>
                 </Tap>
@@ -88,15 +108,24 @@ export default function GrupFormScreen() {
 
           <Input label={t('grup.descripcio')} value={descripcio} onChangeText={setDescripcio} maxLength={400} multiline placeholder={t('grup.descripcio.ph')} />
 
-          <View style={{ gap: spacing[2] }}>
-            <Text style={styles.etiqueta}>{t('grup.icona')}</Text>
-            <View style={styles.icones}>
-              {ICONES.map(i => (
-                <Tap key={i} style={[styles.icona, i === icona && styles.iconaActiva]} onPress={() => setIcona(i)} accessibilityLabel={i} accessibilityState={{ selected: i === icona }}>
-                  <Icon name={i} size={25} color={i === icona ? colors.white : colors.gray[600]} />
-                </Tap>
-              ))}
-            </View>
+          <View style={{ gap: spacing[3] }}>
+            <Text style={styles.etiqueta}>{t('grup.imatge')}</Text>
+            <Segments<'emoji' | 'icona' | 'foto'> style={{ paddingHorizontal: 0 }} valor={tipus} onChange={v => setTipus(v)}
+              opcions={[{ key: 'emoji', label: 'Emoji' }, { key: 'icona', label: t('grup.icona') }, { key: 'foto', label: t('grup.foto') }]} />
+            {tipus === 'emoji' && <PanellEmojis nomesPropis triat={foto ? undefined : icona} onTria={posa} />}
+            {tipus === 'icona' && (
+              <View style={styles.icones}>
+                {ICONES.map(i => {
+                  const triada = !foto && i === icona
+                  return (
+                    <Tap key={i} style={[styles.icona, triada && styles.iconaActiva]} onPress={() => posa(i)} accessibilityLabel={i} accessibilityState={{ selected: triada }}>
+                      <Icon name={i} size={25} color={triada ? colors.white : colors.gray[600]} />
+                    </Tap>
+                  )
+                })}
+              </View>
+            )}
+            {tipus === 'foto' && <Button variant="secondary" icon="camera" label={t(esFoto(mostra) ? 'grup.foto.canvia' : 'grup.foto.tria')} onPress={triaFoto} />}
           </View>
 
           <View style={{ gap: spacing[2] }}>

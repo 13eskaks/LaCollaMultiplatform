@@ -19,15 +19,17 @@ import { Badge } from '@/components/ui/Badge'
 import { Button, IconButton } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Full } from '@/components/ui/Full'
+import { Icon } from '@/components/ui/Icon'
 import { IconText } from '@/components/ui/IconText'
 import { Input } from '@/components/ui/Input'
 import { ListItem } from '@/components/ui/ListItem'
-import { Rajola, Sanefa } from '@/components/ui/Rajola'
+import { Sanefa } from '@/components/ui/Rajola'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { useTorna } from '@/lib/enrere'
 import { SkeletonLlista } from '@/components/ui/Skeleton'
 import { Tap } from '@/components/ui/Tap'
 import { Text } from '@/components/ui/Text'
+import { ImatgeGrup } from '@/components/ui/ImatgeGrup'
 
 interface Membre { user_id: string; nom: string; avatar_url: string | null; rol: 'admin' | 'membre' }
 interface Dades { xats: Xat[]; membres: Membre[] }
@@ -134,7 +136,10 @@ export default function GrupScreen() {
             {grup.soc_membre && <IconButton icon="dots-three" label={t('common.more')} color={colors.white} size={28} onPress={() => setFull('menu')} />}
           </View>
           <View style={styles.identitat}>
-            <Rajola llavor={grup.nom} icona={grup.icona} size={92} />
+            <Tap disabled={!socAdmin} accessibilityLabel={t('grup.imatge')} onPress={() => router.push({ pathname: '/grup/create', params: { grupId: id } } as any)}>
+              <ImatgeGrup nom={grup.nom} icona={grup.icona} size={92} />
+              {socAdmin && <View style={styles.canvia}><Icon name="camera" size={16} color={colors.primary[600]} /></View>}
+            </Tap>
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={styles.nom} accessibilityRole="header">{grup.nom}</Text>
               <IconText icon={grup.visibilitat === 'public' ? 'globe' : 'lock-simple'} style={styles.visibilitat}>
@@ -214,6 +219,7 @@ const styles = StyleSheet.create({
   cap:         { backgroundColor: colors.primary[600], paddingHorizontal: spacing.screenH, paddingBottom: spacing[5] },
   barra:       { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: -10, marginBottom: spacing[3] },
   identitat:   { flexDirection: 'row', alignItems: 'center', gap: spacing[4] },
+  canvia:      { position: 'absolute', right: -7, bottom: -7, width: 30, height: 30, borderRadius: 15, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.gray[200] },
   nom:         { ...typography.display, color: colors.white },
   visibilitat: { ...typography.bodySm, color: colors.primary[100] },
   descripcio:  { ...typography.body, color: colors.primary[50], marginTop: spacing[4] },

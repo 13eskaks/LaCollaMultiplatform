@@ -12,7 +12,7 @@ const storage = Platform.OS === 'web' ? AsyncStorage : {
 }
 
 // Qualsevol escriptura avisa les pantalles obertes. Els xats tenen el seu propi canal.
-const LECTURA = /\/rpc\/(llista_|get_|marca_llegit)|\/xat_missatges/
+const LECTURA = /\/rpc\/(llista_|get_|marca_llegit|primers_passos)|\/xat_missatges/
 const demana: typeof fetch = async (url, opcions) => {
   const res = await fetch(url, opcions)
   const metode = opcions?.method ?? 'GET'
