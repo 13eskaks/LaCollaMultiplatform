@@ -9,6 +9,7 @@
     "ios": "expo run:ios",
     "build:preview": "eas build --profile preview",
     "build:production": "eas build --profile production",
+    "publica-web": "bash scripts/publica-web.sh",
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
