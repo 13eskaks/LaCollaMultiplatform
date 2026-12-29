@@ -76,6 +76,7 @@ supabase db push
 O manualment des del SQL Editor de Supabase:
 executa tots els fitxers de `supabase/migrations/` en ordre numèric. Si la base ja existia,
 només cal executar els nous: `038_grups_i_xats.sql` i després `039_seguretat_i_columnes.sql`
+i `040_tanca_taules_obertes.sql`
 (es poden repetir sense perill).
 
 Per a comprovar permisos i xats en una base local de proves:

@@ -22,9 +22,9 @@ config.server.rewriteRequestUrl = (url) => {
   return originalRewriteUrl ? originalRewriteUrl(url) : url;
 };
 
-// Force react to always resolve from mobile (React 19), not root (React 18)
+// React i react-dom, sempre els de l'app (19) i no els de l'arrel del monorepo (18)
 config.resolver.resolveRequest = (context, moduleName, platform) => {
-  if (moduleName === 'react' || moduleName.startsWith('react/')) {
+  if (/^react(-dom)?(\/|$)/.test(moduleName)) {
     try {
       const filePath = require.resolve(moduleName);
       return { filePath, type: 'sourceFile' };
