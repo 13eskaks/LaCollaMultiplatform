@@ -1,6 +1,8 @@
-import { View, ScrollView, StyleSheet, ActivityIndicator, Alert, Modal } from 'react-native'
-import { useLocalSearchParams, useFocusEffect } from 'expo-router'
-import { useState, useCallback } from 'react'
+import { View, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native'
+import { useAlEntrar } from '@/lib/dades'
+import { Modal } from '@/components/ui/Modal'
+import { useLocalSearchParams } from 'expo-router'
+import { useState, useEffect } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
@@ -36,10 +38,10 @@ export default function QuotesScreen() {
   const [nouDataLimit, setNouDataLimit] = useState<Date | null>(null)
   const [creating, setCreating] = useState(false)
 
-  useFocusEffect(useCallback(() => { loadQuotes() }, [collaId, tab]))
+  useEffect(() => { setLoading(true) }, [tab])
+  useAlEntrar(() => { loadQuotes() }, [collaId, tab])
 
   async function loadQuotes() {
-    setLoading(true)
     let q = supabase
       .from('quotes')
       .select('*, profiles(nom, cognoms, avatar_url)')
@@ -195,7 +197,7 @@ export default function QuotesScreen() {
       )}
 
       {/* Create modal */}
-      <Modal visible={showCreate} transparent animationType="slide">
+      <Modal visible={showCreate} transparent animationType="slide" onRequestClose={() => setShowCreate(false)}>
         <View style={styles.overlay}>
           <View style={styles.modal}>
             <Text style={styles.modalTitle}>Nova quota</Text>

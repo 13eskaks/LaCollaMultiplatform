@@ -1,6 +1,7 @@
 import { View, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native'
-import { useLocalSearchParams, useFocusEffect, useRouter } from 'expo-router'
-import { useState, useCallback } from 'react'
+import { useAlEntrar } from '@/lib/dades'
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useState } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
@@ -25,10 +26,9 @@ export default function ConnexionsScreen() {
   const [searchResults, setSearchResults] = useState<any[]>([])
   const [searching, setSearching] = useState(false)
 
-  useFocusEffect(useCallback(() => { loadConnexions() }, [collaId]))
+  useAlEntrar(() => { loadConnexions() }, [collaId])
 
   async function loadConnexions() {
-    setLoading(true)
     const [acceptadesRes, pendentsRes] = await Promise.all([
       supabase
         .from('colla_connexions')

@@ -1,6 +1,7 @@
 import { View, ScrollView, StyleSheet, ActivityIndicator, Linking, Alert } from 'react-native'
-import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router'
-import { useState, useCallback } from 'react'
+import { useAlEntrar } from '@/lib/dades'
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useState } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { formatHora } from '@lacolla/shared'
@@ -19,7 +20,7 @@ import { Tap } from '@/components/ui/Tap'
 import { Image } from '@/components/ui/Image'
 import { Icon } from '@/components/ui/Icon'
 import { Comptador } from '@/components/ui/Badge'
-import { useTorna } from '@/components/ui/ScreenHeader'
+import { useTorna } from '@/lib/enrere'
 import { resum, type Xat } from '@/stores/xats'
 
 export default function EventScreen() {
@@ -38,7 +39,7 @@ export default function EventScreen() {
   const [xat, setXat] = useState<Xat | null>(null)
   const torna = useTorna()
 
-  useFocusEffect(useCallback(() => { loadEvent() }, [id]))
+  useAlEntrar(() => { loadEvent() }, [id])
 
   async function loadEvent() {
     const { data: { user } } = await getUsuari()
@@ -162,15 +163,15 @@ export default function EventScreen() {
             <View style={styles.heroOverlay} />
             <SafeAreaView style={styles.heroContent} edges={['top']}>
               <View style={styles.headerRow}>
-                <Tap style={styles.heroBtn} onPress={torna}>
+                <Tap style={styles.heroBtn} onPress={torna} accessibilityLabel={t('common.back')}>
                   <Icon name="arrow-left" size={22} color={colors.white} />
                 </Tap>
                 {canManage && (
                   <View style={styles.headerActions}>
-                    <Tap style={styles.heroBtn} onPress={goToEdit}>
+                    <Tap style={styles.heroBtn} onPress={goToEdit} accessibilityLabel={t('common.edit')}>
                       <Icon name="pencil-simple" size={18} color={colors.white} />
                     </Tap>
-                    {comissio && <Tap style={styles.heroBtn} onPress={handleDelete}>
+                    {comissio && <Tap style={styles.heroBtn} onPress={handleDelete} accessibilityLabel={t('common.delete')}>
                       <Icon name="trash" size={18} color={colors.white} />
                     </Tap>}
                   </View>
@@ -185,15 +186,15 @@ export default function EventScreen() {
         ) : (
           <SafeAreaView style={styles.plainHeaderWrap} edges={['top']}>
             <View style={styles.headerRow}>
-              <Tap style={styles.darkBtn} onPress={torna}>
+              <Tap style={styles.darkBtn} onPress={torna} accessibilityLabel={t('common.back')}>
                 <Icon name="arrow-left" size={22} color={colors.gray[700]} />
               </Tap>
               {canManage && (
                 <View style={styles.headerActions}>
-                  <Tap style={styles.darkActionBtn} onPress={goToEdit}>
+                  <Tap style={styles.darkActionBtn} onPress={goToEdit} accessibilityLabel={t('common.edit')}>
                     <Icon name="pencil-simple" size={17} color={colors.gray[600]} />
                   </Tap>
-                  {comissio && <Tap style={styles.dangerActionBtn} onPress={handleDelete}>
+                  {comissio && <Tap style={styles.dangerActionBtn} onPress={handleDelete} accessibilityLabel={t('common.delete')}>
                     <Icon name="trash" size={17} color={colors.danger[500]} />
                   </Tap>}
                 </View>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { View, ScrollView, StyleSheet, Modal, Alert, ActivityIndicator, Linking } from 'react-native'
+import { View, ScrollView, StyleSheet, Alert, ActivityIndicator, Linking } from 'react-native'
+import { Modal } from '@/components/ui/Modal'
 import { supabase } from '@/lib/supabase'
 import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
@@ -510,7 +511,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
       </Modal>
 
       {/* ── ADD CAR MODAL ── */}
-      <Modal visible={showModal} transparent animationType="slide">
+      <Modal visible={showModal} transparent animationType="slide" onRequestClose={() => setShowModal(false)}>
         <View style={styles.overlay}>
           <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={styles.modalScroll}>
             <View style={styles.modal}>
@@ -625,7 +626,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
       </Modal>
 
       {/* ── ADD PASSENGER MODAL ── */}
-      <Modal visible={showAddPassModal} transparent animationType="fade">
+      <Modal visible={showAddPassModal} transparent animationType="fade" onRequestClose={() => setShowAddPassModal(false)}>
         <View style={styles.passOverlay}>
           <View style={styles.passModal}>
             <Text style={styles.modalTitle}>Afegir passatger</Text>

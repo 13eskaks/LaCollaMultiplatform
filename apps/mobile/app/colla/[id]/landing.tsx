@@ -1,10 +1,11 @@
 import { View, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native'
+import { useAlEntrar } from '@/lib/dades'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { Enrajolat } from '@/components/ui/Rajola'
-import { useTorna } from '@/components/ui/ScreenHeader'
+import { useTorna } from '@/lib/enrere'
 import { colors, typography, spacing, radius, shadows } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button, IconButton } from '@/components/ui/Button'
@@ -30,7 +31,7 @@ export default function CollaLandingScreen() {
   const [joining, setJoining] = useState(false)
   const [membership, setMembership] = useState<MembershipEstat>('none')
 
-  useEffect(() => { loadColla() }, [id])
+  useAlEntrar(() => { loadColla() }, [id])
 
   async function loadColla() {
     setLoading(true)

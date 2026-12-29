@@ -1,4 +1,5 @@
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Modal } from '@/components/ui/Modal'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { colors, radius, spacing, typography } from '@/theme'
 import { Text } from './Text'

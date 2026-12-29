@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
-import { View, StyleSheet, ScrollView, Modal, ActivityIndicator, Alert } from 'react-native'
+import { View, StyleSheet, ScrollView, ActivityIndicator, Alert } from 'react-native'
+import { pujaImatge } from '@/lib/upload'
+import { Modal } from '@/components/ui/Modal'
 import * as ImagePicker from 'expo-image-picker'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { colors, spacing, radius } from '@/theme'
@@ -27,44 +29,10 @@ export async function saveImages(
   uris: string[],
   uploaderId: string,
 ) {
-  const { data: { session } } = await supabase.auth.getSession()
-  if (!session) { console.error('[saveImages] no session'); return }
-
   for (let i = 0; i < uris.length; i++) {
-    const uri = uris[i]
-    const rawExt = uri.split('.').pop()?.split('?')[0]?.toLowerCase() ?? 'jpg'
-    const ext = rawExt === 'jpeg' ? 'jpg' : rawExt
-    const mimeType = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`
-    const path = `${entityType}/${entityId}/${Date.now()}_${i}.${ext}`
-
-    try {
-      const form = new FormData()
-      form.append('file', { uri, type: mimeType, name: `upload.${ext}` } as any)
-      const res = await fetch(
-        `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/imatges/${path}`,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${session.access_token}`,
-            apikey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',
-            'x-upsert': 'true',
-          },
-          body: form,
-        },
-      )
-      if (!res.ok) { console.error('[saveImages] upload error:', res.status, await res.text()); continue }
-      const publicUrl = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/imatges/${path}`
-      const { error: dbErr } = await supabase.from('imatges').insert({
-        entity_type: entityType,
-        entity_id: entityId,
-        url: publicUrl,
-        ordre: i,
-        uploader_id: uploaderId,
-      })
-      if (dbErr) console.error('[saveImages] db insert error:', dbErr.message)
-    } catch (e: any) {
-      console.error('[saveImages] exception:', e?.message ?? e)
-    }
+    const url = await pujaImatge('imatges', `${entityType}/${entityId}/foto`, uris[i])
+    const { error } = await supabase.from('imatges').insert({ entity_type: entityType, entity_id: entityId, url, ordre: i, uploader_id: uploaderId })
+    if (error) throw error
   }
 }
 
@@ -104,7 +72,7 @@ export function ImagesSection({ entityType, entityId, canEdit, pendingUris = [],
       setUploading(true)
       const { data: { user } } = await getUsuari()
       if (!user) { setUploading(false); return }
-      await saveImages(entityType, entityId!, uris, user.id)
+      try { await saveImages(entityType, entityId!, uris, user.id) } catch (e: any) { Alert.alert('Error', e.message) }
       await load()
       setUploading(false)
     }

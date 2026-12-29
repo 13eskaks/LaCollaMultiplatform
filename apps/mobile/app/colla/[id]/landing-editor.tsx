@@ -1,5 +1,6 @@
 import { View, ScrollView, StyleSheet, Alert, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useTorna } from '@/lib/enrere'
 import { useState, useEffect } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as ImagePicker from 'expo-image-picker'
@@ -60,6 +61,7 @@ const CALLOUT_COLORS = ['#f59e0b', '#3b82f6', '#10b981', '#ef4444', '#8b5cf6']
 export default function LandingEditorScreen() {
   const { id: collaId } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
+  const torna = useTorna()
   const [blocks, setBlocks] = useState<RichBlock[]>([{ type: 'text', id: uid(), content: '' }])
   const [collaData, setCollaData] = useState<CollaData | null>(null)
   const [portadaUrl, setPortadaUrl] = useState<string | null>(null)
@@ -160,7 +162,7 @@ export default function LandingEditorScreen() {
       const saved = await uploadBlocks(blocks, 'colla-landing', collaId)
       const { error } = await supabase.from('colles').update({ landing_blocks: saved }).eq('id', collaId)
       if (error) throw error
-      router.back()
+      torna()
     } catch (e: any) {
       Alert.alert('Error', e.message)
     } finally {
@@ -184,7 +186,7 @@ export default function LandingEditorScreen() {
 
         {/* Header */}
         <View style={s.header}>
-          <Tap onPress={() => router.back()} hitSlop={8}>
+          <Tap onPress={() => torna()} hitSlop={8}>
             <Icon name="arrow-left" size={22} color={colors.primary[600]} />
           </Tap>
           <View style={s.headerTabs}>

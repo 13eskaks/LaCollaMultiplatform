@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useTorna } from '@/lib/enrere'
 import { colors, typography, spacing } from '@/theme'
 import { Text } from './Text'
 import { Tap } from './Tap'
@@ -16,12 +16,6 @@ interface ScreenHeaderProps {
   rightAction?: { label: string; icon?: IconName; onPress: () => void }
   right?: ReactNode
   style?: StyleProp<ViewStyle>
-}
-
-export function useTorna() {
-  const router = useRouter()
-  // Des d'un enllaç no hi ha pantalla anterior: a l'inici, en lloc de no fer res
-  return () => (router.canGoBack() ? router.back() : router.replace('/(tabs)' as any))
 }
 
 export function ScreenHeader({ title, subtitle, onBack, backIcon = 'arrow-left', rightAction, right, style }: ScreenHeaderProps) {

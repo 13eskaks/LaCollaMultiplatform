@@ -24,7 +24,8 @@ import { Icon } from '@/components/ui/Icon'
 import { Image } from '@/components/ui/Image'
 import { Input } from '@/components/ui/Input'
 import { ListItem } from '@/components/ui/ListItem'
-import { ScreenHeader, useTorna } from '@/components/ui/ScreenHeader'
+import { ScreenHeader } from '@/components/ui/ScreenHeader'
+import { useTorna } from '@/lib/enrere'
 import { Tap } from '@/components/ui/Tap'
 import { Text, TextInput } from '@/components/ui/Text'
 
@@ -155,12 +156,14 @@ export default function XatScreen() {
     const tria = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 })
     if (tria.canceled || !jo) return
     setPujant(true)
+    const a = tria.assets[0]
+    const m = esborrany({ image_url: a.uri })
+    setResposta(null)
+    setMissatges(ms => fusiona(ms, [{ ...m, estat: 'enviant' }]))
     try {
-      const a = tria.assets[0]
-      const url = await pujaImatge('xat-imatges', `${id}/${uuid()}`, a.uri, a.mimeType)
-      envia(esborrany({ image_url: url }))
-      setResposta(null)
+      await envia({ ...m, image_url: await pujaImatge('xat-imatges', `${id}/foto`, a.uri, a.mimeType) })
     } catch (e: any) {
+      setMissatges(ms => ms.filter(x => x.id !== m.id))
       Alert.alert(t('xat.foto.error'), e.message)
     } finally { setPujant(false) }
   }

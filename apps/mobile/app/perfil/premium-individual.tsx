@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { View, ScrollView, StyleSheet } from 'react-native'
+import { useTorna } from '@/lib/enrere'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { colors, typography, spacing, radius } from '@/theme'
@@ -20,12 +21,13 @@ const BENEFICIS: { icon: IconName; text: string }[] = [
 
 export default function PremiumIndividualScreen() {
   const router = useRouter()
+  const torna = useTorna()
   const [selected, setSelected] = useState<'mensual' | 'anual'>('anual')
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <Tap onPress={() => router.back()} style={styles.closeBtn}>
+        <Tap onPress={() => torna()} style={styles.closeBtn}>
           <Icon name="x" size={14} color={colors.gray[600]} />
         </Tap>
       </View>

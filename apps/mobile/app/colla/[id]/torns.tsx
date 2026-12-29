@@ -1,6 +1,8 @@
 import { View, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native'
-import { useLocalSearchParams, useFocusEffect } from 'expo-router'
-import { useState, useCallback } from 'react'
+import { useTancaAmbEnrere } from '@/lib/enrere'
+import { useAlEntrar } from '@/lib/dades'
+import { useLocalSearchParams } from 'expo-router'
+import { useState } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
@@ -42,6 +44,7 @@ export default function TornsScreen() {
   const { id: collaId } = useLocalSearchParams<{ id: string }>()
   const { isComissioActiva } = useCollaStore()
   const [viewMode, setViewMode] = useState<ViewMode>('list')
+  useTancaAmbEnrere(viewMode !== 'list', () => setViewMode('list'))
   const [torns, setTorns] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [userId, setUserId] = useState<string | null>(null)
@@ -55,10 +58,9 @@ export default function TornsScreen() {
   const [saving, setSaving] = useState(false)
   const [configGrups, setConfigGrups] = useState<{ membres: string[] }[]>([])
 
-  useFocusEffect(useCallback(() => { loadTorns() }, [collaId]))
+  useAlEntrar(() => { loadTorns() }, [collaId])
 
   async function loadTorns() {
-    setLoading(true)
     const { data: { user } } = await getUsuari()
     setUserId(user?.id ?? null)
 

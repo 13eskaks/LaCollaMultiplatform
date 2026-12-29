@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useTorna } from '@/lib/enrere'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import { supabase } from '@/lib/supabase'
@@ -27,6 +28,7 @@ const IDEES: { clau: string; icona: IconName }[] = [
 
 export default function GrupFormScreen() {
   const router = useRouter()
+  const torna = useTorna()
   const { t } = useTranslation()
   const { grupId } = useLocalSearchParams<{ grupId?: string }>()
   const colla = useCollaStore(s => s.collaActiva)
@@ -57,7 +59,7 @@ export default function GrupFormScreen() {
     setDesant(false)
     if (res.error) { Alert.alert(t('common.error'), res.error.message); return }
     useXats.getState().carrega(colla?.id ?? null)
-    if (grupId) router.back()
+    if (grupId) torna()
     else router.replace(`/grup/${res.data}` as any)
   }
 

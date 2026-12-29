@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
-import { View, StyleSheet, ActivityIndicator } from 'react-native'
+import { View, StyleSheet, ActivityIndicator, Keyboard } from 'react-native'
+import { CAPS } from '@/lib/mapes'
 import { supabase } from '@/lib/supabase'
 import { colors, typography, spacing, radius } from '@/theme'
 import { Text, TextInput } from '@/components/ui/Text'
@@ -37,7 +38,7 @@ export function LocationInput({ label, value, onChangeText, onSelect, placeholde
   const [suggestions, setSuggestions] = useState<NominatimResult[]>([])
   const [searching, setSearching] = useState(false)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const isSelectingRef = useRef(false)
+  const [triat, setTriat] = useState(!!value)
 
   useEffect(() => {
     if (!collaId) return
@@ -48,6 +49,7 @@ export function LocationInput({ label, value, onChangeText, onSelect, placeholde
 
   function handleChange(text: string) {
     onChangeText(text)
+    setTriat(false)
     setSuggestions([])
     if (debounceRef.current) clearTimeout(debounceRef.current)
     if (text.length < 3) return
@@ -58,7 +60,7 @@ export function LocationInput({ label, value, onChangeText, onSelect, placeholde
     setSearching(true)
     try {
       const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q)}&accept-language=ca`
-      const res = await fetch(url, { headers: { 'User-Agent': 'LaCollaApp/1.0' } })
+      const res = await fetch(url, CAPS)
       const data: NominatimResult[] = await res.json()
       setSuggestions(data)
     } catch {
@@ -68,11 +70,15 @@ export function LocationInput({ label, value, onChangeText, onSelect, placeholde
     }
   }
 
+  // Venia de fora ja ple (editar) o d'un lloc triat: no cal tornar a oferir la llista
+  useEffect(() => { if (value && !focused) setTriat(true) }, [value])
+
   function selectSaved(lloc: any) {
     onChangeText(lloc.nom)
     onSelect({ nom: lloc.nom, lat: lloc.lat, lng: lloc.lng, lloc_id: lloc.id })
     setSuggestions([])
-    setFocused(false)
+    setTriat(true)
+    Keyboard.dismiss()
   }
 
   function selectNominatim(item: NominatimResult) {
@@ -80,15 +86,16 @@ export function LocationInput({ label, value, onChangeText, onSelect, placeholde
     onChangeText(nom)
     onSelect({ nom, lat: parseFloat(item.lat), lng: parseFloat(item.lon) })
     setSuggestions([])
-    setFocused(false)
+    setTriat(true)
+    Keyboard.dismiss()
   }
 
   const filteredCollaLlocs = collaLlocs.filter(l =>
     !value || l.nom.toLowerCase().includes(value.toLowerCase())
   )
 
-  const showCollaSection = filteredCollaLlocs.length > 0
-  const showNominatimSection = focused && suggestions.length > 0
+  const showCollaSection = !(triat && value) && filteredCollaLlocs.length > 0
+  const showNominatimSection = !triat && suggestions.length > 0
 
   return (
     <View style={styles.wrap}>
@@ -99,10 +106,7 @@ export function LocationInput({ label, value, onChangeText, onSelect, placeholde
           value={value}
           onChangeText={handleChange}
           onFocus={() => setFocused(true)}
-          onBlur={() => setTimeout(() => {
-            if (!isSelectingRef.current) setFocused(false)
-            isSelectingRef.current = false
-          }, 150)}
+          onBlur={() => setTimeout(() => setFocused(false), 250)}
           placeholder={placeholder ?? 'Busca una adreça...'}
           placeholderTextColor={colors.gray[400]}
         />
@@ -121,7 +125,7 @@ export function LocationInput({ label, value, onChangeText, onSelect, placeholde
                 <Tap
                   key={lloc.id}
                   style={[styles.row, (idx < filteredCollaLlocs.length - 1 || showNominatimSection) && styles.rowBorder]}
-                  onPressIn={() => selectSaved(lloc)}
+                  onPress={() => selectSaved(lloc)}
                 >
                   <Icon name="push-pin" size={14} color={colors.gray[600]} />
                   <View style={{ flex: 1 }}>
@@ -140,7 +144,7 @@ export function LocationInput({ label, value, onChangeText, onSelect, placeholde
                 <Tap
                   key={item.place_id}
                   style={[styles.row, idx < suggestions.length - 1 && styles.rowBorder]}
-                  onPressIn={() => selectNominatim(item)}
+                  onPress={() => selectNominatim(item)}
                 >
                   <Icon name="map-pin" size={14} color={colors.gray[600]} />
                   <Text style={styles.rowText} numberOfLines={2}>{item.display_name}</Text>

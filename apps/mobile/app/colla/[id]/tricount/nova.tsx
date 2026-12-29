@@ -1,5 +1,6 @@
 import { View, ScrollView, StyleSheet, Alert, ActivityIndicator } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useTorna } from '@/lib/enrere'
 import { useState, useEffect } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
@@ -37,6 +38,7 @@ const CATEGORIES: { key: string; label: string; icon: IconName }[] = [
 export default function NovaDespesaScreen() {
   const { id: collaId, eid } = useLocalSearchParams<{ id: string; eid?: string }>()
   const router = useRouter()
+  const torna = useTorna()
   const isEdit = !!eid
 
   // Data
@@ -199,7 +201,7 @@ export default function NovaDespesaScreen() {
 
       setSaving(false)
       if (partsError) { Alert.alert('Error', partsError.message); return }
-      router.back()
+      torna()
       return
     }
 
@@ -239,7 +241,7 @@ export default function NovaDespesaScreen() {
       return
     }
 
-    router.back()
+    torna()
   }
 
   if (loadingMembres) {

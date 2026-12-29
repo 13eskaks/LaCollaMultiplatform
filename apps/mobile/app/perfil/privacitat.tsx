@@ -1,5 +1,6 @@
 import { View, ScrollView, Switch, StyleSheet, Alert } from 'react-native'
 import { useState, useEffect } from 'react'
+import { useTorna } from '@/lib/enrere'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
@@ -11,6 +12,7 @@ import { Text } from '@/components/ui/Text'
 
 export default function PrivacitatScreen() {
   const router = useRouter()
+  const torna = useTorna()
   const { profile, loadProfile } = useAuthStore()
 
   const [showTelefon, setShowTelefon] = useState(false)
@@ -42,7 +44,7 @@ export default function PrivacitatScreen() {
       Alert.alert('Error', error.message)
     } else {
       await loadProfile()
-      router.back()
+      torna()
     }
   }
 

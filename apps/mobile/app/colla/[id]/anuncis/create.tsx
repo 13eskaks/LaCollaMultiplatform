@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { View, StyleSheet, Switch, Alert, ScrollView } from 'react-native'
+import { uuid } from '@/lib/uuid'
 import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useTorna } from '@/lib/enrere'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { colors, typography, spacing } from '@/theme'
@@ -14,6 +16,7 @@ import { ScreenHeader } from '@/components/ui/ScreenHeader'
 export default function CreateAnunciScreen() {
   const { id: collaId, anunciId } = useLocalSearchParams<{ id: string; anunciId?: string }>()
   const router = useRouter()
+  const torna = useTorna()
   const isEdit = !!anunciId
   const [titol, setTitol] = useState('')
   const [blocks, setBlocks] = useState<RichBlock[]>([makeTextBlock()])
@@ -59,22 +62,21 @@ export default function CreateAnunciScreen() {
       } else {
         const { data: { user } } = await getUsuari()
         if (!user) return
-        const { data: anunci, error: err } = await supabase.from('anuncis').insert({
+        const id = uuid()
+        const saved = await uploadBlocks(blocks, 'anunci', id)
+        const { error: err } = await supabase.from('anuncis').insert({
+          id,
           colla_id: collaId,
           autor_id: user.id,
           titol: titol.trim() || null,
-          cos: null,
-          fixat,
-          public: public_,
-        }).select('id').single()
-        if (err) throw err
-        const saved = await uploadBlocks(blocks, 'anunci', anunci.id)
-        await supabase.from('anuncis').update({
           cos: saved.filter(b => b.type === 'text').map(b => (b as any).content).join('\n\n') || null,
           cos_blocks: saved,
-        }).eq('id', anunci.id)
+          fixat,
+          public: public_,
+        })
+        if (err) throw err
       }
-      router.back()
+      torna()
     } catch (e: any) {
       Alert.alert('Error', e.message)
     } finally {

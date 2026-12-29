@@ -65,6 +65,7 @@ interface XatsState {
   /** Xats d'events que seguisc sense estar en cap grup */
   solts: Xat[]
   carregat: boolean
+  collaId: string | null | undefined
   error: boolean
   carrega: (collaId: string | null) => Promise<void>
   reinicia: () => void
@@ -76,14 +77,15 @@ export const useXats = create<XatsState>((set, get) => ({
   grups: [],
   solts: [],
   carregat: false,
+  collaId: undefined,
   error: false,
 
   carrega: async (collaId) => {
     const meua = ++peticio
     const clau = `xats_${collaId}`
-    if (!get().carregat) {
+    if (!get().carregat || get().collaId !== collaId) {
       const vist = useDataCache.getState().get<{ grups: Grup[]; solts: Xat[] }>(clau)
-      if (vist) set({ ...vist, carregat: true })
+      set(vist ? { ...vist, carregat: true, collaId } : { grups: [], solts: [], carregat: false, collaId })
     }
     const [grups, solts] = await Promise.all([
       supabase.rpc('llista_grups', { p_colla: collaId }),

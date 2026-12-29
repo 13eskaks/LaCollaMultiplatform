@@ -390,5 +390,16 @@
   "agenda.torn": "Turno de limpieza",
   "grup.entra.sub": "Entra para leer y escribir en sus chats.",
   "colla.noTrobada": "No encontramos esta colla",
-  "colla.noTrobada.sub": "Pide que te pasen un enlace nuevo."
+  "colla.noTrobada.sub": "Pide que te pasen un enlace nuevo.",
+  "data.triaDia": "Elige el día",
+  "data.triaHora": "Elige la hora",
+  "data.triaMes": "Cambiar de mes o año",
+  "data.abans": "Anterior",
+  "data.despres": "Siguiente",
+  "data.hora": "Hora",
+  "data.minuts": "Minutos",
+  "instala": "Instala la app",
+  "instala.sub": "Con icono propio y a pantalla completa",
+  "instala.ios": "En Safari, toca el botón Compartir y luego «Añadir a pantalla de inicio».",
+  "instala.menu": "Abre el menú del navegador (⋮) y toca «Instalar aplicación» o «Añadir a pantalla de inicio»."
 }

@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Modal, StyleSheet, View } from 'react-native'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { StyleSheet, View } from 'react-native'
+import { CAPS } from '@/lib/mapes'
+import { Modal } from '@/components/ui/Modal'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import WebView from 'react-native-webview'
+import { Mapa } from './Mapa'
 import { colors, spacing, typography } from '@/theme'
 import { ScreenHeader } from './ScreenHeader'
 import { Button } from './Button'
@@ -46,6 +48,8 @@ export function LocationPickerModal({ visible, initialLat, initialLon, onClose, 
     [visible], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
+  const rep = useCallback((d: string) => { try { punt.current = JSON.parse(d) } catch { /* no és nostre */ } }, [])
+
   async function confirma() {
     const { lat, lon } = punt.current
     setGuardant(true)
@@ -54,7 +58,7 @@ export function LocationPickerModal({ visible, initialLat, initialLon, onClose, 
     try {
       const res = await fetch(
         `https://nominatim.openstreetmap.org/reverse?format=json&zoom=12&accept-language=ca&lat=${lat}&lon=${lon}`,
-        { headers: { 'User-Agent': 'LaCollaApp/1.0' } },
+        CAPS,
       )
       const a = (await res.json())?.address ?? {}
       localitat = a.city ?? a.town ?? a.village ?? a.municipality ?? null
@@ -68,14 +72,7 @@ export function LocationPickerModal({ visible, initialLat, initialLon, onClose, 
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.safe}>
         <ScreenHeader title="Tria el punt al mapa" backIcon="x" onBack={onClose} />
-        <WebView
-          style={{ flex: 1 }}
-          source={{ html }}
-          originWhitelist={['*']}
-          startInLoadingState
-          renderLoading={() => <ActivityIndicator style={StyleSheet.absoluteFill} color={colors.primary[600]} />}
-          onMessage={e => { try { punt.current = JSON.parse(e.nativeEvent.data) } catch { /* missatge d'un altre origen */ } }}
-        />
+        <Mapa html={html} onMissatge={rep} />
         <View style={styles.peu}>
           <Text style={styles.ajuda}>Toca el mapa o arrossega el marcador.</Text>
           <Button label="Guardar este punt" size="lg" loading={guardant} onPress={confirma} />

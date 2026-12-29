@@ -1,6 +1,7 @@
 import { View, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native'
-import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router'
-import { useState, useCallback, useEffect } from 'react'
+import { useAlEntrar } from '@/lib/dades'
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useState, useEffect } from 'react'
 import { useDataCache } from '@/stores/dataCache'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
@@ -35,10 +36,7 @@ export default function VotacionsScreen() {
     else { setVotacions([]); setMyVots(new Set()); setLoading(true) }
   }, [collaId, tab])
 
-  useFocusEffect(useCallback(() => {
-    if (dc.fresh(`votacions_${tab}_${collaId}`)) return
-    loadVotacions()
-  }, [collaId, tab]))
+  useAlEntrar(() => { loadVotacions() }, [collaId, tab])
 
   async function loadVotacions() {
     const CK = `votacions_${tab}_${collaId}`

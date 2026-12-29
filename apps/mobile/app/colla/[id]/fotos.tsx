@@ -1,6 +1,10 @@
-import { View, ScrollView, StyleSheet, ActivityIndicator, Alert, FlatList, Dimensions, Modal, KeyboardAvoidingView, Platform } from 'react-native'
-import { useLocalSearchParams, useFocusEffect } from 'expo-router'
-import { useState, useCallback } from 'react'
+import { View, ScrollView, StyleSheet, ActivityIndicator, Alert, FlatList, Dimensions, KeyboardAvoidingView, Platform } from 'react-native'
+import { useTancaAmbEnrere } from '@/lib/enrere'
+import { useAlEntrar } from '@/lib/dades'
+import { pujaImatge } from '@/lib/upload'
+import { Modal } from '@/components/ui/Modal'
+import { useLocalSearchParams } from 'expo-router'
+import { useState, useEffect } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as ImagePicker from 'expo-image-picker'
 import { getUsuari, supabase } from '@/lib/supabase'
@@ -48,6 +52,7 @@ export default function FotosScreen() {
 
   const [albums, setAlbums] = useState<Album[]>([])
   const [selectedAlbum, setSelectedAlbum] = useState<Album | null>(null)
+  useTancaAmbEnrere(!!selectedAlbum, () => closeAlbum())
   const [fotos, setFotos] = useState<Foto[]>([])
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
@@ -59,16 +64,16 @@ export default function FotosScreen() {
 
   const [viewingIndex, setViewingIndex] = useState<number | null>(null)
 
-  useFocusEffect(useCallback(() => {
+  useEffect(() => { setLoading(true) }, [selectedAlbum?.id])
+  useAlEntrar(() => {
     if (selectedAlbum) {
       loadFotos(selectedAlbum.id)
     } else {
       loadAlbums()
     }
-  }, [collaId, selectedAlbum?.id]))
+  }, [collaId, selectedAlbum?.id])
 
   async function loadAlbums() {
-    setLoading(true)
     const { data: albumsData } = await supabase
       .from('albums')
       .select('id, nom, emoji, created_at')
@@ -100,7 +105,6 @@ export default function FotosScreen() {
   }
 
   async function loadFotos(albumId: string) {
-    setLoading(true)
     const { data } = await supabase
       .from('fotos')
       .select('id, url, storage_path, uploaded_by, created_at')
@@ -139,31 +143,18 @@ export default function FotosScreen() {
     const { data: { user } } = await getUsuari()
     if (!user) { setUploading(false); return }
 
+    let error = ''
     for (const asset of result.assets) {
-      const rawExt = (asset.uri.split('.').pop() ?? 'jpg').toLowerCase()
-      const ext = rawExt === 'jpg' ? 'jpeg' : rawExt
-      const storagePath = `${collaId}/${selectedAlbum.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${rawExt}`
-      const mimeType = `image/${ext}`
-
-      const response = await fetch(asset.uri)
-      const arrayBuffer = await response.arrayBuffer()
-
-      const { error: uploadError } = await supabase.storage
-        .from('colla-fotos')
-        .upload(storagePath, arrayBuffer, { contentType: mimeType })
-
-      if (!uploadError) {
-        const { data: { publicUrl } } = supabase.storage.from('colla-fotos').getPublicUrl(storagePath)
-        await supabase.from('fotos').insert({
-          colla_id: collaId,
-          album_id: selectedAlbum.id,
-          uploaded_by: user.id,
-          url: publicUrl,
-          storage_path: storagePath,
+      try {
+        const url = await pujaImatge('colla-fotos', `${collaId}/${selectedAlbum.id}/foto`, asset.uri, asset.mimeType)
+        const res = await supabase.from('fotos').insert({
+          colla_id: collaId, album_id: selectedAlbum.id, uploaded_by: user.id, url,
+          storage_path: decodeURIComponent(url.split('/colla-fotos/')[1]),
         })
-      }
+        if (res.error) throw res.error
+      } catch (e: any) { error = e.message }
     }
-
+    if (error) Alert.alert("No s'han pogut pujar totes les fotos", error)
     setUploading(false)
     loadFotos(selectedAlbum.id)
   }

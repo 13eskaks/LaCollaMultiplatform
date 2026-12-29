@@ -390,5 +390,16 @@
   "agenda.torn": "Cleaning shift",
   "grup.entra.sub": "Join to read and write in its chats.",
   "colla.noTrobada": "We can't find this colla",
-  "colla.noTrobada.sub": "Ask for a new link."
+  "colla.noTrobada.sub": "Ask for a new link.",
+  "data.triaDia": "Pick a date",
+  "data.triaHora": "Pick a time",
+  "data.triaMes": "Change month or year",
+  "data.abans": "Previous",
+  "data.despres": "Next",
+  "data.hora": "Hour",
+  "data.minuts": "Minutes",
+  "instala": "Install the app",
+  "instala.sub": "Own icon, full screen",
+  "instala.ios": "In Safari, tap Share and then “Add to Home Screen”.",
+  "instala.menu": "Open the browser menu (⋮) and tap “Install app” or “Add to Home screen”."
 }

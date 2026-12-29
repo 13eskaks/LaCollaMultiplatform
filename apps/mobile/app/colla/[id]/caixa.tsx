@@ -1,6 +1,8 @@
-import { View, ScrollView, StyleSheet, ActivityIndicator, Alert, Modal, useWindowDimensions } from 'react-native'
-import { useLocalSearchParams, useFocusEffect } from 'expo-router'
-import { useState, useCallback } from 'react'
+import { View, ScrollView, StyleSheet, ActivityIndicator, Alert, useWindowDimensions } from 'react-native'
+import { useAlEntrar } from '@/lib/dades'
+import { Modal } from '@/components/ui/Modal'
+import { useLocalSearchParams } from 'expo-router'
+import { useState } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
@@ -64,13 +66,12 @@ export default function CaixaScreen() {
   const [pProperPagament, setPProperPagament] = useState<Date>(new Date())
   const [savingPeriodic, setSavingPeriodic] = useState(false)
 
-  useFocusEffect(useCallback(() => {
+  useAlEntrar(() => {
     loadMoviments()
     loadPeriodics()
-  }, [collaId]))
+  }, [collaId])
 
   async function loadMoviments() {
-    setLoading(true)
     const { data: rows } = await supabase
       .from('caixa_moviments')
       .select('*')
@@ -280,7 +281,7 @@ export default function CaixaScreen() {
       )}
 
       {/* Modal nou moviment */}
-      <Modal visible={showModal} transparent animationType="slide">
+      <Modal visible={showModal} transparent animationType="slide" onRequestClose={() => setShowModal(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modal}>
             <Text style={styles.modalTitle}>{editingMoviment ? 'Editar moviment' : 'Nou moviment'}</Text>
@@ -312,7 +313,7 @@ export default function CaixaScreen() {
       </Modal>
 
       {/* Modal periòdics */}
-      <Modal visible={showPeriodics} transparent animationType="slide">
+      <Modal visible={showPeriodics} transparent animationType="slide" onRequestClose={() => setShowPeriodics(false)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modal, { maxHeight: '85%' }]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -369,7 +370,7 @@ export default function CaixaScreen() {
       </Modal>
 
       {/* Modal nou periòdic */}
-      <Modal visible={showNouPeriodic} transparent animationType="slide">
+      <Modal visible={showNouPeriodic} transparent animationType="slide" onRequestClose={() => setShowNouPeriodic(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modal}>
             <Text style={styles.modalTitle}>Nou periòdic</Text>

@@ -14,6 +14,8 @@ import { registerForPushNotifications, useNotificationNavigation } from '@/lib/n
 import { useAuthStore } from '@/stores/auth'
 import { useCollaStore } from '@/stores/colla'
 import { useDataCache } from '@/stores/dataCache'
+import '@/lib/enrere'
+import { Avisos } from '@/components/ui/Avisos'
 import i18n, { loadStoredLanguage } from '@/lib/i18n'
 import { colors } from '@/theme'
 
@@ -78,6 +80,7 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.gray[50] } }}>
         {MODALS.map(name => <Stack.Screen key={name} name={name} options={{ presentation: 'modal' }} />)}
       </Stack>
+      <Avisos />
     </I18nextProvider>
   )
 }

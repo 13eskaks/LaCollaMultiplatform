@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <title>%WEB_TITLE%</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="description" content="La teua colla, tota en un lloc: events, xats, comptes i fotos." />
+    <meta name="theme-color" content="#1B3A94" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="LaColla" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="manifest" href="%BASE%/manifest.json" />
+    <link rel="apple-touch-icon" href="%BASE%/apple-touch-icon.png" />
+    <style id="expo-reset">
+      html, body { height: 100%; }
+      body { overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; background: #fff; }
+      #root { display: flex; height: 100%; flex: 1; }
+      input, textarea { outline: none; }
+      /* A l'ordinador, l'app en una columna */
+      @media (min-width: 700px) { body { background: #dfe6f7; } #root { max-width: 560px; margin: 0 auto; box-shadow: 0 0 40px rgba(16, 24, 64, .12); } }
+    </style>
+    <script>
+      // Chrome avisa que es pot instal·lar abans que l'app haja carregat
+      window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__instala = e; window.dispatchEvent(new Event('instalable')) })
+      if ('serviceWorker' in navigator && location.protocol === 'https:') window.addEventListener('load', function () { navigator.serviceWorker.register('%BASE%/sw.js') })
+    </script>
+  </head>
+  <body>
+    <noscript>Activa JavaScript per a obrir LaColla.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

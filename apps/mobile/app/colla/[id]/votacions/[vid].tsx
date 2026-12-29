@@ -1,6 +1,7 @@
 import { View, ScrollView, StyleSheet, ActivityIndicator, Alert, KeyboardAvoidingView, Platform } from 'react-native'
-import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router'
-import { useState, useCallback } from 'react'
+import { useAlEntrar } from '@/lib/dades'
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useState } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { RichBodyView } from '@/components/ui/RichBody'
@@ -37,7 +38,7 @@ export default function VotacioDetailScreen() {
   const [userId, setUserId] = useState<string | null>(null)
   const [myProfile, setMyProfile] = useState<{ nom: string; avatar_url: string | null } | null>(null)
 
-  useFocusEffect(useCallback(() => { loadVotacio() }, [votacioId]))
+  useAlEntrar(() => { loadVotacio() }, [votacioId])
 
   async function loadVotacio() {
     setLoading(true)

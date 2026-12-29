@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native'
-import { useFocusEffect, useRouter } from 'expo-router'
+import { useAlEntrar } from '@/lib/dades'
+import { useRouter } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import { supabase } from '@/lib/supabase'
 import { tempsRelatiu } from '@/lib/temps'
@@ -33,14 +34,7 @@ export function ForumList() {
     if (data) useDataCache.getState().put(clau, data)
   }, [clau])
 
-  useFocusEffect(useCallback(() => {
-    carrega()
-    if (global || !collaId) return
-    const canal = supabase.channel(`forum-${collaId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'forum_fils', filter: `colla_id=eq.${collaId}` }, carrega)
-      .subscribe()
-    return () => { supabase.removeChannel(canal) }
-  }, [carrega]))
+  useAlEntrar(carrega, [carrega])
 
   return (
     <FlatList

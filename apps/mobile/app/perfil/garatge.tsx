@@ -1,5 +1,7 @@
-import { useState, useEffect } from 'react'
-import { View, ScrollView, StyleSheet, Modal, Alert, ActivityIndicator } from 'react-native'
+import { useState } from 'react'
+import { View, ScrollView, StyleSheet, Alert, ActivityIndicator } from 'react-native'
+import { useAlEntrar } from '@/lib/dades'
+import { Modal } from '@/components/ui/Modal'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/auth'
@@ -31,7 +33,7 @@ export default function GaratgeScreen() {
   const [places, setPlaces] = useState(3)
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => { load() }, [])
+  useAlEntrar(() => { load() }, [])
 
   async function load() {
     if (!profile?.id) return
@@ -105,7 +107,7 @@ export default function GaratgeScreen() {
         )}
       </ScrollView>
 
-      <Modal visible={showModal} transparent animationType="slide">
+      <Modal visible={showModal} transparent animationType="slide" onRequestClose={() => setShowModal(false)}>
         <View style={styles.overlay}>
           <View style={styles.modal}>
             <Text style={styles.modalTitle}>Nou cotxe</Text>

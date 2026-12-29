@@ -1,6 +1,10 @@
 import { View, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native'
-import { useLocalSearchParams, useFocusEffect } from 'expo-router'
-import { useState, useCallback, useEffect } from 'react'
+import { useTancaAmbEnrere } from '@/lib/enrere'
+import { diaLocal } from '@/lib/temps'
+import { uuid } from '@/lib/uuid'
+import { useAlEntrar } from '@/lib/dades'
+import { useLocalSearchParams } from 'expo-router'
+import { useState, useRef, useEffect } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
@@ -23,6 +27,8 @@ export default function ActesScreen() {
   const [actes, setActes] = useState<any[]>([])
   const [selected, setSelected] = useState<any>(null)
   const [viewMode, setViewMode] = useState<ScreenView>('list')
+  useTancaAmbEnrere(viewMode !== 'list', () => setViewMode(viewMode === 'edit' ? 'detail' : 'list'))
+  const oberta = useRef('')
   const [loading, setLoading] = useState(true)
 
   // Create form state
@@ -31,16 +37,16 @@ export default function ActesScreen() {
   const [dataActa, setDataActa] = useState<Date>(new Date())
   const [saving, setSaving] = useState(false)
 
-  useFocusEffect(useCallback(() => { loadActes() }, [collaId]))
+  useAlEntrar(() => { loadActes() }, [collaId])
 
   useEffect(() => {
-    if (!actaId || actes.length === 0) return
+    if (!actaId || oberta.current === actaId || actes.length === 0) return
+    oberta.current = actaId
     const found = actes.find(a => a.id === actaId)
     if (found && viewMode === 'list') { setSelected(found); setViewMode('detail') }
   }, [actaId, actes])
 
   async function loadActes() {
-    setLoading(true)
     const { data } = await supabase
       .from('actes')
       .select('*')
@@ -60,17 +66,18 @@ export default function ActesScreen() {
     }
     setSaving(true)
     const { data: { user } } = await getUsuari()
-    const { data: acta, error } = await supabase.from('actes').insert({
+    const id = uuid()
+    let saved: SavedBlock[]
+    try { saved = await uploadBlocks(blocks, 'acta', id) } catch (e: any) { setSaving(false); Alert.alert('Error', e.message); return }
+    const { error } = await supabase.from('actes').insert({
+      id,
+      contingut_blocks: saved,
       colla_id: collaId,
       autor_id: user?.id,
       titol: titol.trim(),
       contingut: null,
-      data_acta: dataActa.toISOString().slice(0, 10),
-    }).select('id').single()
-    if (!error && acta) {
-      const saved = await uploadBlocks(blocks, 'acta', acta.id)
-      await supabase.from('actes').update({ contingut_blocks: saved }).eq('id', acta.id)
-    }
+      data_acta: diaLocal(dataActa),
+    })
     setSaving(false)
     if (error) {
       Alert.alert('Error', error.message)
@@ -99,10 +106,11 @@ export default function ActesScreen() {
       return
     }
     setSaving(true)
-    const saved = await uploadBlocks(blocks, 'acta', selected.id)
+    let saved: SavedBlock[]
+    try { saved = await uploadBlocks(blocks, 'acta', selected.id) } catch (e: any) { setSaving(false); Alert.alert('Error', e.message); return }
     const { error } = await supabase.from('actes').update({
       titol: titol.trim(),
-      data_acta: dataActa.toISOString().slice(0, 10),
+      data_acta: diaLocal(dataActa),
       contingut_blocks: saved,
     }).eq('id', selected.id)
     setSaving(false)

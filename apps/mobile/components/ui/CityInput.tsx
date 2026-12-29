@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react'
 import { View, StyleSheet, ActivityIndicator } from 'react-native'
+import { CAPS } from '@/lib/mapes'
 import { colors, typography, spacing, radius, shadows } from '@/theme'
 import { Text, TextInput } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
@@ -43,7 +44,7 @@ export function CityInput({ label, value, onChangeText, placeholder, error }: Pr
     setSearching(true)
     try {
       const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&q=${encodeURIComponent(q)}&accept-language=ca&countrycodes=es,ad`
-      const res = await fetch(url, { headers: { 'User-Agent': 'LaCollaApp/1.0' } })
+      const res = await fetch(url, CAPS)
       const data: NominatimResult[] = await res.json()
       setSuggestions(data)
     } catch {

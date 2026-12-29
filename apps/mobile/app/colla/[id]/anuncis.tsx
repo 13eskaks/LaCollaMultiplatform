@@ -1,6 +1,7 @@
 import { View, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native'
-import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router'
-import { useState, useCallback, useEffect } from 'react'
+import { useAlEntrar } from '@/lib/dades'
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useState, useEffect } from 'react'
 import { useDataCache } from '@/stores/dataCache'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
@@ -33,10 +34,7 @@ export default function AnuncisScreen() {
     if (cached?.anuncis?.length) { setAnuncis(cached.anuncis); setUserId(cached.userId ?? null); setLoading(false) }
   }, [collaId])
 
-  useFocusEffect(useCallback(() => {
-    if (dc.fresh(`anuncis_${collaId}`)) return
-    loadAnuncis()
-  }, [collaId]))
+  useAlEntrar(() => { loadAnuncis() }, [collaId])
 
   async function loadAnuncis() {
     const CK = `anuncis_${collaId}`

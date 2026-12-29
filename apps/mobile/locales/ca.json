@@ -390,5 +390,16 @@
   "agenda.torn": "Torn de neteja",
   "grup.entra.sub": "Entra per a llegir i escriure en els seus xats.",
   "colla.noTrobada": "No trobem esta colla",
-  "colla.noTrobada.sub": "Demana que et passen un enllaç nou."
+  "colla.noTrobada.sub": "Demana que et passen un enllaç nou.",
+  "data.triaDia": "Tria el dia",
+  "data.triaHora": "Tria l'hora",
+  "data.triaMes": "Canvia de mes o any",
+  "data.abans": "Anterior",
+  "data.despres": "Següent",
+  "data.hora": "Hora",
+  "data.minuts": "Minuts",
+  "instala": "Instal·la l'app",
+  "instala.sub": "Amb icona pròpia i a pantalla completa",
+  "instala.ios": "A Safari, toca el botó Compartir i després «Afegir a la pantalla d'inici».",
+  "instala.menu": "Obri el menú del navegador (⋮) i toca «Instal·la l'aplicació» o «Afig a la pantalla d'inici»."
 }

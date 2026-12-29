@@ -1,6 +1,8 @@
 import { View, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native'
+import { useAlEntrar } from '@/lib/dades'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useState, useEffect } from 'react'
+import { useTorna } from '@/lib/enrere'
+import { useState } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
@@ -18,16 +20,16 @@ import { IconButton } from '@/components/ui/Button'
 export default function AnunciDetailScreen() {
   const { id: collaId, aid } = useLocalSearchParams<{ id: string; aid: string }>()
   const router = useRouter()
+  const torna = useTorna()
   const { isComissioActiva } = useCollaStore()
   const [anunci, setAnunci] = useState<any>(null)
   const [allIds, setAllIds] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [userId, setUserId] = useState<string | null>(null)
 
-  useEffect(() => { load() }, [aid])
+  useAlEntrar(() => { load() }, [aid])
 
   async function load() {
-    setLoading(true)
     const [anunciRes, idsRes, authRes] = await Promise.all([
       supabase.from('anuncis').select('*, profiles(nom)').eq('id', aid).single(),
       supabase.from('anuncis').select('id')
@@ -47,7 +49,7 @@ export default function AnunciDetailScreen() {
       { text: 'Cancel·lar', style: 'cancel' },
       { text: 'Eliminar', style: 'destructive', onPress: async () => {
         await supabase.from('anuncis').delete().eq('id', aid)
-        router.back()
+        torna()
       }},
     ])
   }

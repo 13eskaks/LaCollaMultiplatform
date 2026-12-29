@@ -1,8 +1,10 @@
-import { View, ScrollView, StyleSheet, ActivityIndicator, Alert, Modal, Linking, Platform } from 'react-native'
-import { useLocalSearchParams, useFocusEffect } from 'expo-router'
-import { useState, useCallback } from 'react'
+import { View, ScrollView, StyleSheet, ActivityIndicator, Alert, Linking, Platform } from 'react-native'
+import { useAlEntrar } from '@/lib/dades'
+import { Modal } from '@/components/ui/Modal'
+import { useLocalSearchParams } from 'expo-router'
+import { useState } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import WebView from 'react-native-webview'
+import { Mapa } from '@/components/ui/Mapa'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
 import { colors, typography, spacing, radius, surfaces } from '@/theme'
@@ -76,10 +78,9 @@ export default function LlocsScreen() {
   const [saving, setSaving] = useState(false)
   const [nomError, setNomError] = useState('')
 
-  useFocusEffect(useCallback(() => { loadLlocs() }, [collaId]))
+  useAlEntrar(() => { loadLlocs() }, [collaId])
 
   async function loadLlocs() {
-    setLoading(true)
     const { data } = await supabase
       .from('colla_llocs').select('*').eq('colla_id', collaId).order('nom', { ascending: true })
     setLlocs(data ?? [])
@@ -190,7 +191,7 @@ export default function LlocsScreen() {
       )}
 
       {/* Form modal */}
-      <Modal visible={showFormModal} transparent animationType="slide">
+      <Modal visible={showFormModal} transparent animationType="slide" onRequestClose={() => setShowFormModal(false)}>
         <View style={styles.overlay}>
           <View style={styles.modal}>
             <Text style={styles.modalTitle}>{editItem ? 'Editar lloc' : 'Nou lloc'}</Text>
@@ -228,7 +229,7 @@ export default function LlocsScreen() {
       </Modal>
 
       {/* Map modal */}
-      <Modal visible={showMapModal} animationType="slide">
+      <Modal visible={showMapModal} animationType="slide" onRequestClose={() => setShowMapModal(false)}>
         <SafeAreaView style={{ flex: 1 }} edges={['top']}>
           <View style={styles.mapHeader}>
             <Tap onPress={() => setShowMapModal(false)}>
@@ -237,12 +238,7 @@ export default function LlocsScreen() {
             <Text style={styles.mapTitle}>Llocs de la colla</Text>
             <View style={{ width: 80 }} />
           </View>
-          <WebView
-            style={{ flex: 1 }}
-            source={{ html: buildMapHtml(llocs) }}
-            originWhitelist={['*']}
-            javaScriptEnabled
-          />
+          <Mapa html={buildMapHtml(llocs)} />
         </SafeAreaView>
       </Modal>
     </SafeAreaView>

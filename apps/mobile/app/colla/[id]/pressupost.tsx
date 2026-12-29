@@ -1,6 +1,8 @@
-import { View, ScrollView, StyleSheet, Alert, Modal } from 'react-native'
-import { useLocalSearchParams, useFocusEffect } from 'expo-router'
-import { useState, useCallback } from 'react'
+import { View, ScrollView, StyleSheet, Alert } from 'react-native'
+import { useAlEntrar } from '@/lib/dades'
+import { Modal } from '@/components/ui/Modal'
+import { useLocalSearchParams } from 'expo-router'
+import { useState, useEffect } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
@@ -32,10 +34,10 @@ export default function PressupostScreen() {
   const [importPressupostat, setImportPressupostat] = useState('')
   const [saving, setSaving] = useState(false)
 
-  useFocusEffect(useCallback(() => { loadPartides() }, [collaId, any]))
+  useEffect(() => { setLoading(true) }, [any])
+  useAlEntrar(() => { loadPartides() }, [collaId, any])
 
   async function loadPartides() {
-    setLoading(true)
     const { data } = await supabase
       .from('pressupost_partides')
       .select('*')
@@ -202,7 +204,7 @@ export default function PressupostScreen() {
         <Fab label="Afegir" onPress={() => setShowModal(true)} />
       )}
 
-      <Modal visible={showModal} transparent animationType="slide">
+      <Modal visible={showModal} transparent animationType="slide" onRequestClose={() => setShowModal(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modal}>
             <Text style={styles.modalTitle}>Nova partida</Text>
@@ -232,7 +234,7 @@ export default function PressupostScreen() {
           </View>
         </View>
       </Modal>
-      <Modal visible={showEditModal} transparent animationType="slide">
+      <Modal visible={showEditModal} transparent animationType="slide" onRequestClose={() => setShowEditModal(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modal}>
             <Text style={styles.modalTitle}>Actualitzar executat</Text>

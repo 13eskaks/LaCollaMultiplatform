@@ -1,6 +1,8 @@
-import { View, ScrollView, StyleSheet, ActivityIndicator, Modal, KeyboardAvoidingView, Platform, Alert } from 'react-native'
-import { useLocalSearchParams, useFocusEffect } from 'expo-router'
-import { useState, useCallback, useEffect } from 'react'
+import { View, ScrollView, StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform, Alert } from 'react-native'
+import { useAlEntrar } from '@/lib/dades'
+import { Modal } from '@/components/ui/Modal'
+import { useLocalSearchParams } from 'expo-router'
+import { useState, useEffect } from 'react'
 import { useDataCache } from '@/stores/dataCache'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
@@ -46,10 +48,7 @@ export default function MembresScreen() {
     if (cached?.membres?.length) { setMembres(cached.membres); setPendents(cached.pendents ?? []); setLoading(false) }
   }, [collaId])
 
-  useFocusEffect(useCallback(() => {
-    if (dc.fresh(`membres_${collaId}`)) return
-    loadMembres()
-  }, [collaId]))
+  useAlEntrar(() => { loadMembres() }, [collaId])
 
   async function loadMembres() {
     const CK = `membres_${collaId}`

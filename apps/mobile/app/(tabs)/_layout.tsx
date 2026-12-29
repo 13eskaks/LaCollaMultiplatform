@@ -3,6 +3,7 @@ import { AppState, StyleSheet, View } from 'react-native'
 import { Tabs, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
+import { avisaCanvi, useVersio } from '@/lib/dades'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/auth'
 import { useCollaStore } from '@/stores/colla'
@@ -20,12 +21,15 @@ const PESTANYES: { name: string; icon: IconName; titol: string }[] = [
   { name: 'perfil', icon: 'user',          titol: 'tabs.perfil' },
 ]
 
+const TAULES = ['events', 'event_rsvp', 'anuncis', 'votacions', 'colla_membres', 'grups', 'grup_membres', 'xats', 'forum_fils', 'quotes', 'despeses_compartides']
+
 /** Una única subscripció per a tota l'app: manté la llista de xats i els avisos al dia. */
 function useXatsAlDia(collaId: string | undefined, userId: string | undefined) {
   useEffect(() => {
     if (!userId) return
     const carrega = () => useXats.getState().carrega(collaId ?? null)
     carrega()
+    const canvis = useVersio.subscribe(() => { carrega(); useCollaStore.getState().loadColles() })
     let espera: ReturnType<typeof setTimeout> | undefined
     const canal = supabase.channel('xats-totals')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'xat_missatges' }, () => {
@@ -33,8 +37,10 @@ function useXatsAlDia(collaId: string | undefined, userId: string | undefined) {
         espera = setTimeout(carrega, 600) // una ràfega de missatges = una sola petició
       })
       .subscribe()
+    // El que canvien els altres. La base de dades només envia el que cadascú pot veure.
+    const altres = TAULES.reduce((c, table) => c.on('postgres_changes', { event: '*', schema: 'public', table }, avisaCanvi), supabase.channel('canvis')).subscribe()
     const app = AppState.addEventListener('change', estat => { if (estat === 'active') carrega() })
-    return () => { clearTimeout(espera); supabase.removeChannel(canal); app.remove() }
+    return () => { clearTimeout(espera); canvis(); supabase.removeChannel(altres); supabase.removeChannel(canal); app.remove() }
   }, [collaId, userId])
 }
 

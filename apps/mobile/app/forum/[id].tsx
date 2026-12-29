@@ -14,7 +14,8 @@ import { Tap } from '@/components/ui/Tap'
 import { Image } from '@/components/ui/Image'
 import { Icon } from '@/components/ui/Icon'
 import { tempsRelatiu } from '@/lib/temps'
-import { ScreenHeader, useTorna } from '@/components/ui/ScreenHeader'
+import { ScreenHeader } from '@/components/ui/ScreenHeader'
+import { useTorna } from '@/lib/enrere'
 import { IconButton, Button } from '@/components/ui/Button'
 
 export default function ForumFilScreen() {

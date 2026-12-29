@@ -1,12 +1,13 @@
 import { View, ScrollView, StyleSheet, ActivityIndicator } from 'react-native'
-import { useState, useCallback, useMemo, useEffect } from 'react'
-import { useRouter, useFocusEffect } from 'expo-router'
+import { useState, useMemo, useEffect } from 'react'
+import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Calendar, LocaleConfig } from 'react-native-calendars'
 import { useTranslation } from 'react-i18next'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
-import { useScreenCache } from '@/stores/screenCache'
+import { useDataCache } from '@/stores/dataCache'
+import { useAlEntrar } from '@/lib/dades'
 import { colors, typography, spacing, radius, surfaces, TIPUS_AGENDA, fonts } from '@/theme'
 import { diaLocal, idiomaData } from '@/lib/temps'
 import { EventDateBox } from '@/components/ui/EventDateBox'
@@ -76,13 +77,14 @@ function fullDayLabel(dateStr: string, todayStr: string) {
 }
 
 type ItemType = 'event' | 'torn' | 'acta'
+interface DadesAgenda { events: any[]; torns: any[]; actes: any[]; rsvpMap: Record<string, string>; configGrups: { membres: string[] }[] }
+const BUIDA: DadesAgenda = { events: [], torns: [], actes: [], rsvpMap: {}, configGrups: [] }
 type AgendaItem = { type: ItemType; data: any }
 
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function AgendaScreen() {
   const { collaActiva } = useCollaStore()
-  const screenCache     = useScreenCache()
   const router          = useRouter()
   const { t, i18n: i18nInst } = useTranslation()
 
@@ -97,25 +99,16 @@ export default function AgendaScreen() {
   const [selected, setSelected] = useState<string>(todayStr)
   const [year, setYear]         = useState(today.getFullYear())
   const [month, setMonth]       = useState(today.getMonth())
-  const [events, setEvents]           = useState<any[]>([])
-  const [torns, setTorns]             = useState<any[]>([])
-  const [actes, setActes]             = useState<any[]>([])
-  const [loading, setLoading]         = useState(true)
-  const [rsvpMap, setRsvpMap]         = useState<Record<string, string>>({})
-  const [configGrups, setConfigGrups] = useState<{ membres: string[] }[]>([])
+  const clau = `agenda_${collaActiva?.id}_${year}_${month}`
+  const dades = useDataCache(d => d._d[clau]?.v) as DadesAgenda | undefined
+  const { events, torns, actes, rsvpMap, configGrups } = dades ?? BUIDA
+  const loading = !dades
   const [showTorns, setShowTorns]     = useState(false)
 
-  useFocusEffect(useCallback(() => {
-    if (!collaActiva) return
-    const cacheKey = `agenda_${collaActiva.id}_${year}_${month}`
-    if (!screenCache.isStale(cacheKey) && events.length > 0) return
-    loadData()
-  }, [collaActiva?.id, year, month]))
+  useAlEntrar(() => { loadData() }, [collaActiva?.id, year, month])
 
   async function loadData() {
     if (!collaActiva) return
-    screenCache.touch(`agenda_${collaActiva.id}_${year}_${month}`)
-    if (events.length === 0) setLoading(true)
 
     const rangeStart = new Date(year, month, 1)
     rangeStart.setDate(rangeStart.getDate() - 7)
@@ -150,16 +143,11 @@ export default function AgendaScreen() {
       supabase.from('torns_config').select('grups').eq('colla_id', collaActiva.id).maybeSingle(),
     ])
 
-    setEvents(eventsRes.data ?? [])
-    setTorns(tornsRes.data ?? [])
-    setActes(actesRes.data ?? [])
-    if (configRes.data?.grups) setConfigGrups(configRes.data.grups)
-    if (rsvpRes?.data) {
-      const map: Record<string, string> = {}
-      for (const r of rsvpRes.data) map[r.event_id] = r.estat
-      setRsvpMap(map)
-    }
-    setLoading(false)
+    if (eventsRes.error) return // sense connexió: es queda el que ja es veia
+    useDataCache.getState().put(clau, {
+      events: eventsRes.data ?? [], torns: tornsRes.data ?? [], actes: actesRes.data ?? [], configGrups: configRes.data?.grups ?? [],
+      rsvpMap: Object.fromEntries((rsvpRes?.data ?? []).map((r: any) => [r.event_id, r.estat])),
+    })
   }
 
   const visibleTorns = useMemo(() => showTorns ? torns : [], [showTorns, torns])

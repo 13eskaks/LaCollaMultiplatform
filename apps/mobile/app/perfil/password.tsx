@@ -1,5 +1,6 @@
 import { View, StyleSheet, Alert } from 'react-native'
 import { useState } from 'react'
+import { useTorna } from '@/lib/enrere'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { supabase } from '@/lib/supabase'
@@ -11,6 +12,7 @@ import { Text } from '@/components/ui/Text'
 
 export default function PasswordScreen() {
   const router = useRouter()
+  const torna = useTorna()
   const [current, setCurrent] = useState('')
   const [newPass, setNewPass] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -34,7 +36,7 @@ export default function PasswordScreen() {
       Alert.alert('Error', error.message)
     } else {
       Alert.alert('Canvi realitzat', 'La contrasenya s\'ha actualitzat correctament', [
-        { text: 'D\'acord', onPress: () => router.back() },
+        { text: 'D\'acord', onPress: () => torna() },
       ])
     }
   }

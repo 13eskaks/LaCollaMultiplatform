@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react'
 import { View, StyleSheet, Switch, ScrollView, Alert } from 'react-native'
+import { diaLocal } from '@/lib/temps'
+import { uuid } from '@/lib/uuid'
 import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useTorna } from '@/lib/enrere'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { colors, typography, spacing, radius, surfaces } from '@/theme'
@@ -19,6 +22,7 @@ type Tipus = 'si_no' | 'opcions' | 'puntuacio'
 export default function CreateVotacioScreen() {
   const { id: collaId, votacioId } = useLocalSearchParams<{ id: string; votacioId?: string }>()
   const router = useRouter()
+  const torna = useTorna()
   const isEdit = !!votacioId
 
   const [pregunta, setPregunta] = useState('')
@@ -79,14 +83,18 @@ export default function CreateVotacioScreen() {
           vots_anonims: votsAnonims,
           permet_comentaris: permetComentaris,
           mostrar_resultats_temps_real: mostrarTempsReal,
-          data_limit: dataLimit ? dataLimit.toISOString().slice(0, 10) : null,
+          data_limit: dataLimit ? diaLocal(dataLimit) : null,
         }).eq('id', votacioId!)
         if (error) throw error
-        router.back()
+        torna()
         return
       }
 
+      const id = uuid()
+      const saved = await uploadBlocks(descBlocks, 'votacio', id)
       const { data: v, error } = await supabase.from('votacions').insert({
+        id,
+        descripcio_blocks: saved.length ? saved : null,
         colla_id: collaId,
         creador_id: user.id,
         pregunta: pregunta.trim(),
@@ -96,12 +104,10 @@ export default function CreateVotacioScreen() {
         vots_anonims: votsAnonims,
         permet_comentaris: permetComentaris,
         mostrar_resultats_temps_real: mostrarTempsReal,
-        data_limit: dataLimit ? dataLimit.toISOString().slice(0, 10) : null,
+        data_limit: dataLimit ? diaLocal(dataLimit) : null,
       }).select().single()
       if (error || !v) throw error ?? new Error('Error')
 
-      const saved = await uploadBlocks(descBlocks, 'votacio', v.id)
-      if (saved.length > 0) await supabase.from('votacions').update({ descripcio_blocks: saved }).eq('id', v.id)
 
       if (tipus === 'opcions') {
         await supabase.from('votacio_opcions').insert(
@@ -117,7 +123,7 @@ export default function CreateVotacioScreen() {
           [1, 2, 3, 4, 5].map(n => ({ votacio_id: v.id, text: String(n), ordre: n - 1 }))
         )
       }
-      router.back()
+      torna()
     } catch (e: any) {
       Alert.alert('Error', e.message)
     } finally {

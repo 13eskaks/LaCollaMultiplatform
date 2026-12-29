@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { View, StyleSheet, ScrollView, Switch, Alert, Modal, FlatList, Dimensions } from 'react-native'
+import { View, StyleSheet, ScrollView, Switch, Alert, FlatList, Dimensions } from 'react-native'
+import { Modal } from '@/components/ui/Modal'
+import { useTorna } from '@/lib/enrere'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as ImagePicker from 'expo-image-picker'
@@ -45,6 +47,7 @@ const PRESET_AVATARS = STYLES.flatMap(style =>
 
 export default function EditPerfilScreen() {
   const router = useRouter()
+  const torna = useTorna()
   const { t } = useTranslation()
   const { profile, loadProfile } = useAuthStore()
   const [nom, setNom] = useState(profile?.nom ?? '')
@@ -125,7 +128,7 @@ export default function EditPerfilScreen() {
 
       if (error) throw error
       await loadProfile()
-      router.back()
+      torna()
     } catch (e: any) {
       Alert.alert('Error', e.message)
     } finally {

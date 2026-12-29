@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { View, Modal, FlatList, StyleSheet } from 'react-native'
+import { View, FlatList, StyleSheet } from 'react-native'
+import { Modal } from '@/components/ui/Modal'
 import { Icon } from './Icon'
 import { colors, typography, spacing, radius } from '@/theme'
 import { Text } from '@/components/ui/Text'
@@ -30,7 +31,7 @@ export function YearPicker({ label, value, onChange }: Props) {
         <Icon name="caret-down" size={16} color={colors.gray[500]} />
       </Tap>
 
-      <Modal visible={open} transparent animationType="slide">
+      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <View style={styles.overlay}>
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>

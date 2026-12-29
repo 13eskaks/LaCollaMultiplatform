@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react'
 import { View, ScrollView, StyleSheet, Switch, Alert } from 'react-native'
+import { useTorna } from '@/lib/enrere'
 import { useRouter, useLocalSearchParams } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
-import { useScreenCache } from '@/stores/screenCache'
+import { uuid } from '@/lib/uuid'
 import { useXats } from '@/stores/xats'
 import { useTranslation } from 'react-i18next'
 import { colors, typography, spacing, radius, OXIDS } from '@/theme'
@@ -24,10 +25,10 @@ import { ScreenHeader } from '@/components/ui/ScreenHeader'
 
 export default function CreateEventScreen() {
   const router = useRouter()
+  const torna = useTorna()
   const { eventId, grupId: grupInicial } = useLocalSearchParams<{ eventId?: string; grupId?: string }>()
   const isEdit = !!eventId
   const { collaActiva } = useCollaStore()
-  const screenCache = useScreenCache()
 
   const [titol, setTitol] = useState('')
   const [grupId, setGrupId] = useState<string | null>(grupInicial ?? null)
@@ -128,12 +129,15 @@ export default function CreateEventScreen() {
         const saved = await uploadBlocks(blocks, 'event', eventId!)
         const { error } = await supabase.from('events').update({ ...payload, descripcio_blocks: saved }).eq('id', eventId)
         if (error) throw error
-        screenCache.invalidateAll()
-        router.back()
+        torna()
       } else {
         if (!collaActiva) return
+        const id = uuid()
+        const saved = await uploadBlocks(blocks, 'event', id)
         const { data: event, error } = await supabase.from('events').insert({
           ...payload,
+          id,
+          descripcio_blocks: saved.length ? saved : null,
           colla_id: collaActiva.id,
           notificar_membres: notificar,
         }).select().single()
@@ -141,14 +145,11 @@ export default function CreateEventScreen() {
         const { data: { user } } = await getUsuari()
         if (user) {
           await supabase.from('event_rsvp').insert({ event_id: event.id, user_id: user.id, estat: 'apuntat' })
-          const saved = await uploadBlocks(blocks, 'event', event.id)
-          if (saved.length > 0) await supabase.from('events').update({ descripcio_blocks: saved }).eq('id', event.id)
         }
-        screenCache.invalidateAll()
         router.replace(`/event/${event.id}`)
       }
     } catch (e: any) {
-      Alert.alert('Error', e.message)
+      Alert.alert("No s'ha pogut guardar", e.message)
     } finally {
       setLoading(false)
     }
@@ -158,7 +159,7 @@ export default function CreateEventScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScreenHeader backIcon="x" title={isEdit ? 'Editar event' : 'Nou event'} />
 
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.form} showsVerticalScrollIndicator={false}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Input
           label="Títol *"
           value={titol}

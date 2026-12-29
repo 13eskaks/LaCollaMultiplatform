@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import { confirma } from '@/lib/confirma'
+import { useAlEntrar } from '@/lib/dades'
 import { useEnfocada } from '@/lib/useEnfocada'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/auth'
@@ -22,7 +23,8 @@ import { IconText } from '@/components/ui/IconText'
 import { Input } from '@/components/ui/Input'
 import { ListItem } from '@/components/ui/ListItem'
 import { Rajola, Sanefa } from '@/components/ui/Rajola'
-import { ScreenHeader, useTorna } from '@/components/ui/ScreenHeader'
+import { ScreenHeader } from '@/components/ui/ScreenHeader'
+import { useTorna } from '@/lib/enrere'
 import { SkeletonLlista } from '@/components/ui/Skeleton'
 import { Tap } from '@/components/ui/Tap'
 import { Text } from '@/components/ui/Text'
@@ -57,7 +59,7 @@ export default function GrupScreen() {
   }, [id])
 
   // `ultim_at` canvia quan arriba un missatge a qualsevol xat del grup
-  useFocusEffect(useCallback(() => { carrega() }, [carrega, grup?.ultim_at, grup?.no_llegits]))
+  useAlEntrar(carrega, [carrega, grup?.ultim_at, grup?.no_llegits])
   useFocusEffect(useCallback(() => { carregaGrups(collaId) }, [collaId]))
 
   const obri = useCallback((x: Xat) => router.push(`/xat/${x.id}` as any), [])

@@ -1,6 +1,6 @@
 import { View, StyleSheet } from 'react-native'
 import * as ImagePicker from 'expo-image-picker'
-import { supabase } from '@/lib/supabase'
+import { pujaImatge } from '@/lib/upload'
 import { colors, typography, spacing, radius } from '@/theme'
 import { Text, TextInput } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
@@ -60,36 +60,6 @@ export function blocksFromSaved(saved: SavedBlock[]): RichBlock[] {
 
 // ── upload ───────────────────────────────────────────────────────────────────
 
-async function uploadImg(uri: string, entityType: string, entityId: string): Promise<string | null> {
-  const rawExt = uri.split('.').pop()?.split('?')[0]?.toLowerCase() ?? 'jpg'
-  const ext = rawExt === 'jpeg' ? 'jpg' : rawExt
-  const mime = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`
-  const path = `${entityType}/${entityId}/${Date.now()}.${ext}`
-  try {
-    const { data: { session } } = await supabase.auth.getSession()
-    if (!session) { console.error('[RichBody] no session'); return null }
-    const form = new FormData()
-    form.append('file', { uri, type: mime, name: `upload.${ext}` } as any)
-    const res = await fetch(
-      `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/imatges/${path}`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-          apikey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',
-          'x-upsert': 'true',
-        },
-        body: form,
-      },
-    )
-    if (!res.ok) { console.error('[RichBody upload]', res.status, await res.text()); return null }
-    return `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/imatges/${path}`
-  } catch (e: any) {
-    console.error('[RichBody upload]', e?.message ?? e)
-    return null
-  }
-}
-
 export async function uploadBlocks(
   blocks: RichBlock[],
   entityType: string,
@@ -109,8 +79,7 @@ export async function uploadBlocks(
       if (b.url) {
         out.push({ type: 'image', url: b.url })
       } else if (b.uri) {
-        const url = await uploadImg(b.uri, entityType, entityId)
-        if (url) out.push({ type: 'image', url })
+        out.push({ type: 'image', url: await pujaImatge('imatges', `${entityType}/${entityId}/foto`, b.uri) })
       }
     } else if (b.type === 'stat_item') {
       out.push({ type: 'stat_item', num: b.num, label: b.label, ...(b.icon ? { icon: b.icon } : {}) })

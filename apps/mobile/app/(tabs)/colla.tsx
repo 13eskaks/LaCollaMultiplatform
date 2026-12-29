@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
-import { useFocusEffect, useRouter } from 'expo-router'
+import { useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import { MODULS } from '@/lib/moduls'
+import { useAlEntrar } from '@/lib/dades'
 import { useEnfocada } from '@/lib/useEnfocada'
 import { supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
@@ -50,7 +51,7 @@ export default function CollaScreen() {
     })
   }, [id, comissio])
 
-  useFocusEffect(useCallback(() => { loadColles(); carrega() }, [carrega]))
+  useAlEntrar(carrega, [carrega])
 
   if (!collaActiva) return <View style={[styles.pantalla, { paddingTop: insets.top }]}><EmptyState icon="users-three" title={t('colla.tab.noGroup')} subtitle={t('colla.tab.noGroup.sub')} /></View>
 

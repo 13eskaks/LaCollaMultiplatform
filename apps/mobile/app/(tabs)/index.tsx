@@ -1,10 +1,12 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
-import { useFocusEffect, useRouter } from 'expo-router'
+import { useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import * as Haptics from 'expo-haptics'
+import { isComissio } from '@lacolla/shared'
+import { useAlEntrar } from '@/lib/dades'
 import { useEnfocada } from '@/lib/useEnfocada'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { diaLocal, hora, idiomaData, tempsRelatiu } from '@/lib/temps'
@@ -124,14 +126,22 @@ export default function IniciScreen() {
     if (noves) useDataCache.getState().put(`inici_${collaId}`, noves)
   }, [collaId, comissio])
 
-  useFocusEffect(useCallback(() => {
-    if (!collaId) return
-    carrega()
-    const canal = supabase.channel(`inici-${collaId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'anuncis', filter: `colla_id=eq.${collaId}` }, carrega)
-      .subscribe()
-    return () => { supabase.removeChannel(canal) }
-  }, [collaId, carrega]))
+  useAlEntrar(carrega, [carrega])
+
+  // Les altres colles es carreguen per darrere: en canviar de colla ja hi és tot
+  useEffect(() => {
+    if (!dades) return
+    let viu = true
+    ;(async () => {
+      for (const c of colles) {
+        const clauC = `inici_${c.id}`
+        if (!viu || useDataCache.getState().get(clauC)) continue
+        const d = await carregaInici(c.id, !!c.membership && isComissio(c.membership.rol))
+        if (d) useDataCache.getState().put(clauC, d)
+      }
+    })()
+    return () => { viu = false }
+  }, [!!dades, colles.length])
 
   async function commutaRsvp(id: string) {
     if (!dades || !profile) return

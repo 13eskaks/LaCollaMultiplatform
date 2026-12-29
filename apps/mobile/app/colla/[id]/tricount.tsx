@@ -1,6 +1,8 @@
-import { View, ScrollView, StyleSheet, ActivityIndicator, Alert, Modal } from 'react-native'
-import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router'
-import { useState, useCallback, useMemo } from 'react'
+import { View, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native'
+import { useAlEntrar } from '@/lib/dades'
+import { Modal } from '@/components/ui/Modal'
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useState, useMemo } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
@@ -146,10 +148,9 @@ export default function TricountScreen() {
   const [settlingId, setSettlingId] = useState<string | null>(null)  // settlement being confirmed
   const [confirmModal, setConfirmModal] = useState<Settlement | null>(null)
 
-  useFocusEffect(useCallback(() => { loadAll() }, [collaId]))
+  useAlEntrar(() => { loadAll() }, [collaId])
 
   async function loadAll() {
-    setLoading(true)
     const { data: { user } } = await getUsuari()
     setMyId(user?.id ?? null)
 
@@ -455,7 +456,7 @@ export default function TricountScreen() {
       <Fab label="Afegir" onPress={() => router.push(`/colla/${collaId}/tricount/nova` as any)} />
 
       {/* Confirm settlement modal */}
-      <Modal visible={!!confirmModal} transparent animationType="fade">
+      <Modal visible={!!confirmModal} transparent animationType="fade" onRequestClose={() => setConfirmModal(null)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modal}>
             <Text style={styles.modalTitle}>Confirmar pagament</Text>
