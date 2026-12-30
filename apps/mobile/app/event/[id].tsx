@@ -1,7 +1,7 @@
 import { View, ScrollView, StyleSheet, ActivityIndicator, Linking, Alert } from 'react-native'
 import { useAlEntrar } from '@/lib/dades'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { formatHora } from '@lacolla/shared'
@@ -22,6 +22,11 @@ import { Image } from '@/components/ui/Image'
 import { Icon } from '@/components/ui/Icon'
 import { Comptador } from '@/components/ui/Badge'
 import { useTorna } from '@/lib/enrere'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { StatusBar } from 'expo-status-bar'
+import { IconButton } from '@/components/ui/Button'
+import { Enrajolat } from '@/components/ui/Rajola'
+import { Vel } from '@/components/colla/CapPagina'
 import { resum, type Xat } from '@/stores/xats'
 
 export default function EventScreen() {
@@ -42,6 +47,12 @@ export default function EventScreen() {
   const [carpoolingKey, setCarpoolingKey] = useState(0)
   const [xat, setXat] = useState<Xat | null>(null)
   const torna = useTorna()
+  const insets = useSafeAreaInsets()
+  const [exclosos, setExclosos] = useState<string[]>([])
+  const amagat = (event?.exclosos ?? []).join()
+  useEffect(() => {
+    if (amagat) supabase.from('profiles').select('nom, sobrenom').in('id', amagat.split(',')).then(({ data }) => setExclosos((data ?? []).map(p => p.sobrenom || p.nom)))
+  }, [amagat])
 
   useAlEntrar(() => { loadEvent() }, [id])
 
@@ -160,54 +171,31 @@ export default function EventScreen() {
 
   return (
     <View style={styles.container}>
+      <StatusBar style="light" />
       <ScrollView showsVerticalScrollIndicator={false} bounces>
         {/* Hero */}
-        {event.imatge_url ? (
-          <View style={styles.hero}>
-            <Image source={{ uri: event.imatge_url }} style={styles.heroImg} />
-            <View style={styles.heroOverlay} />
-            <SafeAreaView style={styles.heroContent} edges={['top']}>
-              <View style={styles.headerRow}>
-                <Tap style={styles.heroBtn} onPress={torna} accessibilityLabel={t('common.back')}>
-                  <Icon name="arrow-left" size={22} color={colors.white} />
-                </Tap>
-                {canManage && (
-                  <View style={styles.headerActions}>
-                    <Tap style={styles.heroBtn} onPress={goToEdit} accessibilityLabel={t('common.edit')}>
-                      <Icon name="pencil-simple" size={18} color={colors.white} />
-                    </Tap>
-                    {comissio && <Tap style={styles.heroBtn} onPress={handleDelete} accessibilityLabel={t('common.delete')}>
-                      <Icon name="trash" size={18} color={colors.white} />
-                    </Tap>}
-                  </View>
-                )}
+        <View style={[styles.hero, { height: 300 + insets.top }]}>
+          {event.imatge_url ? <Image source={{ uri: event.imatge_url }} style={StyleSheet.absoluteFill} /> : <Enrajolat llavor={event.titol} mida={72} />}
+          <Vel color={event.color ?? colors.primary[600]} />
+          <View style={[styles.headerRow, { top: insets.top + spacing[2] }]}>
+            <IconButton icon="arrow-left" label={t('common.back')} fons={colors.white} color={colors.gray[900]} onPress={torna} />
+            {canManage && (
+              <View style={styles.headerActions}>
+                <IconButton icon="pencil-simple" size={20} label={t('common.edit')} fons={colors.white} color={colors.gray[900]} onPress={goToEdit} />
+                {comissio && <IconButton icon="trash" size={20} label={t('common.delete')} fons={colors.white} color={colors.danger[500]} onPress={handleDelete} />}
               </View>
-            </SafeAreaView>
-            <View style={styles.heroText}>
-              <Text style={styles.collaName}>{[event.colles?.nom, xat?.grup_nom].filter(Boolean).join(' · ')}</Text>
-              <Text style={styles.heroTitle}>{event.titol}</Text>
-            </View>
+            )}
           </View>
-        ) : (
-          <SafeAreaView style={styles.plainHeaderWrap} edges={['top']}>
-            <View style={styles.headerRow}>
-              <Tap style={styles.darkBtn} onPress={torna} accessibilityLabel={t('common.back')}>
-                <Icon name="arrow-left" size={22} color={colors.gray[700]} />
-              </Tap>
-              {canManage && (
-                <View style={styles.headerActions}>
-                  <Tap style={styles.darkActionBtn} onPress={goToEdit} accessibilityLabel={t('common.edit')}>
-                    <Icon name="pencil-simple" size={17} color={colors.gray[600]} />
-                  </Tap>
-                  {comissio && <Tap style={styles.dangerActionBtn} onPress={handleDelete} accessibilityLabel={t('common.delete')}>
-                    <Icon name="trash" size={17} color={colors.danger[500]} />
-                  </Tap>}
-                </View>
-              )}
-            </View>
-            <Text style={styles.collaNameDark}>{[event.colles?.nom, xat?.grup_nom].filter(Boolean).join(' · ')}</Text>
-            <Text style={styles.plainTitle}>{event.titol}</Text>
-          </SafeAreaView>
+          <View style={styles.heroText}>
+            <Text style={styles.collaName}>{[event.colles?.nom, xat?.grup_nom].filter(Boolean).join(' · ')}</Text>
+            <Text style={styles.heroTitle}>{event.titol}</Text>
+          </View>
+        </View>
+        {event.exclosos?.length > 0 && (
+          <View style={styles.secret}>
+            <Icon name="eye-slash" size={22} color={colors.gold[700]} />
+            <Text style={styles.secretText}>{exclosos.length ? t('event.secret', { noms: exclosos.join(', ') }) : t('event.secret.sense')}</Text>
+          </View>
         )}
 
         <View style={styles.body}>
@@ -334,29 +322,16 @@ const styles = StyleSheet.create({
   loader:           { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.white },
   notFound:         { ...typography.body, color: colors.gray[500] },
 
-  // Shared header row
-  headerRow:        { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.screenH, paddingVertical: spacing[3] },
+  headerRow:        { position: 'absolute', left: spacing.screenH, right: spacing.screenH, flexDirection: 'row', justifyContent: 'space-between' },
   headerActions:    { flexDirection: 'row', gap: spacing[2] },
-
-  // Hero amb imatge
-  hero:             { height: 280, position: 'relative' },
-  heroImg:          { width: '100%', height: '100%' },
-  heroOverlay:      { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
-  heroContent:      { ...StyleSheet.absoluteFillObject },
-  heroBtn:          { width: 42, height: 42, borderRadius: radius.sm, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'center', alignItems: 'center' },
-  heroText:         { position: 'absolute', bottom: spacing[4], paddingHorizontal: spacing.screenH },
-  collaName:        { ...typography.caption, color: 'rgba(255,255,255,0.75)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4 },
+  hero:             { backgroundColor: colors.primary[600], overflow: 'hidden' },
+  heroText:         { position: 'absolute', left: spacing[6], right: spacing[6], bottom: spacing[6], gap: spacing[1] },
+  collaName:        { ...typography.label, color: colors.white, opacity: 0.85 },
   heroTitle:        { ...typography.display, color: colors.white },
+  secret:           { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: spacing[6], paddingVertical: spacing[4], backgroundColor: colors.gold[50], borderBottomWidth: 1, borderBottomColor: colors.gold[100] },
+  secretText:       { ...typography.body, color: colors.gold[700], fontWeight: '500', flex: 1 },
 
-  // Header sense imatge
-  plainHeaderWrap:  { backgroundColor: colors.white, paddingBottom: spacing[4], borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
-  darkBtn:          { width: 42, height: 42, borderRadius: radius.sm, backgroundColor: colors.gray[100], justifyContent: 'center', alignItems: 'center' },
-  darkActionBtn:    { width: 42, height: 42, borderRadius: radius.sm, backgroundColor: colors.gray[100], justifyContent: 'center', alignItems: 'center' },
-  dangerActionBtn:  { width: 42, height: 42, borderRadius: radius.sm, backgroundColor: colors.danger[50], justifyContent: 'center', alignItems: 'center' },
-  collaNameDark:    { ...typography.caption, color: colors.gray[500], textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4, paddingHorizontal: spacing.screenH },
-  plainTitle:       { ...typography.display, color: colors.gray[900], paddingHorizontal: spacing.screenH },
-
-  body:             { padding: spacing.screenH, gap: spacing[4] },
+  body:             { padding: spacing.screenH, paddingTop: spacing[5], gap: spacing[6] },
   infoCard:         { backgroundColor: colors.white, borderRadius: radius.md, ...surfaces.card, overflow: 'hidden' },
   infoRow:          { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3], padding: spacing[4], borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
     infoText:         { ...typography.bodyLg, color: colors.gray[800], fontWeight: '500' },

@@ -10,7 +10,8 @@ import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { DatePicker } from '@/components/ui/DatePicker'
-import { RichBodyEditor, uploadBlocks, blocksFromSaved, makeTextBlock } from '@/components/ui/RichBody'
+import { uploadBlocks, blocksFromSaved, makeTextBlock } from '@/components/ui/RichBody'
+import { EditorBlocs } from '@/components/ui/EditorBlocs'
 import type { RichBlock, SavedBlock } from '@/components/ui/RichBody'
 import { Text } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
@@ -140,7 +141,7 @@ export default function CreateVotacioScreen() {
 
         <View style={{ gap: spacing[1] }}>
           <Text style={styles.sectionLabel}>Descripció (opcional)</Text>
-          <RichBodyEditor blocks={descBlocks} onChange={setDescBlocks} placeholder="Context addicional..." minHeight={80} />
+          <EditorBlocs blocks={descBlocks} onChange={setDescBlocks} placeholder="Context addicional..." minHeight={80} />
         </View>
 
         {!isEdit && (

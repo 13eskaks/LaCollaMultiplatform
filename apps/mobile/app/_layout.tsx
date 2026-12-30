@@ -16,6 +16,7 @@ import { useCollaStore } from '@/stores/colla'
 import { useDataCache } from '@/stores/dataCache'
 import '@/lib/enrere'
 import { Avisos } from '@/components/ui/Avisos'
+import { Retall } from '@/components/ui/Retall'
 import i18n, { loadStoredLanguage } from '@/lib/i18n'
 import { colors } from '@/theme'
 
@@ -80,6 +81,7 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.gray[50] } }}>
         {MODALS.map(name => <Stack.Screen key={name} name={name} options={{ presentation: 'modal' }} />)}
       </Stack>
+      <Retall />
       <Avisos />
     </I18nextProvider>
   )

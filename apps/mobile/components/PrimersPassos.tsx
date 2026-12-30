@@ -16,6 +16,8 @@ import { Text } from '@/components/ui/Text'
 type Estat = Record<string, boolean>
 interface Pas { clau: string; icona: IconName; ruta: string; opcional?: boolean }
 
+const ANIVERSARI: Pas = { clau: 'aniversari', icona: 'cake', ruta: '/perfil/edit?obri=aniversari' }
+
 const passosDe = (id: string, comissio: boolean): Pas[] => comissio ? [
   { clau: 'gent', icona: 'user-plus', ruta: `/colla/${id}/invitar` },
   { clau: 'rols', icona: 'crown', ruta: `/colla/${id}/membres` },
@@ -24,8 +26,10 @@ const passosDe = (id: string, comissio: boolean): Pas[] => comissio ? [
   { clau: 'event', icona: 'calendar-dots', ruta: '/event/create' },
   { clau: 'portada', icona: 'images-square', ruta: `/colla/${id}/landing-editor` },
   { clau: 'connexio', icona: 'handshake', ruta: `/colla/${id}/connexions`, opcional: true },
+  ANIVERSARI,
 ] : [
   { clau: 'foto', icona: 'camera', ruta: '/perfil/edit' },
+  ANIVERSARI,
   { clau: 'meugrup', icona: 'chats-circle', ruta: '/(tabs)/xats' },
   { clau: 'assistix', icona: 'calendar-dots', ruta: '/(tabs)/agenda' },
   { clau: 'cotxe', icona: 'car-profile', ruta: '/perfil/garatge', opcional: true },
@@ -93,7 +97,18 @@ export function PrimersPassos({ collaId, comissio }: { collaId: string; comissio
       <View style={styles.fites}>
         {obligats.map((p, i) => <View key={p.clau} style={[styles.fita, i < fets && styles.fitaFeta]} />)}
       </View>
-      {passos.filter(p => !estat[p.clau]).map(p => {
+      {fets > 0 && (
+        <View style={styles.fetes}>
+          {passos.filter(p => estat[p.clau]).map(p => (
+            <View key={p.clau} style={styles.feta}>
+              <Icon name="check-circle" size={20} color={colors.success[500]} />
+              <Text style={styles.fetaText}>{t(`passos.${p.clau}`)}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+      <Text style={styles.ara}>{t('passos.ara')}</Text>
+      {passos.filter(p => !estat[p.clau]).sort((a, b) => Number(!!a.opcional) - Number(!!b.opcional)).map(p => {
         const ara = p === seguent
         return (
           <Tap key={p.clau} style={[styles.pas, ara && styles.pasAra]} onPress={() => router.push(p.ruta as any)} accessibilityState={{ checked: false }}>
@@ -125,6 +140,10 @@ const styles = StyleSheet.create({
   fites:    { flexDirection: 'row', gap: 4, paddingHorizontal: spacing[4], paddingTop: spacing[3], paddingBottom: spacing[2] },
   fita:     { flex: 1, height: 8, borderRadius: 2, backgroundColor: colors.gray[200] },
   fitaFeta: { backgroundColor: colors.gold[500] },
+  fetes:    { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing[4], rowGap: spacing[1], paddingHorizontal: spacing[4], paddingTop: spacing[1] },
+  feta:     { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  fetaText: { ...typography.bodySm, color: colors.gray[500], textDecorationLine: 'line-through' },
+  ara:      { ...typography.label, color: colors.primary[600], paddingHorizontal: spacing[4], paddingTop: spacing[4], paddingBottom: spacing[2] },
   pas:      { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: spacing[4], minHeight: 48, paddingVertical: spacing[2] },
   pasAra:   { backgroundColor: colors.primary[50], paddingVertical: spacing[3] },
   pasTitol: { ...typography.body, fontWeight: '500', color: colors.gray[900] },

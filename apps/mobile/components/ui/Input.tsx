@@ -44,12 +44,12 @@ export function Input({ label, error, icon, rightIcon, rightIconLabel, onRightIc
 }
 
 const styles = StyleSheet.create({
-  wrapper:     { gap: 6 },
+  wrapper:     { gap: 8 },
   label:       { ...typography.label, color: colors.gray[700] },
-  container:   { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderColor: colors.gray[200], borderRadius: radius.sm, backgroundColor: colors.white, paddingHorizontal: 14 },
+  container:   { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderColor: colors.gray[200], borderRadius: radius.md, backgroundColor: colors.white, paddingHorizontal: 16 },
   focused:     { borderColor: colors.primary[600] },
   errorBorder: { borderColor: colors.danger[500] },
-  input:       { flex: 1, fontSize: 16, color: colors.gray[900], minHeight: 46, padding: 0 },
+  input:       { flex: 1, fontSize: 16, color: colors.gray[900], minHeight: 50, padding: 0 },
   multiline:   { paddingVertical: 12, minHeight: 96 },
   error:       { ...typography.bodySm, color: colors.danger[500] },
 })

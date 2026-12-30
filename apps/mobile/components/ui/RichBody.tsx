@@ -1,100 +1,111 @@
-import { View, StyleSheet } from 'react-native'
-import * as ImagePicker from 'expo-image-picker'
-import { avançaImatge, pujaAvançada } from '@/lib/upload'
-import { colors, typography, spacing, radius } from '@/theme'
-import { Text, TextInput } from '@/components/ui/Text'
+import { useState } from 'react'
+import { Linking, StyleSheet, View } from 'react-native'
+import { useTranslation } from 'react-i18next'
+import { pujaAvançada } from '@/lib/upload'
+import i18n from '@/lib/i18n'
+import { colors, fonts, typography, spacing, radius } from '@/theme'
+import { Text } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
 import { Image } from '@/components/ui/Image'
 import { Icon, type IconName } from '@/components/ui/Icon'
-import { IconText } from '@/components/ui/IconText'
+import { Emoji, esEmojiSistema, TextAmbEmojis } from '@/components/ui/Emoji'
+import { Enrajolat } from '@/components/ui/Rajola'
+import { VisorFotos } from '@/components/ui/VisorFotos'
 
-// ── types ──────────────────────────────────────────────────────────────────
+// ── tipus ──────────────────────────────────────────────────────────────────
 
 export type KpiType = 'members' | 'years' | 'events_year' | 'events_total'
-
-export type RichBlock =
-  | { type: 'text';      id: string; content: string }
-  | { type: 'image';     id: string; uri?: string; url?: string }
-  | { type: 'heading';   id: string; content: string }
-  | { type: 'divider';   id: string }
-  | { type: 'stats';     id: string }
-  | { type: 'stat_item'; id: string; num: string; label: string; icon?: string }
-  | { type: 'callout';   id: string; content: string; icon?: string; color?: string }
-  | { type: 'kpi';       id: string; kpiType: KpiType }
+export interface Xifra { num: string; label: string }
 
 export type SavedBlock =
   | { type: 'text';      content: string }
-  | { type: 'image';     url: string }
+  | { type: 'image';     url: string; peu?: string }
   | { type: 'heading';   content: string }
   | { type: 'divider' }
+  | { type: 'callout';   content: string; icon?: string; color?: string }
+  | { type: 'galeria';   urls: string[] }
+  | { type: 'cita';      content: string; autor?: string }
+  | { type: 'boto';      text: string; url: string }
+  | { type: 'xifres';    auto: KpiType[]; propies: Xifra[] }
+  /** Color de la pàgina de la colla. No es pinta. */
+  | { type: 'estil';     color: string }
+  // Pàgines fetes amb l'editor antic
   | { type: 'stats' }
   | { type: 'stat_item'; num: string; label: string; icon?: string }
-  | { type: 'callout';   content: string; icon?: string; color?: string }
   | { type: 'kpi';       kpiType: KpiType }
+
+type AmbId<T> = T extends unknown ? T & { id: string } : never
+export type FotoBloc = { uri?: string; url?: string }
+export type RichBlock =
+  | AmbId<Exclude<SavedBlock, { type: 'image' } | { type: 'galeria' }>>
+  | ({ type: 'image'; id: string; peu?: string } & FotoBloc)
+  | { type: 'galeria'; id: string; fotos: FotoBloc[] }
 
 export type CollaData = {
   nom?: string; localitat?: string; any_fundacio?: number; membresCount?: number
   eventsYear?: number; eventsTotal?: number
 }
 
-export const KPI_DEFS: Record<KpiType, { icon: IconName; label: string; getValue: (c: CollaData) => string }> = {
-  members:      { icon: 'users-three', label: 'Membres actius',     getValue: c => c.membresCount != null ? String(c.membresCount) : '—' },
-  years:        { icon: 'bank', label: 'Anys de vida',       getValue: c => c.any_fundacio ? String(new Date().getFullYear() - c.any_fundacio) : '—' },
-  events_year:  { icon: 'calendar-dots', label: 'Activitats enguany', getValue: c => c.eventsYear != null ? String(c.eventsYear) : '—' },
-  events_total: { icon: 'trophy', label: 'Actuacions totals',  getValue: c => c.eventsTotal != null ? String(c.eventsTotal) : '—' },
+export const KPI_DEFS: Record<KpiType, { icon: IconName; getValue: (c: CollaData) => number | null }> = {
+  members:      { icon: 'users-three',   getValue: c => c.membresCount ?? null },
+  years:        { icon: 'bank',          getValue: c => (c.any_fundacio ? new Date().getFullYear() - c.any_fundacio : null) },
+  events_year:  { icon: 'calendar-dots', getValue: c => c.eventsYear ?? null },
+  events_total: { icon: 'trophy',        getValue: c => c.eventsTotal ?? null },
 }
 
-// ── helpers ─────────────────────────────────────────────────────────────────
+// ── ajudes ─────────────────────────────────────────────────────────────────
 
 let _seq = Date.now()
-function uid() { return String(_seq++) }
+export const uidBloc = () => String(_seq++)
 
 export function makeTextBlock(content = ''): RichBlock {
-  return { type: 'text', id: uid(), content }
+  return { type: 'text', id: uidBloc(), content }
 }
 
+/** Per a editar. Les xifres soltes de l'editor antic s'ajunten en un sol bloc. */
 export function blocksFromSaved(saved: SavedBlock[]): RichBlock[] {
   if (!Array.isArray(saved)) return []
-  return saved.map(b => ({ ...b, id: uid() } as RichBlock))
-}
-
-// ── upload ───────────────────────────────────────────────────────────────────
-
-export async function uploadBlocks(
-  blocks: RichBlock[],
-  entityType: string,
-  entityId: string,
-): Promise<SavedBlock[]> {
-  const out: SavedBlock[] = []
-  for (const b of blocks) {
-    if (b.type === 'text') {
-      if (b.content.trim()) out.push({ type: 'text', content: b.content.trim() })
-    } else if (b.type === 'heading') {
-      if (b.content.trim()) out.push({ type: 'heading', content: b.content.trim() })
-    } else if (b.type === 'divider') {
-      out.push({ type: 'divider' })
-    } else if (b.type === 'stats') {
-      out.push({ type: 'stats' })
-    } else if (b.type === 'image') {
-      if (b.url) {
-        out.push({ type: 'image', url: b.url })
-      } else if (b.uri) {
-        out.push({ type: 'image', url: await pujaAvançada('imatges', `${entityType}/${entityId}/foto`, b.uri) })
-      }
-    } else if (b.type === 'stat_item') {
-      out.push({ type: 'stat_item', num: b.num, label: b.label, ...(b.icon ? { icon: b.icon } : {}) })
-    } else if (b.type === 'callout') {
-      if (b.content.trim()) out.push({ type: 'callout', content: b.content.trim(), ...(b.icon ? { icon: b.icon } : {}), ...(b.color ? { color: b.color } : {}) })
-    } else if (b.type === 'kpi') {
-      out.push({ type: 'kpi', kpiType: b.kpiType })
-    }
+  const out: RichBlock[] = []
+  for (const b of ajuntaXifres(saved)) {
+    if (b.type === 'galeria') out.push({ type: 'galeria', id: uidBloc(), fotos: b.urls.map(url => ({ url })) })
+    else out.push({ ...b, id: uidBloc() } as RichBlock)
   }
   return out
 }
 
-// ── editor ───────────────────────────────────────────────────────────────────
+function ajuntaXifres(blocks: SavedBlock[]): SavedBlock[] {
+  const out: SavedBlock[] = []
+  for (const b of blocks) {
+    if (b.type !== 'stats' && b.type !== 'kpi' && b.type !== 'stat_item') { out.push(b); continue }
+    let x = out[out.length - 1]
+    if (x?.type !== 'xifres') out.push(x = { type: 'xifres', auto: [], propies: [] })
+    if (b.type === 'stat_item') { if (b.num || b.label) x.propies.push({ num: b.num, label: b.label }) }
+    else for (const k of (b.type === 'stats' ? ['members', 'years'] : [b.kpiType]) as KpiType[]) if (!x.auto.includes(k)) x.auto.push(k)
+  }
+  return out
+}
 
-function applyListFormatting(newText: string, oldText: string): string {
+export const adreçaWeb = (u: string) => (/^(https?:|mailto:|tel:)/i.test(u.trim()) ? u.trim() : `https://${u.trim()}`)
+
+/** Puja les fotos que falten i deixa només els blocs amb contingut. */
+export async function uploadBlocks(blocks: RichBlock[], entityType: string, entityId: string): Promise<SavedBlock[]> {
+  const puja = async (f: FotoBloc) => f.url ?? (f.uri ? pujaAvançada('imatges', `${entityType}/${entityId}/foto`, f.uri) : null)
+  const fets = await Promise.all(blocks.map(async (b): Promise<SavedBlock | null> => {
+    switch (b.type) {
+      case 'text': case 'heading': return b.content.trim() ? { type: b.type, content: b.content.trim() } : null
+      case 'callout': return b.content.trim() ? { type: 'callout', content: b.content.trim(), icon: b.icon, color: b.color } : null
+      case 'cita': return b.content.trim() ? { type: 'cita', content: b.content.trim(), autor: b.autor?.trim() || undefined } : null
+      case 'boto': return b.text.trim() && b.url.trim() ? { type: 'boto', text: b.text.trim(), url: adreçaWeb(b.url) } : null
+      case 'image': { const url = await puja(b); return url ? { type: 'image', url, ...(b.peu?.trim() ? { peu: b.peu.trim() } : {}) } : null }
+      case 'galeria': { const urls = (await Promise.all(b.fotos.map(puja))).filter((u): u is string => !!u); return urls.length ? { type: 'galeria', urls } : null }
+      case 'xifres': { const propies = b.propies.filter(x => x.num.trim() && x.label.trim()); return b.auto.length || propies.length ? { type: 'xifres', auto: b.auto, propies } : null }
+      default: { const { id, ...resta } = b; return resta as SavedBlock }
+    }
+  }))
+  return fets.filter((b): b is SavedBlock => !!b)
+}
+
+export function applyListFormatting(newText: string, oldText: string): string {
   // Replace "- " or "* " at start of a line with "• "
   let text = newText.replace(/(^|\n)([-*]) /g, '$1• ')
 
@@ -119,204 +130,149 @@ function applyListFormatting(newText: string, oldText: string): string {
   return text
 }
 
-export function RichBodyEditor({
-  blocks,
-  onChange,
-  placeholder = 'Escriu aquí...',
-  minHeight = 120,
-}: {
-  blocks: RichBlock[]
-  onChange: (blocks: RichBlock[]) => void
-  placeholder?: string
-  minHeight?: number
-}) {
-  function updateText(id: string, newContent: string) {
-    const old = (blocks.find(b => b.id === id) as { type: 'text'; content: string } | undefined)?.content ?? ''
-    const content = applyListFormatting(newContent, old)
-    onChange(blocks.map(b => b.id === id && b.type === 'text' ? { ...b, content } : b))
-  }
 
-  function removeBlock(id: string) {
-    const next = blocks.filter(b => b.id !== id)
-    onChange(next.length === 0 ? [makeTextBlock()] : next)
-  }
+// ── vista ───────────────────────────────────────────────────────────────────
 
-  async function addImageAfter(idx: number) {
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'images', quality: 0.8 })
-    if (res.canceled) return
-    avançaImatge('imatges', `editor/${uid()}/foto`, res.assets[0].uri)
-    const imgBlock: RichBlock = { type: 'image', id: uid(), uri: res.assets[0].uri }
-    const next = [...blocks]
-    next.splice(idx + 1, 0, imgBlock)
-    if (!next[idx + 2] || next[idx + 2].type === 'image') {
-      next.splice(idx + 2, 0, makeTextBlock())
-    }
-    onChange(next)
-  }
-
-  return (
-    <View style={ed.wrap}>
-      {blocks.map((block, i) => (
-        <View key={block.id} style={ed.blockWrap}>
-          {block.type === 'text' ? (
-            <TextInput
-              style={[ed.textInput, i === 0 && { minHeight }]}
-              value={block.content}
-              onChangeText={t => updateText(block.id, t)}
-              multiline
-              placeholder={i === 0 ? placeholder : 'Continua...'}
-              placeholderTextColor={colors.gray[400]}
-              textAlignVertical="top"
-            />
-          ) : block.type === 'image' ? (
-            <View style={ed.imgWrap}>
-              <Image source={{ uri: block.uri ?? block.url }} style={ed.previewImg} resizeMode="cover" />
-              <Tap style={ed.removeBtn} onPress={() => removeBlock(block.id)}>
-                <Icon name="x" size={12} color={colors.white} />
-              </Tap>
-            </View>
-          ) : null}
-          <Tap style={ed.addBtn} onPress={() => addImageAfter(i)}>
-            <IconText icon="camera" style={ed.addBtnTxt}>Inserir imatge</IconText>
-          </Tap>
-        </View>
-      ))}
-    </View>
-  )
-}
-
-// ── viewer ───────────────────────────────────────────────────────────────────
-
-function renderTextContent(content: string, textStyle?: object) {
-  const lines = content.split('\n')
-  return lines.map((line, i) => {
-    const bullet = line.match(/^[•\-*]\s+(.+)/)
-    if (bullet) {
-      return (
-        <View key={i} style={vw.listRow}>
-          <Text style={[vw.text, textStyle, vw.bulletDot]}>•</Text>
-          <Text style={[vw.text, textStyle, vw.listText]}>{bullet[1]}</Text>
-        </View>
-      )
-    }
-    const numbered = line.match(/^(\d+)\.\s+(.+)/)
-    if (numbered) {
-      return (
-        <View key={i} style={vw.listRow}>
-          <Text style={[vw.text, textStyle, vw.bulletDot]}>{numbered[1]}.</Text>
-          <Text style={[vw.text, textStyle, vw.listText]}>{numbered[2]}</Text>
-        </View>
-      )
-    }
-    return <Text key={i} style={[vw.text, textStyle]}>{line}</Text>
+function renderTextContent(content: string, textStyle: object | undefined, color: string) {
+  return content.split('\n').map((line, i) => {
+    const punt = line.match(/^[•\-*]\s+(.+)/), num = line.match(/^(\d+)\.\s+(.+)/)
+    if (punt || num) return (
+      <View key={i} style={vw.listRow}>
+        {punt ? <View style={[vw.punt, { backgroundColor: color }]} /> : <Text style={[vw.text, textStyle, vw.num, { color }]}>{num![1]}.</Text>}
+        <TextAmbEmojis selectable style={[vw.text, textStyle, { flex: 1 }]}>{(punt?.[1] ?? num?.[2])!}</TextAmbEmojis>
+      </View>
+    )
+    return line.trim() ? <TextAmbEmojis key={i} selectable style={[vw.text, textStyle]}>{line}</TextAmbEmojis> : <View key={i} style={{ height: 10 }} />
   })
 }
 
-function StatsCard({ colla }: { colla: CollaData }) {
-  const years = colla.any_fundacio ? new Date().getFullYear() - colla.any_fundacio : null
-  const items = [
-    colla.membresCount != null && { num: String(colla.membresCount), lbl: 'Membres' },
-    years != null            && { num: String(years), lbl: 'Anys' },
-    colla.localitat          && { num: '', lbl: colla.localitat },
-  ].filter(Boolean) as { num: string; lbl: string }[]
-  if (items.length === 0) return null
-  return (
-    <View style={vw.statsCard}>
-      {items.map((item, i) => (
-        <View key={i} style={[vw.statItem, i > 0 && vw.statItemBorder]}>
-          {item.num ? <Text style={vw.statNum}>{item.num}</Text> : <Icon name="map-pin" size={22} color={colors.primary[600]} />}
-          <Text style={vw.statLbl}>{item.lbl}</Text>
-        </View>
-      ))}
-    </View>
-  )
+export function xifresDe(b: { auto: KpiType[]; propies: Xifra[] }, colla?: CollaData) {
+  return [
+    ...b.auto.map(k => ({ num: colla ? KPI_DEFS[k]?.getValue(colla) : null, label: i18n.t(`xifra.${k}`) })).filter(x => x.num !== null),
+    ...b.propies,
+  ] as { num: string | number; label: string }[]
 }
 
-export function RichBodyView({
-  blocks,
-  textStyle,
-  colla,
-}: {
-  blocks: SavedBlock[] | null | undefined
-  textStyle?: object
-  colla?: CollaData
-}) {
-  if (!Array.isArray(blocks) || blocks.length === 0) return null
+/** Cada xifra, una rajola. */
+export function Xifres({ xifres, color }: { xifres: { num: string | number; label: string }[]; color: string }) {
+  if (!xifres.length) return null
   return (
-    <View style={vw.wrap}>
-      {blocks.map((b, i) => {
-        if (b.type === 'text')    return <View key={i} style={vw.textBlock}>{renderTextContent(b.content, textStyle)}</View>
-        if (b.type === 'image')   return <Image key={i} source={{ uri: b.url }} style={vw.img} resizeMode="cover" />
-        if (b.type === 'heading') return <Text key={i} style={vw.heading}>{b.content}</Text>
-        if (b.type === 'divider') return <View key={i} style={vw.divider} />
-        if (b.type === 'stats')   return colla ? <StatsCard key={i} colla={colla} /> : null
-        if (b.type === 'stat_item') return (
-          <View key={i} style={vw.statItemCard}>
-            {b.icon ? <Text style={vw.statItemIconEl}>{b.icon}</Text> : null}
-            <Text style={vw.statItemNumEl}>{b.num}</Text>
-            <Text style={vw.statItemLblEl}>{b.label}</Text>
+    <View style={vw.xifres}>
+      {xifres.map((x, i) => {
+        const plena = i % 4 === 0 || i % 4 === 3
+        return (
+          <View key={i} style={[vw.xifra, plena ? { backgroundColor: color } : { backgroundColor: color + '14' }, xifres.length % 2 === 1 && i === xifres.length - 1 && { flexBasis: '100%' }]}>
+            {plena && <View style={vw.xifraDibuix}><Enrajolat llavor={x.label} mida={44} /></View>}
+            <Text style={[vw.xifraNum, { color: plena ? colors.white : color }]} numberOfLines={1} adjustsFontSizeToFit>{x.num}</Text>
+            <Text style={[vw.xifraText, { color: plena ? colors.white : colors.gray[700] }]}>{x.label}</Text>
           </View>
         )
-        if (b.type === 'callout') {
-          const color = b.color ?? '#f59e0b'
-          return (
-            <View key={i} style={[vw.callout, { backgroundColor: color + '15', borderLeftColor: color }]}>
-              {b.icon ? <Text style={vw.calloutIconEl}>{b.icon}</Text> : null}
-              <Text style={vw.calloutTextEl}>{b.content}</Text>
-            </View>
-          )
-        }
-        if (b.type === 'kpi') {
-          const def = KPI_DEFS[b.kpiType]
-          if (!def || !colla) return null
-          return (
-            <View key={i} style={vw.statItemCard}>
-              <Icon name={def.icon} size={24} color={colors.primary[600]} />
-              <Text style={vw.statItemNumEl}>{def.getValue(colla)}</Text>
-              <Text style={vw.statItemLblEl}>{def.label}</Text>
-            </View>
-          )
-        }
-        return null
       })}
     </View>
   )
 }
 
-// ── styles ────────────────────────────────────────────────────────────────────
+export function Mosaic({ urls, onObri }: { urls: string[]; onObri?: (i: number) => void }) {
+  const una = (i: number, style: object) => (
+    <Tap key={i} style={[vw.peça, style]} disabled={!onObri} onPress={() => onObri?.(i)} accessibilityLabel={`${i18n.t('xats.foto')} ${i + 1}`}>
+      <Image source={{ uri: urls[i] }} style={StyleSheet.absoluteFill} />
+      {i === 4 && urls.length > 5 && <View style={vw.mes}><Text style={vw.mesText}>+{urls.length - 5}</Text></View>}
+    </Tap>
+  )
+  const n = Math.min(5, urls.length)
+  if (n === 1) return una(0, { aspectRatio: 4 / 3 })
+  if (n === 2 || n === 4) return (
+    <View style={vw.graella}>{Array.from({ length: n }, (_, i) => una(i, { flexBasis: '45%', flexGrow: 1, aspectRatio: 1 }))}</View>
+  )
+  return (
+    <View style={{ gap: 6 }}>
+      {una(0, { aspectRatio: 16 / 10 })}
+      <View style={vw.graella}>{Array.from({ length: n - 1 }, (_, i) => una(i + 1, { flexBasis: '45%', flexGrow: 1, aspectRatio: 1 }))}</View>
+    </View>
+  )
+}
 
-const ed = StyleSheet.create({
-  wrap:      { gap: spacing[1] },
-  blockWrap: { gap: spacing[1] },
-  textInput: { borderWidth: 1, borderColor: colors.gray[200], borderRadius: radius.sm, paddingHorizontal: spacing[3], paddingVertical: spacing[3], ...typography.body, color: colors.gray[900], backgroundColor: colors.white },
-  imgWrap:   { position: 'relative' },
-  previewImg:{ width: '100%', height: 200, borderRadius: radius.sm },
-  removeBtn: { position: 'absolute', top: spacing[2], right: spacing[2], width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center' },
-  removeTxt: { color: colors.white, fontSize: 12, fontWeight: '700' },
-  addBtn:    { flexDirection: 'row', alignSelf: 'flex-start', paddingVertical: spacing[1], paddingHorizontal: spacing[1] },
-  addBtnTxt: { ...typography.caption, color: colors.gray[400] },
-})
+export function RichBodyView({ blocks, textStyle, colla, color = colors.primary[600] }: {
+  blocks: SavedBlock[] | null | undefined
+  textStyle?: object
+  colla?: CollaData
+  color?: string
+}) {
+  const { t } = useTranslation()
+  const [visor, setVisor] = useState<number | null>(null)
+  if (!Array.isArray(blocks) || blocks.length === 0) return null
+  const fotos = blocks.flatMap(b => (b.type === 'image' ? [{ uri: b.url, peu: b.peu }] : b.type === 'galeria' ? b.urls.map(uri => ({ uri, peu: undefined })) : []))
+  const obri = (url: string) => setVisor(fotos.findIndex(f => f.uri === url))
+  return (
+    <View style={vw.wrap}>
+      {ajuntaXifres(blocks).map((b, i) => {
+        switch (b.type) {
+          case 'text': return <View key={i} style={vw.textBlock}>{renderTextContent(b.content, textStyle, color)}</View>
+          case 'image': return (
+            <View key={i} style={{ gap: spacing[2] }}>
+              <Tap onPress={() => obri(b.url)} activeOpacity={0.95} accessibilityLabel={b.peu ?? t('xats.foto')}><Image source={{ uri: b.url }} style={vw.img} /></Tap>
+              {b.peu ? <Text style={vw.peu}>{b.peu}</Text> : null}
+            </View>
+          )
+          case 'galeria': return <Mosaic key={i} urls={b.urls} onObri={n => obri(b.urls[n])} />
+          case 'heading': return <Text key={i} style={[vw.heading, i > 0 && { marginTop: spacing[3] }]} accessibilityRole="header">{b.content}</Text>
+          case 'divider': return <View key={i} style={vw.divider}>{[0, 1, 2].map(n => <View key={n} style={[vw.rombe, { backgroundColor: color, opacity: n === 1 ? 1 : 0.35 }]} />)}</View>
+          case 'xifres': return <Xifres key={i} xifres={xifresDe(b, colla)} color={color} />
+          case 'cita': return (
+            <View key={i} style={vw.cita}>
+              <Icon name="quotes" size={34} color={color} />
+              <Text style={[vw.citaText, { color }]}>{b.content}</Text>
+              {b.autor ? <Text style={vw.peu}>{b.autor}</Text> : null}
+            </View>
+          )
+          case 'boto': return (
+            <Tap key={i} style={[vw.boto, { backgroundColor: color }]} onPress={() => { Linking.openURL(adreçaWeb(b.url)).catch(() => {}) }} accessibilityRole="link">
+              <Text style={vw.botoText}>{b.text}</Text>
+              <Icon name="arrow-square-out" size={20} color={colors.white} />
+            </Tap>
+          )
+          case 'callout': {
+            const c = b.color ?? color
+            return (
+              <View key={i} style={[vw.callout, { backgroundColor: c + '16' }]}>
+                {b.icon ? <Emoji e={esEmojiSistema(b.icon) || b.icon[0] === ':' ? b.icon : '💡'} size={34} /> : null}
+                <TextAmbEmojis selectable style={vw.calloutTextEl}>{b.content}</TextAmbEmojis>
+              </View>
+            )
+          }
+          default: return null
+        }
+      })}
+      <VisorFotos fotos={fotos} inici={visor} onClose={() => setVisor(null)} />
+    </View>
+  )
+}
 
 const vw = StyleSheet.create({
-  wrap:          { gap: spacing[3] },
-  textBlock:     { gap: 2 },
-  text:          { ...typography.bodyLg, color: colors.gray[700], lineHeight: 24 },
-  listRow:       { flexDirection: 'row', gap: spacing[2], alignItems: 'flex-start' },
-  bulletDot:     { minWidth: 18 },
-  listText:      { flex: 1 },
-  img:           { width: '100%', height: 220, borderRadius: radius.md },
-  heading:       { fontSize: 22, fontWeight: '700', color: colors.gray[900], lineHeight: 28 },
-  divider:       { height: 1, backgroundColor: colors.gray[200], marginVertical: spacing[1] },
-  statsCard:     { flexDirection: 'row', backgroundColor: colors.gray[50], borderRadius: radius.md, padding: spacing[3], justifyContent: 'center' },
-  statItem:      { flex: 1, alignItems: 'center', gap: 2 },
-  statItemBorder:{ borderLeftWidth: 1, borderLeftColor: colors.gray[200] },
-  statNum:       { fontSize: 22, fontWeight: '800', color: colors.gray[900] },
-  statLbl:       { ...typography.caption, color: colors.gray[500] },
-  statItemCard:  { backgroundColor: colors.gray[50], borderRadius: radius.md, padding: spacing[4], alignItems: 'center', gap: spacing[1], borderWidth: 1, borderColor: colors.gray[200] },
-  statItemIconEl:{ fontSize: 28 },
-  statItemNumEl: { fontSize: 32, fontWeight: '800', color: colors.gray[900] },
-  statItemLblEl: { ...typography.caption, color: colors.gray[500], textAlign: 'center' },
-  callout:       { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3], borderLeftWidth: 4, padding: spacing[4], borderRadius: radius.sm },
-  calloutIconEl: { fontSize: 20 },
-  calloutTextEl: { flex: 1, ...typography.body, color: colors.gray[800], lineHeight: 22 },
+  wrap:          { gap: spacing[5] },
+  textBlock:     { gap: 4 },
+  text:          { ...typography.bodyLg, color: colors.gray[700], lineHeight: 25 },
+  listRow:       { flexDirection: 'row', gap: spacing[3], alignItems: 'flex-start', paddingVertical: 2 },
+  punt:          { width: 7, height: 7, borderRadius: 1, transform: [{ rotate: '45deg' }], marginTop: 9, marginLeft: 3 },
+  num:           { minWidth: 20, fontWeight: '700' },
+  img:           { width: '100%', aspectRatio: 4 / 3, borderRadius: radius.lg, backgroundColor: colors.gray[100] },
+  peu:           { ...typography.bodySm, color: colors.gray[500], textAlign: 'center' },
+  heading:       { ...typography.h1, color: colors.gray[900] },
+  divider:       { flexDirection: 'row', justifyContent: 'center', gap: spacing[3], paddingVertical: spacing[2] },
+  rombe:         { width: 9, height: 9, borderRadius: 1, transform: [{ rotate: '45deg' }] },
+  xifres:        { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  xifra:         { flexBasis: '45%', flexGrow: 1, minHeight: 112, borderRadius: radius.md, padding: spacing[4], justifyContent: 'flex-end', overflow: 'hidden' },
+  xifraDibuix:   { ...StyleSheet.absoluteFillObject, opacity: 0.1 },
+  xifraNum:      { fontFamily: fonts.titol, fontSize: 42, lineHeight: 48 },
+  xifraText:     { ...typography.label },
+  graella:       { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  peça:          { borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.gray[100] },
+  mes:           { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay, alignItems: 'center', justifyContent: 'center' },
+  mesText:       { fontFamily: fonts.titol, fontSize: 30, lineHeight: 38, color: colors.white },
+  cita:          { alignItems: 'center', gap: spacing[2], paddingVertical: spacing[3], paddingHorizontal: spacing[2] },
+  citaText:      { fontFamily: fonts.titol, fontSize: 24, lineHeight: 32, textAlign: 'center' },
+  boto:          { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[2], minHeight: 54, borderRadius: radius.md, paddingHorizontal: spacing[5] },
+  botoText:      { fontSize: 17, lineHeight: 23, fontWeight: '600', color: colors.white },
+  callout:       { flexDirection: 'row', alignItems: 'center', gap: spacing[4], padding: spacing[5], borderRadius: radius.lg },
+  calloutTextEl: { flex: 1, ...typography.bodyLg, color: colors.gray[800] },
 })

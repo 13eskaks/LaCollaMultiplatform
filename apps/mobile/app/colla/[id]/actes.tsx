@@ -13,7 +13,8 @@ import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Button } from '@/components/ui/Button'
 import { DatePicker } from '@/components/ui/DatePicker'
-import { RichBodyEditor, RichBodyView, uploadBlocks, makeTextBlock, blocksFromSaved } from '@/components/ui/RichBody'
+import { RichBodyView, uploadBlocks, makeTextBlock, blocksFromSaved } from '@/components/ui/RichBody'
+import { EditorBlocs } from '@/components/ui/EditorBlocs'
 import type { RichBlock, SavedBlock } from '@/components/ui/RichBody'
 import { Text, TextInput } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
@@ -154,7 +155,7 @@ export default function ActesScreen() {
               placeholder="Reunió ordinària de..."
             />
             <Text style={[styles.label, { marginTop: spacing[3] }]}>Contingut</Text>
-            <RichBodyEditor blocks={blocks} onChange={setBlocks} placeholder="Acords, punts tractats..." minHeight={160} />
+            <EditorBlocs blocks={blocks} onChange={setBlocks} placeholder="Acords, punts tractats..." minHeight={160} />
           </View>
           <Button label="Crear acta" size="lg" loading={saving} onPress={handleCreate} />
           <View style={{ height: spacing[8] }} />
@@ -182,7 +183,7 @@ export default function ActesScreen() {
               placeholder="Reunió ordinària de..."
             />
             <Text style={[styles.label, { marginTop: spacing[3] }]}>Contingut</Text>
-            <RichBodyEditor blocks={blocks} onChange={setBlocks} placeholder="Acords, punts tractats..." minHeight={160} />
+            <EditorBlocs blocks={blocks} onChange={setBlocks} placeholder="Acords, punts tractats..." minHeight={160} />
           </View>
           <Button label="Guardar canvis" size="lg" loading={saving} onPress={handleEdit} />
           <View style={{ height: spacing[8] }} />

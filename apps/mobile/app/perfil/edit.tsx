@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { View, StyleSheet, ScrollView, Switch, Alert, FlatList, Dimensions } from 'react-native'
 import { Modal } from '@/components/ui/Modal'
 import { useTorna } from '@/lib/enrere'
-import { useRouter } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import * as ImagePicker from 'expo-image-picker'
+import { triaFoto } from '@/lib/fotos'
+import { DiaMes } from '@/components/ui/DiaMes'
 import { useTranslation } from 'react-i18next'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { pujaImatge } from '@/lib/upload'
@@ -55,6 +56,8 @@ export default function EditPerfilScreen() {
   const [sobrenom, setSobrenom] = useState(profile?.sobrenom ?? '')
   const [telefon, setTelefon] = useState(profile?.telefon ?? '')
   const [localitat, setLocalitat] = useState(profile?.localitat ?? '')
+  const { obri } = useLocalSearchParams<{ obri?: string }>()
+  const [aniversari, setAniversari] = useState<string | null>(profile?.aniversari ?? null)
   const [bio, setBio] = useState(profile?.bio ?? '')
   const [mostrarTelefon, setMostrarTelefon] = useState(profile?.show_telefon ?? false)
   const [visibleDirectori, setVisibleDirectori] = useState(profile?.visible_directori ?? true)
@@ -71,14 +74,9 @@ export default function EditPerfilScreen() {
   const currentAvatarUri = localAvatarUri ?? presetAvatarUrl ?? profile?.avatar_url
 
   async function pickFromGallery() {
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: 'images',
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-    })
-    if (!res.canceled && res.assets[0]) {
-      setLocalAvatarUri(res.assets[0].uri)
+    const foto = await triaFoto({ aspecte: [1, 1], rodona: true })
+    if (foto) {
+      setLocalAvatarUri(foto.uri)
       setPresetAvatarUrl(null)
       setShowAvatarPicker(false)
     }
@@ -120,6 +118,7 @@ export default function EditPerfilScreen() {
         telefon: telefon.trim() || null,
         localitat: localitat.trim() || null,
         bio: bio.trim() || null,
+        aniversari,
         show_telefon: mostrarTelefon,
         visible_directori: visibleDirectori,
         rep_missatges_altres_colles: acceptaMissatgesAltres,
@@ -158,6 +157,7 @@ export default function EditPerfilScreen() {
         <Input label={t('perfil.edit.field.nom')} value={nom} onChangeText={setNom} placeholder={t('perfil.edit.ph.nom')} error={errors.nom} />
         <Input label={t('perfil.edit.field.cognoms')} value={cognoms} onChangeText={setCognoms} placeholder={t('perfil.edit.ph.cognoms')} />
         <Input label={t('perfil.edit.field.sobrenom')} value={sobrenom} onChangeText={setSobrenom} placeholder={t('perfil.edit.ph.sobrenom')} />
+        <DiaMes label={t('aniversari')} valor={aniversari} onChange={setAniversari} obertDEntrada={obri === 'aniversari' && !aniversari} />
         <Input label={t('perfil.edit.field.telefon')} value={telefon} onChangeText={setTelefon} placeholder={t('perfil.edit.ph.telefon')} keyboardType="phone-pad" />
         <Input label={t('perfil.edit.field.localitat')} value={localitat} onChangeText={setLocalitat} placeholder={t('perfil.edit.ph.localitat')} />
         <View>
@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
   safe:             { flex: 1, backgroundColor: colors.white },
   header:           { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.screenH, paddingVertical: spacing[3], borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
   headerTitle:      { ...typography.h3, color: colors.gray[900] },
-  form:             { padding: spacing.screenH, gap: spacing[4] },
+  form:             { padding: spacing.screenH, gap: spacing[6] },
   avatarSection:    { alignItems: 'center', paddingVertical: spacing[4] },
   sectionLabel:     { ...typography.label, color: colors.gray[500], marginTop: spacing[2] },
   toggle:           { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: spacing[2] },

@@ -17,6 +17,10 @@
       body { overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; background: #fff; }
       #root { display: flex; height: 100%; flex: 1; }
       input, textarea { outline: none; }
+      /* És una app: mantindre premut no selecciona res, tret del que és text per a copiar */
+      body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+      img { -webkit-user-drag: none; }
+      input, textarea, [style*="user-select: text"], .copiable, .copiable * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
       /* A l'ordinador, l'app en una columna */
       @media (min-width: 700px) { body { background: #dfe6f7; } #root { max-width: 560px; margin: 0 auto; box-shadow: 0 0 40px rgba(16, 24, 64, .12); } }
     </style>

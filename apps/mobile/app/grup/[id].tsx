@@ -192,7 +192,7 @@ export default function GrupScreen() {
       </Full>
 
       <Full visible={full === 'menu'} onClose={() => setFull(null)} title={grup.nom}>
-        <View style={{ marginHorizontal: -spacing[4] }}>
+        <View style={{ marginHorizontal: -spacing[4], gap: spacing[1] }}>
           <ListItem icon="users-three" title={t('grup.membres')} onPress={() => setFull('membres')} />
           {socAdmin && <ListItem icon="pencil-simple" title={t('grup.editar')} onPress={() => { setFull(null); router.push({ pathname: '/grup/create', params: { grupId: id } } as any) }} />}
           <ListItem icon="sign-out" title={t('grup.eixir')} chevron={false} onPress={ix} />

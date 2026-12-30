@@ -67,4 +67,4 @@ export const OXIDS = [
   '#1B3A94', '#2A7553', '#6D3B62', '#A8461F', '#1F6E86', '#8A6508', '#B03527', '#444F65',
 ] as const
 
-export const TIPUS_AGENDA = { event: '#1B3A94', torn: '#8A6508', acta: '#6D3B62' } as const
+export const TIPUS_AGENDA = { event: '#1B3A94', torn: '#8A6508', acta: '#6D3B62', aniversari: '#F2C75F' } as const

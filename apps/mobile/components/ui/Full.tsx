@@ -6,8 +6,10 @@ import { Text } from './Text'
 import { IconButton } from './Button'
 
 /** Full inferior: formularis curts i menús. Es tanca tocant fora. */
-export function Full({ visible, onClose, title, children }: {
+export function Full({ visible, onClose, title, children, peu }: {
   visible: boolean; onClose: () => void; title: string; children: React.ReactNode
+  /** Sempre a la vista, també amb el teclat obert */
+  peu?: React.ReactNode
 }) {
   const insets = useSafeAreaInsets()
   return (
@@ -15,13 +17,15 @@ export function Full({ visible, onClose, title, children }: {
       <KeyboardAvoidingView style={styles.fons} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Tancar" />
         <View style={styles.full} accessibilityViewIsModal>
+          <View style={styles.tirador} />
           <View style={styles.cap}>
             <Text style={styles.titol} accessibilityRole="header">{title}</Text>
             <IconButton icon="x" label="Tancar" onPress={onClose} style={{ marginRight: -8 }} />
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + spacing[5], gap: spacing[4] }} style={{ flexGrow: 0 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing[6], paddingBottom: peu ? spacing[4] : insets.bottom + spacing[8], gap: spacing[6] }} style={{ flexGrow: 0 }}>
             {children}
           </ScrollView>
+          {peu && <View style={[styles.peu, { paddingBottom: insets.bottom + spacing[4] }]}>{peu}</View>}
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -30,7 +34,9 @@ export function Full({ visible, onClose, title, children }: {
 
 const styles = StyleSheet.create({
   fons:  { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
-  full:  { backgroundColor: colors.white, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, paddingHorizontal: spacing.screenH, paddingTop: spacing[3], maxHeight: '85%' },
-  cap:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing[3] },
-  titol: { ...typography.h2, color: colors.gray[900], flex: 1 },
+  full:  { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, maxHeight: '92%' },
+  tirador: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.gray[200], marginTop: spacing[2] },
+  cap:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing[6], paddingTop: spacing[3], paddingBottom: spacing[5] },
+  titol: { ...typography.h1, color: colors.gray[900], flex: 1 },
+  peu:   { paddingHorizontal: spacing[6], paddingTop: spacing[3], borderTopWidth: 1, borderTopColor: colors.gray[100] },
 })

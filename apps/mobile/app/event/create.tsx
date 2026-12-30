@@ -16,7 +16,14 @@ import { Input } from '@/components/ui/Input'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { LocationInput } from '@/components/ui/LocationInput'
 import type { LocVal } from '@/components/ui/LocationInput'
-import { RichBodyEditor, uploadBlocks, blocksFromSaved, makeTextBlock } from '@/components/ui/RichBody'
+import { uploadBlocks, blocksFromSaved, makeTextBlock } from '@/components/ui/RichBody'
+import { triaFoto } from '@/lib/fotos'
+import { pujaAvançada, avançaImatge } from '@/lib/upload'
+import { QuiVe } from '@/components/QuiVe'
+import { Image } from '@/components/ui/Image'
+import { Enrajolat } from '@/components/ui/Rajola'
+import { Vel } from '@/components/colla/CapPagina'
+import { EditorBlocs } from '@/components/ui/EditorBlocs'
 import type { RichBlock, SavedBlock } from '@/components/ui/RichBody'
 import { Text } from '@/components/ui/Text'
 import { ImatgeGrup } from '@/components/ui/ImatgeGrup'
@@ -28,11 +35,14 @@ import { ScreenHeader } from '@/components/ui/ScreenHeader'
 export default function CreateEventScreen() {
   const router = useRouter()
   const torna = useTorna()
-  const { eventId, grupId: grupInicial } = useLocalSearchParams<{ eventId?: string; grupId?: string }>()
+  const { eventId, grupId: grupInicial, titol: titolInicial, dia, exclou } = useLocalSearchParams<{ eventId?: string; grupId?: string; titol?: string; dia?: string; exclou?: string }>()
   const isEdit = !!eventId
   const { collaActiva } = useCollaStore()
 
-  const [titol, setTitol] = useState('')
+  const [titol, setTitol] = useState(titolInicial ?? '')
+  const [exclosos, setExclosos] = useState<string[]>(exclou ? [exclou] : [])
+  const [creador, setCreador] = useState<string | null>(null)
+  const [portada, setPortada] = useState<{ uri?: string; url?: string } | null>(null)
   const [grupId, setGrupId] = useState<string | null>(grupInicial ?? null)
   const { t } = useTranslation()
   const tots = useXats(s => s.grups)
@@ -42,7 +52,7 @@ export default function CreateEventScreen() {
   const [llocLat, setLlocLat] = useState<number | null>(null)
   const [llocLng, setLlocLng] = useState<number | null>(null)
   const [llocId, setLlocId] = useState<string | null>(null)
-  const [dataInici, setDataInici] = useState<Date | null>(null)
+  const [dataInici, setDataInici] = useState<Date | null>(dia ? new Date(dia + 'T12:00:00') : null)
   const [horaInici, setHoraInici] = useState<Date | null>(null)
   const [dataFi, setDataFi] = useState<Date | null>(null)
   const [horaFi, setHoraFi] = useState<Date | null>(null)
@@ -82,6 +92,9 @@ export default function CreateEventScreen() {
       if (data.limit_places) { setLimitPlaces(true); setNumPlaces(String(data.limit_places)) }
       setColor(data.color ?? OXIDS[0])
       setGrupId(data.grup_id ?? null)
+      setExclosos(data.exclosos ?? [])
+      setCreador(data.created_by ?? null)
+      setPortada(data.imatge_url ? { url: data.imatge_url } : null)
     })
   }, [eventId])
 
@@ -104,6 +117,15 @@ export default function CreateEventScreen() {
     return d.toISOString()
   }
 
+  const pujaPortada = async (id: string) => portada?.url ?? (portada?.uri ? pujaAvançada('imatges', `event/${id}/portada`, portada.uri) : null)
+
+  async function triaPortada() {
+    const f = await triaFoto({ aspecte: [3, 2] })
+    if (!f) return
+    avançaImatge('imatges', `event/${eventId ?? 'nou'}/portada`, f.uri)
+    setPortada({ uri: f.uri })
+  }
+
   async function handleCreate() {
     if (!validate()) return
     setLoading(true)
@@ -119,7 +141,8 @@ export default function CreateEventScreen() {
       data_fi: buildDatetime(dataFi, horaFi, [23, 59]),
       permet_rsvp: permRsvp,
       permet_convidats_externs: permConvidats,
-      visible_extern: visibleExtern,
+      visible_extern: visibleExtern && exclosos.length === 0,
+      exclosos,
       limit_places: limitPlaces && numPlaces ? parseInt(numPlaces) : null,
       color,
       grup_id: grupId,
@@ -127,19 +150,19 @@ export default function CreateEventScreen() {
 
     try {
       if (isEdit) {
-        const { data: { user } } = await getUsuari()
-        const saved = await uploadBlocks(blocks, 'event', eventId!)
-        const { error } = await supabase.from('events').update({ ...payload, descripcio_blocks: saved }).eq('id', eventId)
+        const [saved, imatge_url] = await Promise.all([uploadBlocks(blocks, 'event', eventId!), pujaPortada(eventId!)])
+        const { error } = await supabase.from('events').update({ ...payload, imatge_url, descripcio_blocks: saved }).eq('id', eventId)
         if (error) throw error
         torna()
       } else {
         if (!collaActiva) return
         const id = uuid()
-        const saved = await uploadBlocks(blocks, 'event', id)
+        const [saved, imatge_url] = await Promise.all([uploadBlocks(blocks, 'event', id), pujaPortada(id)])
         const { data: { user } } = await getUsuari()
         const nou = {
           ...payload,
           id,
+          imatge_url,
           descripcio_blocks: saved.length ? saved : null,
           colla_id: collaActiva.id,
           notificar_membres: notificar,
@@ -163,6 +186,16 @@ export default function CreateEventScreen() {
       <ScreenHeader backIcon="x" title={isEdit ? 'Editar event' : 'Nou event'} />
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <View style={styles.portada}>
+          {portada ? <Image source={{ uri: portada.uri ?? portada.url }} style={StyleSheet.absoluteFill} /> : <Enrajolat llavor={titol.trim() || 'LaColla'} mida={64} />}
+          <Vel color={color} />
+          <Text style={styles.portadaTitol} numberOfLines={2}>{titol.trim() || 'El teu event'}</Text>
+          <View style={styles.portadaEines}>
+            <Button size="sm" variant="secondary" icon="camera" style={{ borderColor: colors.white }} label={t(portada ? 'event.foto.canvia' : 'event.foto.posa')} onPress={triaPortada} />
+            {portada && <Button size="sm" variant="secondary" style={{ borderColor: colors.white }} label={t('event.foto.rajola')} onPress={() => setPortada(null)} />}
+          </View>
+        </View>
+
         <Input
           label="Títol *"
           value={titol}
@@ -189,9 +222,11 @@ export default function CreateEventScreen() {
           </View>
         )}
 
-        <View style={{ gap: spacing[1] }}>
+        {collaActiva && <QuiVe collaId={collaActiva.id} creador={creador} exclosos={exclosos} onChange={setExclosos} />}
+
+        <View style={{ gap: spacing[2] }}>
           <Text style={{ ...typography.label, color: colors.gray[700] }}>Descripció</Text>
-          <RichBodyEditor blocks={blocks} onChange={setBlocks} placeholder="Detalls de l'event..." />
+          <EditorBlocs blocks={blocks} onChange={setBlocks} placeholder="Detalls de l'event..." />
         </View>
 
         <LocationInput
@@ -273,7 +308,7 @@ export default function CreateEventScreen() {
         {[
           { label: 'Permet confirmació d\'assistència (RSVP)', value: permRsvp, onChange: setPermRsvp },
           { label: 'Permet invitats externs', value: permConvidats, onChange: setPermConvidats },
-          { label: 'Visible a la landing pública', value: visibleExtern, onChange: setVisibleExtern },
+          ...(exclosos.length ? [] : [{ label: 'Visible a la landing pública', value: visibleExtern, onChange: setVisibleExtern }]),
           { label: 'Limitar nombre de places', value: limitPlaces, onChange: setLimitPlaces },
           ...(!isEdit ? [{ label: 'Notificar als membres', value: notificar, onChange: setNotificar }] : []),
         ].map(({ label, value, onChange }) => (
@@ -313,7 +348,10 @@ const styles = StyleSheet.create({
   closeBtn:     { width: 44 },
   headerTitle:  { ...typography.h3, color: colors.gray[900] },
   scroll:       { flex: 1 },
-  form:         { padding: spacing.screenH, gap: spacing[4] },
+  form:         { padding: spacing.screenH, gap: spacing[6] },
+  portada:      { height: 210, borderRadius: radius.lg, overflow: 'hidden', justifyContent: 'flex-end', padding: spacing[4] },
+  portadaTitol: { ...typography.h1, color: colors.white },
+  portadaEines: { position: 'absolute', top: spacing[3], right: spacing[3], flexDirection: 'row', gap: spacing[2] },
   grup:         { flexDirection: 'row', alignItems: 'center', gap: spacing[2], minHeight: 44, paddingHorizontal: spacing[3], borderWidth: 1.5, borderColor: colors.gray[200], borderRadius: radius.sm },
   grupTriat:    { borderColor: colors.primary[600], backgroundColor: colors.primary[50] },
   grupText:     { ...typography.label, color: colors.gray[800] },

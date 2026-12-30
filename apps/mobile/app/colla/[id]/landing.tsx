@@ -2,20 +2,21 @@ import { View, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-na
 import { useAlEntrar } from '@/lib/dades'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { StatusBar } from 'expo-status-bar'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useTranslation } from 'react-i18next'
 import { getUsuari, supabase } from '@/lib/supabase'
-import { Enrajolat } from '@/components/ui/Rajola'
 import { useTorna } from '@/lib/enrere'
-import { colors, typography, spacing, radius, shadows } from '@/theme'
-import { Avatar } from '@/components/ui/Avatar'
+import { hora } from '@/lib/temps'
+import { colors, typography, spacing, radius, shadows, surfaces } from '@/theme'
+import { CapPagina } from '@/components/colla/CapPagina'
 import { Button, IconButton } from '@/components/ui/Button'
-import { RichBodyView } from '@/components/ui/RichBody'
-import type { SavedBlock, CollaData } from '@/components/ui/RichBody'
-import { formatData } from '@lacolla/shared'
-import { Text } from '@/components/ui/Text'
-import { Tap } from '@/components/ui/Tap'
-import { Image } from '@/components/ui/Image'
+import { EventDateBox } from '@/components/ui/EventDateBox'
+import { Icon } from '@/components/ui/Icon'
 import { IconText } from '@/components/ui/IconText'
+import { RichBodyView, Xifres, xifresDe, type CollaData, type SavedBlock } from '@/components/ui/RichBody'
+import { Tap } from '@/components/ui/Tap'
+import { Text } from '@/components/ui/Text'
 import { useCollaStore } from '@/stores/colla'
 
 type MembershipEstat = 'none' | 'pendent' | 'actiu'
@@ -23,6 +24,10 @@ type MembershipEstat = 'none' | 'pendent' | 'actiu'
 export default function CollaLandingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
+  const { t } = useTranslation()
+  const insets = useSafeAreaInsets()
+  const collaActiva = useCollaStore(s => s.collaActiva)
+  const comissio = useCollaStore(s => s.isComissioActiva())
   const [colla, setColla] = useState<any>(null)
   const [membresCount, setMembresCount] = useState(0)
   const [openEvents, setOpenEvents] = useState<any[]>([])
@@ -34,7 +39,6 @@ export default function CollaLandingScreen() {
   useAlEntrar(() => { loadColla() }, [id])
 
   async function loadColla() {
-    setLoading(true)
     const { data: { user } } = await getUsuari()
 
     const today    = new Date().toISOString()
@@ -95,169 +99,77 @@ export default function CollaLandingScreen() {
   }
 
   if (loading) return <View style={styles.loader}><ActivityIndicator size="large" color={colors.primary[600]} /></View>
-  if (!colla) return <View style={styles.loader}><Text style={{ color: colors.gray[500] }}>Colla no trobada</Text></View>
+  if (!colla) return <View style={styles.loader}><Text style={{ color: colors.gray[500] }}>{t('colla.noTrobada')}</Text></View>
 
-  const landingBlocks: SavedBlock[] | null = Array.isArray(colla.landing_blocks) && colla.landing_blocks.length > 0
-    ? colla.landing_blocks
-    : null
-
+  const blocs: SavedBlock[] = Array.isArray(colla.landing_blocks) ? colla.landing_blocks : []
+  const color = blocs.find(b => b.type === 'estil')?.color ?? colors.primary[600]
+  const contingut = blocs.filter(b => b.type !== 'estil')
   const collaData: CollaData = {
-    nom: colla.nom,
-    localitat: colla.localitat,
-    any_fundacio: colla.any_fundacio,
-    membresCount,
-    eventsYear:  colla.eventsYear,
-    eventsTotal: colla.eventsTotal,
+    nom: colla.nom, localitat: colla.localitat, any_fundacio: colla.any_fundacio, membresCount,
+    eventsYear: colla.eventsYear, eventsTotal: colla.eventsTotal,
   }
+  const edita = collaActiva?.id === id && comissio
 
   return (
-    <View style={{ flex: 1 }}>
-      <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-        {/* Hero portada */}
-        <View style={styles.hero}>
-          {colla.portada_url ? (
-            <Image source={{ uri: colla.portada_url }} style={styles.portada} />
-          ) : (
-            <Enrajolat llavor={colla.nom ?? ''} mida={70} />
-          )}
-          {colla.portada_url ? <View style={styles.heroOverlay} /> : null}
-          <SafeAreaView style={styles.heroTop} edges={['top']}>
-            <IconButton icon="x" label="Tancar" fons={colors.white} color={colors.primary[600]} onPress={torna} style={{ marginTop: spacing[2] }} />
-          </SafeAreaView>
-        </View>
-
-        {/* Capçalera */}
-        <View style={styles.content}>
-          <Avatar name={colla.nom} uri={colla.avatar_url} size="2xl" border style={styles.avatar} />
-
-          <Text style={styles.nom}>{colla.nom}</Text>
-          {colla.localitat && <IconText icon="map-pin" style={styles.localitat}>{colla.localitat}</IconText>}
-          {colla.any_fundacio && (
-            <Text style={styles.meta}>Fundada el {colla.any_fundacio} · {new Date().getFullYear() - colla.any_fundacio} anys</Text>
-          )}
-
-          {/* Stats bàsiques si no hi ha blocks */}
-          {!landingBlocks && (
-            <View style={styles.statsRow}>
-              <View style={styles.stat}>
-                <Text style={styles.statNum}>{membresCount}</Text>
-                <Text style={styles.statLabel}>Membres</Text>
-              </View>
-              {colla.any_fundacio && (
-                <>
-                  <View style={styles.statDivider} />
-                  <View style={styles.stat}>
-                    <Text style={styles.statNum}>{new Date().getFullYear() - colla.any_fundacio}</Text>
-                    <Text style={styles.statLabel}>Anys</Text>
-                  </View>
-                </>
-              )}
+    <View style={styles.pantalla}>
+      <StatusBar style="light" />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 130 + insets.bottom }}>
+        <CapPagina nom={colla.nom} localitat={colla.localitat} any={colla.any_fundacio} portada={colla.portada_url} avatar={colla.avatar_url} color={color} alt={400 + insets.top}
+          dalt={
+            <View style={[styles.eines, { top: insets.top + spacing[3] }]}>
+              <IconButton icon="x" label={t('common.close')} fons={colors.white} color={color} onPress={torna} />
+              {edita && <Button size="sm" variant="secondary" icon="pencil-simple" label={t('common.edit')} style={{ borderColor: colors.white }} textStyle={{ color }} onPress={() => router.push(`/colla/${id}/landing-editor` as any)} />}
             </View>
-          )}
+          } />
+        <View style={styles.cos}>
+          {contingut.length > 0
+            ? <RichBodyView blocks={contingut} colla={collaData} color={color} />
+            : <>
+                {colla.descripcio ? <Text style={styles.descripcio}>{colla.descripcio}</Text> : null}
+                <Xifres xifres={xifresDe({ auto: ['members', 'years'], propies: [] }, collaData)} color={color} />
+              </>}
 
-          {/* Contingut rich */}
-          {landingBlocks ? (
-            <View style={styles.richWrap}>
-              <RichBodyView blocks={landingBlocks} colla={collaData} />
-            </View>
-          ) : colla.descripcio ? (
-            <Text style={styles.descripcio}>{colla.descripcio}</Text>
-          ) : null}
-
-          {/* Activitats obertes */}
           {openEvents.length > 0 && (
-            <View style={styles.eventsSection}>
-              <Text style={styles.eventsSectionTitle}>Properes activitats obertes</Text>
-              <View style={styles.eventsList}>
-                {openEvents.map(ev => {
-                  const apuntats = (ev.event_rsvp ?? []).filter((r: any) => r.estat === 'apuntat').length
-                  const color = ev.color ?? colors.primary[600]
-                  return (
-                    <Tap
-                      key={ev.id}
-                      style={styles.eventCard}
-                      onPress={() => router.push(`/event/${ev.id}` as any)}
-                      activeOpacity={0.75}
-                    >
-                      <View style={[styles.eventColorBar, { backgroundColor: color }]} />
-                      <View style={styles.eventCardBody}>
-                        <Text style={styles.eventTitle} numberOfLines={1}>{ev.titol}</Text>
-                        <IconText icon="calendar-dots" style={styles.eventMeta}>{formatData(ev.data_inici)}
-                          {ev.lloc ? `, ${ev.lloc}` : ''}
-                        </IconText>
-                        <View style={styles.eventFooter}>
-                          <IconText icon="users-three" style={styles.eventApuntats}>{apuntats} apuntats</IconText>
-                          {ev.limit_places && (
-                            <Text style={styles.eventPlaces}>
-                              {Math.max(0, ev.limit_places - apuntats)} lliures
-                            </Text>
-                          )}
-                        </View>
-                      </View>
-                      <Text style={[styles.eventChevron, { color }]}>›</Text>
-                    </Tap>
-                  )
-                })}
-              </View>
+            <View style={{ gap: spacing[4] }}>
+              <Text style={styles.titol} accessibilityRole="header">{t('colla.openEvents')}</Text>
+              {openEvents.map(ev => {
+                const apuntats = (ev.event_rsvp ?? []).filter((r: any) => r.estat === 'apuntat').length
+                return (
+                  <Tap key={ev.id} style={styles.event} onPress={() => router.push(`/event/${ev.id}` as any)}>
+                    <EventDateBox inici={ev.data_inici} fi={ev.data_fi} color={color} />
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <Text style={styles.eventTitol} numberOfLines={2}>{ev.titol}</Text>
+                      <Text style={styles.eventMeta} numberOfLines={1}>{[hora(ev.data_inici), ev.lloc].filter(Boolean).join(' · ')}</Text>
+                      <IconText icon="users-three" style={styles.eventMeta}>{ev.limit_places ? `${apuntats}/${ev.limit_places}` : `${apuntats}`}</IconText>
+                    </View>
+                    <Icon name="caret-right" size={18} color={color} />
+                  </Tap>
+                )
+              })}
             </View>
           )}
-
-          <View style={{ height: 100 }} />
         </View>
       </ScrollView>
 
-      {/* CTA fix a baix */}
-      <View style={styles.cta}>
-        {membership === 'actiu' ? (
-          <Button icon="check" label="Ja ets membre d'aquesta colla" variant="secondary" size="lg" disabled style={{ flex: 1 }} onPress={() => {}} />
-        ) : membership === 'pendent' ? (
-          <View style={styles.pendentWrap}>
-            <ActivityIndicator size="small" color={colors.primary[600]} />
-            <Text style={styles.pendentText}>Sol·licitud pendent d'aprovació</Text>
-          </View>
-        ) : (
-          <Button label="Sol·licitar unir-me" size="lg" loading={joining} style={{ flex: 1 }} onPress={handleJoin} />
-        )}
+      <View style={[styles.cta, { paddingBottom: Math.max(insets.bottom, spacing[4]) }]}>
+        {membership === 'actiu' ? <IconText icon="check-circle" size={24} color={color} style={styles.estat}>{t('colla.joined')}</IconText>
+          : membership === 'pendent' ? <IconText icon="hourglass-medium" size={24} color={color} style={styles.estat}>{t('colla.pending')}</IconText>
+          : <Button label={t('colla.join')} size="lg" loading={joining} style={{ flex: 1, backgroundColor: color }} onPress={handleJoin} />}
       </View>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  container:   { flex: 1, backgroundColor: colors.white },
-  loader:      { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  hero:        { height: 200, position: 'relative' },
-  portada:     { width: '100%', height: '100%' },
-  heroOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.3)' },
-  heroTop:     { ...StyleSheet.absoluteFillObject, paddingHorizontal: spacing.screenH },
-  closeBtnText:{ color: colors.white, fontSize: 14 },
-  content:     { paddingHorizontal: spacing.screenH, alignItems: 'center', gap: spacing[4] },
-  avatar:      { marginTop: -40 },
-  nom:         { ...typography.h1, color: colors.gray[900], textAlign: 'center' },
-  localitat:   { ...typography.body, color: colors.gray[500] },
-  meta:        { ...typography.caption, color: colors.gray[400] },
-  statsRow:    { flexDirection: 'row', backgroundColor: colors.gray[50], borderRadius: radius.md, padding: spacing[3], alignSelf: 'stretch', justifyContent: 'center' },
-  stat:        { flex: 1, alignItems: 'center', gap: 2 },
-  statNum:     { ...typography.h2, color: colors.gray[900] },
-  statLabel:   { ...typography.caption, color: colors.gray[500] },
-  statDivider: { width: 1, backgroundColor: colors.gray[200] },
-  descripcio:  { ...typography.bodyLg, color: colors.gray[600], textAlign: 'center', lineHeight: 24 },
-  richWrap:    { alignSelf: 'stretch' },
-  cta:         { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: colors.white, paddingHorizontal: spacing.screenH, paddingTop: spacing[3], paddingBottom: spacing[8], borderTopWidth: 1, borderTopColor: colors.gray[100], flexDirection: 'row', ...shadows.md },
-  pendentWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[3], backgroundColor: colors.primary[50], borderRadius: radius.md, paddingHorizontal: spacing[4], paddingVertical: spacing[4] },
-  pendentText: { ...typography.body, color: colors.primary[700], flex: 1 },
-
-  // Open events
-  eventsSection:     { alignSelf: 'stretch', gap: spacing[3] },
-  eventsSectionTitle:{ ...typography.h2, color: colors.gray[900] },
-  eventsList:        { gap: spacing[2] },
-  eventCard:         { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.gray[50], borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.gray[100] },
-  eventColorBar:     { width: 4, alignSelf: 'stretch' },
-  eventCardBody:     { flex: 1, padding: spacing[3], gap: 3 },
-  eventTitle:        { ...typography.body, color: colors.gray[900], fontWeight: '700' },
-  eventMeta:         { ...typography.caption, color: colors.gray[500] },
-  eventFooter:       { flexDirection: 'row', alignItems: 'center', gap: spacing[3], marginTop: 2 },
-  eventApuntats:     { ...typography.caption, color: colors.gray[500] },
-  eventPlaces:       { ...typography.caption, color: colors.primary[600], fontWeight: '600' },
-  eventChevron:      { fontSize: 22, paddingRight: spacing[3], fontWeight: '300' },
+  pantalla:   { flex: 1, backgroundColor: colors.white },
+  loader:     { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  eines:      { position: 'absolute', left: spacing.screenH, right: spacing.screenH, flexDirection: 'row', justifyContent: 'space-between' },
+  cos:        { padding: spacing[6], paddingTop: spacing[8], gap: spacing[8] },
+  descripcio: { ...typography.bodyLg, fontSize: 18, lineHeight: 28, color: colors.gray[700] },
+  titol:      { ...typography.h1, color: colors.gray[900] },
+  event:      { flexDirection: 'row', alignItems: 'center', gap: spacing[4], padding: spacing[4], borderRadius: radius.lg, backgroundColor: colors.white, ...surfaces.card },
+  eventTitol: { ...typography.h3, color: colors.gray[900] },
+  eventMeta:  { ...typography.bodySm, color: colors.gray[500] },
+  cta:        { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', backgroundColor: colors.white, paddingHorizontal: spacing[6], paddingTop: spacing[4], ...shadows.md },
+  estat:      { ...typography.body, fontWeight: '600', color: colors.gray[800], paddingVertical: spacing[3] },
 })

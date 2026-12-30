@@ -32,6 +32,8 @@ export interface Xat {
   grup_icona: string | null
   event_id: string | null
   event_inici: string | null
+  /** Xat per a preparar l'aniversari d'esta persona, que no el veu */
+  aniversari_de: string | null
   es_general: boolean
   titol: string
   creador_id: string | null

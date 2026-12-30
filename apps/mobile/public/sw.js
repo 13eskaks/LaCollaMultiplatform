@@ -1,5 +1,5 @@
 // L'app s'obri a l'instant i també sense connexió. Les dades sempre van a la xarxa.
-const CAU = 'lacolla-1'
+const CAU = 'lacolla-2'
 const BASE = new URL('./', self.location).href
 
 self.addEventListener('install', e => {
@@ -32,7 +32,7 @@ self.addEventListener('fetch', e => {
     return
   }
   // El nom d'estos fitxers canvia quan canvia el contingut
-  if (/\/(_expo|assets|emoji)\//.test(request.url)) {
+  if (/\/(_expo|assets|pegatines)\//.test(request.url)) {
     e.respondWith(caches.open(CAU).then(async cau => {
       const guardat = await cau.match(request)
       if (guardat) return guardat

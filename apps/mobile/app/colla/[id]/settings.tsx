@@ -2,7 +2,7 @@ import { View, ScrollView, Switch, StyleSheet, Alert, ActivityIndicator } from '
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState, useEffect } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import * as ImagePicker from 'expo-image-picker'
+import { triaFoto } from '@/lib/fotos'
 import { useTranslation } from 'react-i18next'
 import { supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
@@ -111,15 +111,11 @@ export default function CollaSettingsScreen() {
 
   // ── Image upload ──────────────────────────────────────────────
   async function handleUploadImage(type: 'portada' | 'avatar') {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: 'images', allowsEditing: true,
-      aspect: type === 'avatar' ? [1, 1] : [16, 9], quality: 0.85,
-    })
-    if (result.canceled) return
-    const asset = result.assets[0]
+    const asset = await triaFoto(type === 'avatar' ? { aspecte: [1, 1], rodona: true } : { aspecte: [5, 4] })
+    if (!asset) return
     setUploadingImage(type)
     try {
-      const publicUrl = await pujaImatge('colla-fotos', `${collaId}/${type}`, asset.uri, asset.mimeType)
+      const publicUrl = await pujaImatge('colla-fotos', `${collaId}/${type}`, asset.uri, asset.mime)
       await supabase.from('colles').update({ [type === 'portada' ? 'portada_url' : 'avatar_url']: publicUrl }).eq('id', collaId)
       if (type === 'portada') setPortadaUrl(publicUrl)
       else setAvatarUrl(publicUrl)

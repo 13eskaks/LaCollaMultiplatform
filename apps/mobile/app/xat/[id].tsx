@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import * as Clipboard from 'expo-clipboard'
 import * as Haptics from 'expo-haptics'
-import * as ImagePicker from 'expo-image-picker'
+import { triaFoto } from '@/lib/fotos'
 import { confirma } from '@/lib/confirma'
 import { supabase } from '@/lib/supabase'
 import { diaLocal, hora, nomDelDia } from '@/lib/temps'
@@ -16,8 +16,9 @@ import { useCollaStore } from '@/stores/colla'
 import { useDataCache } from '@/stores/dataCache'
 import { useXats, type Missatge, type Xat } from '@/stores/xats'
 import { colors, radius, spacing, typography } from '@/theme'
+import { AreaText } from '@/components/ui/AreaText'
+import { VisorFotos } from '@/components/ui/VisorFotos'
 import { Avatar, colorDe } from '@/components/ui/Avatar'
-import { Badge } from '@/components/ui/Badge'
 import { Button, IconButton } from '@/components/ui/Button'
 import { Enquesta, FormEnquesta, QuiHaVotat, type DadesEnquesta } from '@/components/xats/Enquesta'
 import { PanellEmojis, TextAmbEmojis } from '@/components/ui/Emoji'
@@ -26,12 +27,10 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { Full } from '@/components/ui/Full'
 import { Icon } from '@/components/ui/Icon'
 import { Image } from '@/components/ui/Image'
-import { Input } from '@/components/ui/Input'
 import { ListItem } from '@/components/ui/ListItem'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
-import { useTorna } from '@/lib/enrere'
 import { Tap } from '@/components/ui/Tap'
-import { Text, TextInput } from '@/components/ui/Text'
+import { Text } from '@/components/ui/Text'
 
 const PAGINA = 40
 
@@ -46,7 +45,6 @@ function fusiona(actuals: Missatge[], nous: Missatge[]) {
 export default function XatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
-  const torna = useTorna()
   const { t } = useTranslation()
   const insets = useSafeAreaInsets()
   const jo = useAuthStore(s => s.session?.user.id)
@@ -59,10 +57,9 @@ export default function XatScreen() {
   const [text, setText] = useState('')
   const [resposta, setResposta] = useState<Missatge | null>(null)
   const [triat, setTriat] = useState<Missatge | null>(null)
-  const [menu, setMenu] = useState<'menu' | 'nom' | 'afig' | 'enquesta' | 'membres' | null>(null)
-  const [gent, setGent] = useState<{ user_id: string; nom: string; avatar_url: string | null; rol: string }[] | null>(null)
+  const [menu, setMenu] = useState<'afig' | 'enquesta' | null>(null)
+  const [visor, setVisor] = useState<string | null>(null)
   const [vots, setVots] = useState<string | null>(null)
-  const [nouTitol, setNouTitol] = useState('')
   const [emojis, setEmojis] = useState(false)
   const seleccio = useRef<number | null>(null)
   const [pujant, setPujant] = useState(false)
@@ -167,15 +164,14 @@ export default function XatScreen() {
   }
 
   async function enviaFoto() {
-    const tria = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 })
-    if (tria.canceled || !jo) return
+    const a = await triaFoto()
+    if (!a || !jo) return
     setPujant(true)
-    const a = tria.assets[0]
     const m = esborrany({ image_url: a.uri })
     setResposta(null)
     setMissatges(ms => fusiona(ms, [{ ...m, estat: 'enviant' }]))
     try {
-      await envia({ ...m, image_url: await pujaImatge('xat-imatges', `${id}/foto`, a.uri, a.mimeType) })
+      await envia({ ...m, image_url: await pujaImatge('xat-imatges', `${id}/foto`, a.uri, a.mime) })
     } catch (e: any) {
       setMissatges(ms => ms.filter(x => x.id !== m.id))
       Alert.alert(t('xat.foto.error'), e.message)
@@ -200,11 +196,7 @@ export default function XatScreen() {
     if (error) { posa(m.enquesta); Alert.alert(t('common.error'), error.message) }
   }, [jo, profile, t])
 
-  async function obriMembres() {
-    setMenu('membres')
-    const { data, error } = await supabase.rpc('llista_participants', { p_xat: id })
-    if (error) { setMenu(null); Alert.alert(t('common.error'), error.message) } else setGent(data)
-  }
+  const obriInfo = () => router.push(`/xat/info/${id}` as any)
 
   function obriEmojis() {
     if (emojis) { setEmojis(false); camp.current?.focus(); return }
@@ -219,28 +211,6 @@ export default function XatScreen() {
       : await supabase.from('xat_participants').insert({ xat_id: id, user_id: jo })
     if (error) return Alert.alert(t('common.error'), error.message)
     await carregaXat(); refrescaLlista()
-  }
-
-  async function commutaSilenci() {
-    if (!xat || !jo) return
-    setMenu(null)
-    const { error } = await supabase.from('xat_participants').update({ silenciat: !xat.silenciat }).eq('xat_id', id).eq('user_id', jo)
-    if (error) return Alert.alert(t('common.error'), error.message)
-    await carregaXat(); refrescaLlista()
-  }
-
-  async function canviaNom() {
-    const { error } = await supabase.from('xats').update({ titol: nouTitol.trim() }).eq('id', id)
-    if (error) return Alert.alert(t('common.error'), error.message)
-    setMenu(null); carregaXat(); refrescaLlista()
-  }
-
-  async function eliminaXat() {
-    setMenu(null)
-    if (!(await confirma(t('xat.eliminar'), t('xat.eliminar.sub'), t('common.delete'), t('common.cancel')))) return
-    const { error } = await supabase.from('xats').delete().eq('id', id)
-    if (error) return Alert.alert(t('common.error'), error.message)
-    refrescaLlista(); torna()
   }
 
   async function eliminaMissatge(m: Missatge) {
@@ -262,6 +232,11 @@ export default function XatScreen() {
   const obriVots = useCallback((m: Missatge) => setVots(m.id), [])
   const votada = missatges.find(m => m.id === vots)
 
+  const fotos = useMemo(() => missatges.filter(m => !m.eliminat).slice().reverse().flatMap(m => [
+    ...(m.image_url ? [{ uri: m.image_url, peu: `${m.autor_nom} · ${hora(m.created_at)}` }] : []),
+    ...(m.enquesta?.fotos ?? []).flatMap((uri, i) => (uri ? [{ uri, peu: m.enquesta!.opcions[i] }] : [])),
+  ]), [missatges])
+
   const files = useMemo(() => missatges.map((m, i) => {
     const vell = missatges[i + 1], nou = missatges[i - 1]
     const mateix = (a?: Missatge) => !!a && a.user_id === m.user_id && Math.abs(+new Date(a.created_at) - +new Date(m.created_at)) < 5 * 60000
@@ -282,18 +257,24 @@ export default function XatScreen() {
 
   const titol = xat ? (xat.es_general ? xat.grup_nom ?? '' : xat.titol) : ''
   const context = !xat ? '' : [xat.es_general ? t('xats.general') : xat.grup_nom, t('xat.participants', { count: xat.participants })].filter(Boolean).join(' · ')
-  const editable = !!xat && !xat.event_id && !xat.es_general && (xat.creador_id === jo || xat.puc_moderar)
 
   return (
     <View style={[styles.pantalla, { paddingTop: insets.top }]}>
-      <ScreenHeader title={titol} subtitle={context} onTitlePress={xat ? obriMembres : undefined}
-        right={<IconButton icon="dots-three" size={28} label={t('common.more')} onPress={() => setMenu('menu')} style={{ marginRight: -8 }} />} />
+      <ScreenHeader title={titol} subtitle={context} onTitlePress={xat ? obriInfo : undefined}
+        right={<IconButton icon="info" size={26} label={t('xat.info')} onPress={obriInfo} style={{ marginRight: -8 }} />} />
       {xat?.event_id && (
         <Tap style={styles.event} onPress={() => router.push(`/event/${xat.event_id}` as any)}>
           <Icon name="calendar-dots" size={19} color={colors.gold[700]} />
           <Text style={styles.eventText} numberOfLines={1}>{xat.event_inici ? `${nomDelDia(xat.event_inici)}, ${hora(xat.event_inici)}` : t('xat.event')}</Text>
           <Text style={styles.eventVeure}>{t('xat.event.veure')}</Text>
         </Tap>
+      )}
+
+      {xat?.aniversari_de && (
+        <View style={styles.event}>
+          <Icon name="eye-slash" size={19} color={colors.gold[700]} />
+          <Text style={styles.eventText} numberOfLines={2}>{t('aniversari.secret')}</Text>
+        </View>
       )}
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -306,7 +287,7 @@ export default function XatScreen() {
             inverted
             data={files}
             keyExtractor={f => f.m.id}
-            renderItem={({ item }) => <Bafarada {...item} meu={item.m.user_id === jo} onPress={toca} jo={jo} onVota={vota} onQui={obriVots} />}
+            renderItem={({ item }) => <Bafarada {...item} meu={item.m.user_id === jo} onPress={toca} jo={jo} onVota={vota} onQui={obriVots} onFoto={setVisor} />}
             contentContainerStyle={styles.llista}
             onEndReached={carregaMes}
             onEndReachedThreshold={0.4}
@@ -338,10 +319,10 @@ export default function XatScreen() {
         )}
         <View style={[styles.redacta, { paddingBottom: emojis ? spacing[2] : Math.max(insets.bottom, spacing[2]) }]}>
           {pujant ? <ActivityIndicator color={colors.primary[600]} style={styles.boto} /> : <IconButton icon="plus" label={t('xat.afig')} color={colors.primary[600]} style={styles.boto} onPress={() => setMenu('afig')} />}
-          <IconButton icon={emojis ? 'keyboard' : 'smiley'} label={t(emojis ? 'emoji.teclat' : 'emoji.obri')} color={colors.primary[600]} style={[styles.boto, { marginLeft: -spacing[2] }]} onPress={obriEmojis} />
-          <TextInput ref={camp} onFocus={() => setEmojis(false)}
+          <IconButton icon={emojis ? 'keyboard' : 'smiley'} label={t(emojis ? 'emoji.teclat' : 'emoji.obri')} color={colors.primary[600]} style={styles.boto} onPress={obriEmojis} />
+          <AreaText altMax={130} ref={camp} onFocus={() => setEmojis(false)}
             onBlur={e => { const el = e.target as any; if (Platform.OS === 'web') seleccio.current = el.selectionStart ?? null }}
-            onSelectionChange={e => { seleccio.current = e.nativeEvent.selection.start }} style={styles.camp} value={text} onChangeText={setText} multiline maxLength={4000}
+            onSelectionChange={e => { seleccio.current = e.nativeEvent.selection.start }} style={styles.camp} value={text} onChangeText={setText} maxLength={4000}
             placeholder={t('xat.escriu')} placeholderTextColor={colors.gray[400]} accessibilityLabel={t('xat.escriu')} />
           <IconButton icon="paper-plane-right" label={t('xat.envia')} color={colors.white} fons={colors.primary[600]} style={styles.boto} disabled={!text.trim()} onPress={enviaText} />
         </View>
@@ -349,59 +330,33 @@ export default function XatScreen() {
       </KeyboardAvoidingView>
 
       <Full visible={!!triat} onClose={() => setTriat(null)} title={triat?.autor_nom ?? ''}>
-        <View style={{ marginHorizontal: -spacing[4] }}>
+        {!!triat?.text && !triat.enquesta && <Text selectable style={styles.copia}>{pla(triat.text)}</Text>}
+        <View style={{ marginHorizontal: -spacing[4], gap: spacing[1] }}>
           <ListItem icon="arrow-bend-up-left" title={t('forum.reply')} chevron={false} onPress={() => { setResposta(triat); setTriat(null); setTimeout(() => camp.current?.focus(), 250) }} />
           {!!triat?.text && <ListItem icon="copy" title={t('xat.copia')} chevron={false} onPress={() => { Clipboard.setStringAsync(pla(triat.text)); setTriat(null) }} />}
           {triat && (triat.user_id === jo || xat?.puc_moderar) && <ListItem icon="trash" danger title={t('common.delete')} chevron={false} onPress={() => eliminaMissatge(triat)} />}
         </View>
       </Full>
 
-      <Full visible={!!menu} onClose={() => setMenu(null)} title={!menu || menu === 'menu' ? titol : t({ nom: 'xat.nom', afig: 'xat.afig', enquesta: 'enquesta.nova', membres: 'modul.membres' }[menu])}>
-        {menu === 'afig' ? (
-          <View style={{ marginHorizontal: -spacing[4] }}>
+      <Full visible={menu === 'afig'} onClose={() => setMenu(null)} title={t('xat.afig')}>
+          <View style={{ marginHorizontal: -spacing[4], gap: spacing[1] }}>
             <ListItem icon="images-square" title={t('xats.foto')} chevron={false} onPress={() => { setMenu(null); if (Platform.OS === 'web') enviaFoto(); else setTimeout(enviaFoto, 400) }} />
-            <ListItem icon="chart-bar-horizontal" title={t('enquesta')} subtitle={t('enquesta.sub')} chevron={false} onPress={() => setMenu('enquesta')} />
+            <ListItem icon="chart-bar-horizontal" title={t('enquesta')} subtitle={t('enquesta.sub')} chevron={false} onPress={() => { if (Platform.OS === 'web') return setMenu('enquesta'); setMenu(null); setTimeout(() => setMenu('enquesta'), 400) }} />
           </View>
-        ) : menu === 'enquesta' ? <FormEnquesta onCrea={enviaEnquesta} />
-        : menu === 'membres' ? (
-          !gent ? <ActivityIndicator color={colors.primary[600]} style={{ margin: spacing[5] }} /> : (
-            <View>
-              {gent.map(g => (
-                <View key={g.user_id} style={styles.membre}>
-                  <Avatar name={g.nom} uri={g.avatar_url} />
-                  <Text style={styles.membreNom}>{g.nom}{g.user_id === jo ? ` (${t('xat.jo')})` : ''}</Text>
-                  {g.rol === 'admin' && <View><Badge label="Admin" icon="crown" variant="premium" size="sm" /></View>}
-                </View>
-              ))}
-            </View>
-          )
-        ) : menu === 'nom' ? (
-          <>
-            <Input value={nouTitol} onChangeText={setNouTitol} maxLength={80} autoFocus accessibilityLabel={t('xat.nom')} />
-            <Button size="lg" label={t('common.save')} disabled={!nouTitol.trim()} onPress={canviaNom} />
-          </>
-        ) : (
-          <View style={{ marginHorizontal: -spacing[4] }}>
-            <ListItem icon="users-three" title={t('modul.membres')} onPress={obriMembres} />
-            {xat?.segueix && <ListItem icon={xat.silenciat ? 'bell' : 'bell-slash'} title={t(xat.silenciat ? 'xat.activa' : 'xat.silencia')} subtitle={xat.silenciat ? undefined : t('xat.silencia.sub')} chevron={false} onPress={commutaSilenci} />}
-            {xat && !xat.es_general && <ListItem icon={xat.segueix ? 'eye-slash' : 'eye'} title={t(xat.segueix ? 'xat.deixa' : 'xat.seguir')} chevron={false} onPress={commutaSeguir} />}
-            {xat?.grup_id && <ListItem icon="users-three" title={t('xat.anarGrup')} subtitle={xat.grup_nom ?? undefined} onPress={() => { setMenu(null); router.dismissTo(`/grup/${xat.grup_id}` as any) }} />}
-            {editable && <ListItem icon="pencil-simple" title={t('xat.nom')} onPress={() => { setNouTitol(xat!.titol); setMenu('nom') }} />}
-            {editable && <ListItem icon="trash" danger title={t('xat.eliminar')} chevron={false} onPress={eliminaXat} />}
-          </View>
-        )}
       </Full>
+      {menu === 'enquesta' && <FormEnquesta xatId={id} onCrea={enviaEnquesta} onClose={() => setMenu(null)} />}
 
       <Full visible={!!votada?.enquesta} onClose={() => setVots(null)} title={votada?.text ?? ''}>
         {votada?.enquesta && <QuiHaVotat enquesta={votada.enquesta} />}
       </Full>
+      <VisorFotos fotos={fotos} inici={visor === null ? null : Math.max(0, fotos.findIndex(f => f.uri === visor))} onClose={() => setVisor(null)} />
     </View>
   )
 }
 
-const Bafarada = memo(function Bafarada({ m, meu, dia, primer, ultim, onPress, jo, onVota, onQui }: {
+const Bafarada = memo(function Bafarada({ m, meu, dia, primer, ultim, onPress, jo, onVota, onQui, onFoto }: {
   m: Missatge; meu: boolean; dia: boolean; primer: boolean; ultim: boolean; onPress: (m: Missatge) => void
-  jo?: string; onVota: (m: Missatge, opcions: number[]) => void; onQui: (m: Missatge) => void
+  jo?: string; onVota: (m: Missatge, opcions: number[]) => void; onQui: (m: Missatge) => void; onFoto: (uri: string) => void
 }) {
   const { t } = useTranslation()
   const tinta = meu ? colors.white : colors.gray[900]
@@ -421,8 +376,8 @@ const Bafarada = memo(function Bafarada({ m, meu, dia, primer, ultim, onPress, j
               <Text style={[styles.citaText, { color: suau }]} numberOfLines={2}>{m.resposta_text ? pla(m.resposta_text) : t('xats.foto')}</Text>
             </View>
           )}
-          {!m.eliminat && m.image_url && <Image source={{ uri: m.image_url }} style={styles.foto} accessibilityLabel={t('xats.foto')} />}
-          {!m.eliminat && m.enquesta && <Enquesta m={m} meu={meu} jo={jo} onVota={onVota} onQui={onQui} />}
+          {!m.eliminat && m.image_url && <Pressable onPress={() => onFoto(m.image_url!)} onLongPress={() => onPress(m)} delayLongPress={260} accessibilityRole="imagebutton" accessibilityLabel={t('xats.foto')}><Image source={{ uri: m.image_url }} style={styles.foto} /></Pressable>}
+          {!m.eliminat && m.enquesta && <Enquesta m={m} meu={meu} jo={jo} onVota={onVota} onQui={onQui} onFoto={onFoto} onLlarg={onPress} />}
           <View style={styles.cosText}>
             {m.eliminat
               ? <Text style={styles.eliminatText}>{t('xat.eliminat')}</Text>
@@ -472,10 +427,9 @@ const styles = StyleSheet.create({
   seguir:     { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: spacing.screenH, paddingVertical: spacing[3], backgroundColor: colors.primary[50] },
   seguirText: { ...typography.bodySm, color: colors.gray[700], flex: 1 },
   responent:  { flexDirection: 'row', alignItems: 'center', paddingLeft: spacing[4], paddingRight: spacing[2], paddingVertical: spacing[1], borderTopWidth: 1, borderTopColor: colors.gray[200], backgroundColor: colors.white },
-  membre:     { flexDirection: 'row', alignItems: 'center', gap: spacing[3], minHeight: 56 },
-  membreNom:  { ...typography.body, color: colors.gray[900], flex: 1 },
   previa:     { paddingHorizontal: spacing[4], paddingVertical: spacing[2], borderTopWidth: 1, borderTopColor: colors.gray[200], backgroundColor: colors.primary[50], maxHeight: 120, overflow: 'hidden' },
-  redacta:    { flexDirection: 'row', alignItems: 'flex-end', gap: spacing[2], paddingHorizontal: spacing[3], paddingTop: spacing[2], borderTopWidth: 1, borderTopColor: colors.gray[200], backgroundColor: colors.white },
-  camp:       { flex: 1, fontSize: 16, color: colors.gray[900], minHeight: 44, maxHeight: 130, borderRadius: radius.sm, backgroundColor: colors.gray[50], paddingHorizontal: 14, paddingTop: 11, paddingBottom: 11 },
-  boto:       { width: 44, height: 44 },
+  redacta:    { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: spacing[2], paddingTop: spacing[2], borderTopWidth: 1, borderTopColor: colors.gray[200], backgroundColor: colors.white },
+  camp:       { flex: 1, fontSize: 16, lineHeight: 22, color: colors.gray[900], minHeight: 44, borderRadius: 22, backgroundColor: colors.gray[100], paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, marginHorizontal: spacing[2] },
+  boto:       { width: 42, height: 44, borderRadius: 22 },
+  copia:      { ...typography.bodyLg, color: colors.gray[800], backgroundColor: colors.gray[50], borderRadius: radius.md, padding: spacing[4] },
 })

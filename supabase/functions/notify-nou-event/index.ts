@@ -20,7 +20,7 @@ Deno.serve(async (req) => {
     // Obtenir tokens push de tots els membres actius de la colla
     const { data: membres } = await supabase
       .from('colla_membres')
-      .select('profiles(expo_push_token, nom)')
+      .select('user_id, profiles(expo_push_token, nom)')
       .eq('colla_id', record.colla_id)
       .eq('estat', 'actiu')
 
@@ -28,7 +28,9 @@ Deno.serve(async (req) => {
       return new Response('no hi ha membres', { status: 200 })
     }
 
+    const exclosos: string[] = record.exclosos ?? []
     const tokens = membres
+      .filter((m: any) => !exclosos.includes(m.user_id))
       .map((m: any) => m.profiles?.expo_push_token)
       .filter(Boolean)
 

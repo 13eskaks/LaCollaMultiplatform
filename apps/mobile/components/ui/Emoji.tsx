@@ -9,8 +9,8 @@ import { Image } from './Image'
 import { Tap } from './Tap'
 import { Text, TextInput } from './Text'
 
-// Fluent Emoji 3D de Microsoft (MIT). Els fitxers viuen amb la web: `public/emoji`.
-const BASE = Platform.OS === 'web' ? `${process.env.EXPO_BASE_URL ?? ''}/emoji/` : 'https://13eskaks.github.io/LaCollaMultiplatform/emoji/'
+// Dibuixos d'OpenMoji (CC BY-SA 4.0) amb vora blanca de pegatina. Els fitxers viuen amb la web: `public/pegatines`.
+const BASE = Platform.OS === 'web' ? `${process.env.EXPO_BASE_URL ?? ''}/pegatines/` : 'https://13eskaks.github.io/LaCollaMultiplatform/pegatines/'
 const FULL_COLUMNES = 12
 const codiDe = (e: string) => [...e].filter(c => c !== '\uFE0F').map(c => c.codePointAt(0)!.toString(16).padStart(4, '0')).join('-')
 
@@ -20,12 +20,14 @@ const PARTIX = new RegExp(`(${UN})`, 'u')
 const SENCER = new RegExp(`^(?:${UN})$`, 'u')
 export const esEmojiSistema = (x?: string | null) => !!x && SENCER.test(x)
 
-/** Un emoji: de la casa (`:paella:`) o qualsevol del teclat, dibuixat en 3D. */
+/** Un emoji: de la casa (`:paella:`) o qualsevol del teclat, en forma de pegatina. */
 export const Emoji = memo(function Emoji({ e, size = 32 }: { e: string; size?: number }) {
   const [falla, setFalla] = useState(false)
   const propi = e[0] === ':' ? PER_CODI[e.slice(1, -1)] : undefined
   if (propi) return (
-    <Svg width={size} height={size} viewBox="0 0 64 64" accessibilityLabel={propi.nom.split(' ')[0]}>
+    <Svg width={size} height={size} viewBox="-3 -3 70 70" accessibilityLabel={propi.nom.split(' ')[0]}>
+      {/* La mateixa vora blanca que les altres */}
+      {propi.d.map(([d, farcit, , gruix], i) => <Path key={`v${i}`} d={d} fill={farcit === 'none' ? 'none' : colors.white} stroke={colors.white} strokeWidth={(gruix ?? 0) + 6} strokeLinecap="round" strokeLinejoin="round" />)}
       {propi.d.map(([d, farcit, traç, gruix], i) => <Path key={i} d={d} fill={farcit} stroke={traç} strokeWidth={gruix} strokeLinecap="round" strokeLinejoin="round" />)}
     </Svg>
   )
@@ -38,8 +40,8 @@ export const Emoji = memo(function Emoji({ e, size = 32 }: { e: string; size?: n
 function EnLinia({ e }: { e: string }) {
   const [falla, setFalla] = useState(false)
   if (Platform.OS === 'web' && e[0] !== ':') return falla || /[\u{1F3FB}-\u{1F3FF}]/u.test(e) ? <>{e}</>
-    : createElement('img', { src: `${BASE}${codiDe(e)}.webp`, alt: e, draggable: false, onError: () => setFalla(true), style: { width: 21, height: 21, verticalAlign: -4, margin: '0 1px' } })
-  return <View style={styles.enmig}><Emoji e={e} size={21} /></View>
+    : createElement('img', { src: `${BASE}${codiDe(e)}.webp`, alt: e, draggable: false, onError: () => setFalla(true), style: { width: 24, height: 24, verticalAlign: -6, margin: '0 1px' } })
+  return <View style={styles.enmig}><Emoji e={e} size={24} /></View>
 }
 
 const separa = (text: string) => trossos(text).flatMap(x => typeof x === 'string'
@@ -62,7 +64,7 @@ type Tema = { clau: string; emojis: [emoji: string, cerca: string][] }
 let temes: Tema[] | undefined
 const ICONA_TEMA: Record<string, string> = { cares: '😀', gent: '👋', natura: '🐶', menjar: '🍕', viatges: '✈️', jocs: '⚽', coses: '💡', simbols: '❤️', banderes: '🏁' }
 const senseAccents = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-const ALT = 50
+const ALT = 52
 
 interface Casella { e: string; full?: { clau: string; i: number; total: number } }
 
@@ -127,7 +129,7 @@ export function PanellEmojis({ onTria, triat, style }: { onTria: (emoji: string)
             <View key={f} style={[styles.fila, { top: f * ALT }]}>
               {caselles.slice(f * columnes, (f + 1) * columnes).map(c => (
                 <Tap key={c.e} style={[styles.casella, { width: mida.ample / columnes }, triat === c.e && styles.triada]} onPress={() => onTria(c.e)} accessibilityLabel={c.e[0] === ':' ? PER_CODI[c.e.slice(1, -1)].nom.split(' ')[0] : c.e}>
-                  {c.full ? <DelFull {...c.full} /> : <Emoji e={c.e} size={36} />}
+                  {c.full ? <DelFull {...c.full} /> : <Emoji e={c.e} size={40} />}
                 </Tap>
               ))}
             </View>
@@ -140,7 +142,7 @@ export function PanellEmojis({ onTria, triat, style }: { onTria: (emoji: string)
 
 /** Retall d'un full amb tots els emojis del tema: una descàrrega en lloc de centenars. */
 function DelFull({ clau, i, total }: { clau: string; i: number; total: number }) {
-  const m = 36
+  const m = 40
   return (
     <View style={{ width: m, height: m, overflow: 'hidden' }} pointerEvents="none">
       <Image source={{ uri: `${BASE}full-${clau}.webp` }} transition={0} style={{ position: 'absolute', width: m * FULL_COLUMNES, height: m * Math.ceil(total / FULL_COLUMNES), left: -(i % FULL_COLUMNES) * m, top: -Math.floor(i / FULL_COLUMNES) * m }} />
@@ -150,9 +152,9 @@ function DelFull({ clau, i, total }: { clau: string; i: number; total: number })
 
 const styles = StyleSheet.create({
   grans:     { flexDirection: 'row', flexWrap: 'wrap', gap: 4, alignItems: 'center' },
-  enmig:     { width: 23, height: 21, alignItems: 'center', justifyContent: 'center', transform: [{ translateY: 4 }] },
-  panell:    { height: 320, backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: colors.gray[200] },
-  cerca:     { flexDirection: 'row', alignItems: 'center', gap: spacing[2], height: 38, margin: spacing[2], marginBottom: 0, paddingHorizontal: spacing[3], borderRadius: radius.sm, backgroundColor: colors.gray[100] },
+  enmig:     { width: 25, height: 21, alignItems: 'center', justifyContent: 'center', transform: [{ translateY: 4 }] },
+  panell:    { height: 320, backgroundColor: colors.gray[50], borderTopWidth: 1, borderTopColor: colors.gray[200] },
+  cerca:     { flexDirection: 'row', alignItems: 'center', gap: spacing[2], height: 38, margin: spacing[2], marginBottom: 0, paddingHorizontal: spacing[3], borderRadius: radius.sm, backgroundColor: colors.white },
   cercaCamp: { flex: 1, fontSize: 16, height: 38, color: colors.gray[900] },
   temes:     { flexGrow: 0, borderBottomWidth: 1, borderBottomColor: colors.gray[200] },
   tema:      { flexGrow: 1, minWidth: 42, height: 44, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },

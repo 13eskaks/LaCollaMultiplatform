@@ -27,6 +27,8 @@ export interface Profile {
   localitat: string | null
   bio: string | null
   avatar_url: string | null
+  /** 'MM-DD', sense any */
+  aniversari: string | null
   language: Language
   show_telefon: boolean
   visible_directori: boolean

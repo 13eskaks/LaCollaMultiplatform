@@ -8,7 +8,8 @@ import { getUsuari, supabase } from '@/lib/supabase'
 import { colors, typography, spacing } from '@/theme'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { RichBodyEditor, uploadBlocks, blocksFromSaved, makeTextBlock } from '@/components/ui/RichBody'
+import { uploadBlocks, blocksFromSaved, makeTextBlock } from '@/components/ui/RichBody'
+import { EditorBlocs } from '@/components/ui/EditorBlocs'
 import type { RichBlock, SavedBlock } from '@/components/ui/RichBody'
 import { Text } from '@/components/ui/Text'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
@@ -93,7 +94,7 @@ export default function CreateAnunciScreen() {
 
         <View style={{ gap: spacing[1] }}>
           <Text style={{ ...typography.label, color: colors.gray[500] }}>Cos *</Text>
-          <RichBodyEditor
+          <EditorBlocs
             blocks={blocks}
             onChange={b => { setBlocks(b); setError('') }}
             placeholder="Escriu l'anunci aquí..."

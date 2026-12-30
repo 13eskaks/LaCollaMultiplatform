@@ -155,9 +155,9 @@ function Rellotge({ valor, onTria }: { valor: Date | null; onTria: (d: Date) => 
 }
 
 const styles = StyleSheet.create({
-  camp:        { gap: 6 },
+  camp:        { gap: 8 },
   label:       { ...typography.label, color: colors.gray[700] },
-  caixa:       { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing[2], borderWidth: 1.5, borderColor: colors.gray[200], borderRadius: radius.sm, backgroundColor: colors.white, paddingHorizontal: 14 },
+  caixa:       { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing[2], borderWidth: 1.5, borderColor: colors.gray[200], borderRadius: radius.md, backgroundColor: colors.white, paddingHorizontal: 16 },
   creu:        { position: 'absolute', right: 0, top: 0, bottom: 0, width: 44, alignItems: 'center', justifyContent: 'center' },
   caixaOberta: { borderColor: colors.primary[600] },
   caixaError:  { borderColor: colors.danger[500] },

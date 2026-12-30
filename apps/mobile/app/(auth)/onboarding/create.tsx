@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { View, ScrollView, StyleSheet, Switch, Share, Alert } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
 import { useRouter } from 'expo-router'
-import * as ImagePicker from 'expo-image-picker'
+import { triaFoto } from '@/lib/fotos'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { uuid } from '@/lib/uuid'
@@ -79,16 +79,8 @@ export default function CreateCollaScreen() {
   }
 
   async function pickImage(type: 'avatar' | 'portada') {
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: 'images',
-      allowsEditing: true,
-      aspect: type === 'avatar' ? [1, 1] : [16, 9],
-      quality: 0.8,
-    })
-    if (!res.canceled && res.assets[0]) {
-      if (type === 'avatar') setAvatarUri(res.assets[0].uri)
-      else setPortadaUri(res.assets[0].uri)
-    }
+    const foto = await triaFoto(type === 'avatar' ? { aspecte: [1, 1], rodona: true } : { aspecte: [5, 4] })
+    if (foto) (type === 'avatar' ? setAvatarUri : setPortadaUri)(foto.uri)
   }
 
   async function handleCreate() {

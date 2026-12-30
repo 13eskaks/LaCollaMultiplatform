@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useTorna } from '@/lib/enrere'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
-import * as ImagePicker from 'expo-image-picker'
+import { triaFoto } from '@/lib/fotos'
 import { supabase } from '@/lib/supabase'
 import { pujaImatge } from '@/lib/upload'
 import { useAuthStore } from '@/stores/auth'
@@ -56,9 +56,9 @@ export default function GrupFormScreen() {
     })
   }, [grupId])
 
-  async function triaFoto() {
-    const tria = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 })
-    if (!tria.canceled) setFoto({ uri: tria.assets[0].uri, mime: tria.assets[0].mimeType })
+  async function posaFoto() {
+    const tria = await triaFoto({ aspecte: [1, 1] })
+    if (tria) setFoto(tria)
   }
   const posa = (nova: string) => { setIcona(nova); setFoto(null) }
   const mostra = foto?.uri ?? icona
@@ -125,7 +125,7 @@ export default function GrupFormScreen() {
                 })}
               </View>
             )}
-            {tipus === 'foto' && <Button variant="secondary" icon="camera" label={t(esFoto(mostra) ? 'grup.foto.canvia' : 'grup.foto.tria')} onPress={triaFoto} />}
+            {tipus === 'foto' && <Button variant="secondary" icon="camera" label={t(esFoto(mostra) ? 'grup.foto.canvia' : 'grup.foto.tria')} onPress={posaFoto} />}
           </View>
 
           <View style={{ gap: spacing[2] }}>
@@ -164,7 +164,7 @@ export default function GrupFormScreen() {
 const styles = StyleSheet.create({
   panell:      { height: 340, borderWidth: 1, borderColor: colors.gray[200], borderRadius: radius.md, overflow: 'hidden' },
   pantalla:    { flex: 1, backgroundColor: colors.white },
-  form:        { padding: spacing.screenH, gap: spacing[5], paddingBottom: spacing[8] },
+  form:        { padding: spacing.screenH, gap: spacing[6], paddingBottom: spacing[8] },
   mostra:      { alignItems: 'center', gap: spacing[3] },
   mostraText:  { ...typography.bodySm, color: colors.gray[500], textAlign: 'center' },
   idees:       { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2], marginTop: -spacing[2] },

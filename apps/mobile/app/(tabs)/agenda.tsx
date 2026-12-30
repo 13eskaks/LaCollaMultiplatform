@@ -1,4 +1,4 @@
-import { View, ScrollView, StyleSheet, ActivityIndicator } from 'react-native'
+import { View, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native'
 import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -10,6 +10,10 @@ import { useDataCache } from '@/stores/dataCache'
 import { useAlEntrar } from '@/lib/dades'
 import { colors, typography, spacing, radius, surfaces, TIPUS_AGENDA, fonts } from '@/theme'
 import { diaLocal, idiomaData } from '@/lib/temps'
+import { carregaAniversaris, diaEnAny, type Aniversari } from '@/lib/aniversaris'
+import { useAuthStore } from '@/stores/auth'
+import { Avatar } from '@/components/ui/Avatar'
+import { Emoji } from '@/components/ui/Emoji'
 import { EventDateBox } from '@/components/ui/EventDateBox'
 import i18n from '@/lib/i18n'
 import { Text } from '@/components/ui/Text'
@@ -42,7 +46,7 @@ LocaleConfig.locales['en'] = {
 }
 LocaleConfig.defaultLocale = i18n.language in LocaleConfig.locales ? i18n.language : 'en'
 
-const { event: C_EVENT, torn: C_TORN, acta: C_ACTA } = TIPUS_AGENDA
+const { event: C_EVENT, torn: C_TORN, acta: C_ACTA, aniversari: C_ANIV } = TIPUS_AGENDA
 
 // Les hores vénen en UTC: un sopar a les 00:30 és d'eixe dia, no de l'anterior
 const diaIso = (iso: string) => diaLocal(new Date(iso))
@@ -76,7 +80,8 @@ function fullDayLabel(dateStr: string, todayStr: string) {
   return dateStr === todayStr ? `${i18n.t('temps.avui')}, ${label}` : label
 }
 
-type ItemType = 'event' | 'torn' | 'acta'
+type ItemType = 'event' | 'torn' | 'acta' | 'aniversari'
+const CAP: Aniversari[] = []
 interface DadesAgenda { events: any[]; torns: any[]; actes: any[]; rsvpMap: Record<string, string>; configGrups: { membres: string[] }[] }
 const BUIDA: DadesAgenda = { events: [], torns: [], actes: [], rsvpMap: {}, configGrups: [] }
 type AgendaItem = { type: ItemType; data: any }
@@ -104,6 +109,12 @@ export default function AgendaScreen() {
   const { events, torns, actes, rsvpMap, configGrups } = dades ?? BUIDA
   const loading = !dades
   const [showTorns, setShowTorns]     = useState(false)
+  const jo = useAuthStore(s => s.session?.user.id)
+  const clauAniv = `aniversaris_${collaActiva?.id}`
+  const tartes = (useDataCache(d => d._d[clauAniv]?.v) as Aniversari[] | undefined) ?? CAP
+  // Es recorda si els vols veure o no
+  const showAniv = useDataCache(d => d._d.mostra_aniversaris?.v) !== false
+  const [obrint, setObrint] = useState(false)
 
   useAlEntrar(() => { loadData() }, [collaActiva?.id, year, month])
 
@@ -121,6 +132,7 @@ export default function AgendaScreen() {
     const dFi    = fi.slice(0, 10)
 
     const { data: { user } } = await getUsuari()
+    carregaAniversaris(collaActiva.id).then(a => { if (a) useDataCache.getState().put(clauAniv, a) })
 
     const [eventsRes, rsvpRes, tornsRes, actesRes, configRes] = await Promise.all([
       supabase.from('events')
@@ -152,6 +164,23 @@ export default function AgendaScreen() {
 
   const visibleTorns = useMemo(() => showTorns ? torns : [], [showTorns, torns])
 
+  // Els que cauen en el que es veu: el mes i les setmanes que assomen
+  const aniversaris = useMemo(() => {
+    if (!showAniv) return []
+    const de = diaLocal(new Date(year, month, -6)), a = diaLocal(new Date(year, month + 1, 7))
+    return tartes.flatMap(x => [year - 1, year, year + 1].map(n => ({ ...x, id: `${x.user_id}-${n}`, dia: diaEnAny(x.aniversari, n) })))
+      .filter(x => x.dia >= de && x.dia <= a).sort((x, y) => x.dia.localeCompare(y.dia))
+  }, [tartes, showAniv, year, month])
+
+  async function obriXat(uid: string) {
+    if (!collaActiva || obrint) return
+    setObrint(true)
+    const { data, error } = await supabase.rpc('obri_xat_aniversari', { p_colla: collaActiva.id, p_user: uid })
+    setObrint(false)
+    if (error) Alert.alert(t('common.error'), error.message)
+    else router.push(`/xat/${data}` as any)
+  }
+
   // Items per day (for list views)
   const eventsByDay = useMemo<Record<string, AgendaItem[]>>(() => {
     const map: Record<string, AgendaItem[]> = {}
@@ -173,18 +202,20 @@ export default function AgendaScreen() {
       const end = new Date((t.data_fi || t.data_inici) + 'T00:00:00')
       while (cur <= end) { push(diaLocal(cur), { type: 'torn', data: t }); cur.setDate(cur.getDate() + 1) }
     }
+    for (const x of aniversaris) push(x.dia, { type: 'aniversari', data: x })
     for (const a of actes) {
       if (a.data_acta) push(a.data_acta, { type: 'acta', data: a })
     }
 
     return map
-  }, [events, visibleTorns, actes])
+  }, [events, visibleTorns, actes, aniversaris])
 
   // Stable lane assignment — greedy interval scheduling so items keep the same row across days
   const lanesByDay = useMemo<Record<string, (AgendaItem | null)[]>>(() => {
     type Span = { item: AgendaItem; start: string; end: string; priority: number }
     const spans: Span[] = []
 
+    for (const x of aniversaris) spans.push({ item: { type: 'aniversari', data: x }, start: x.dia, end: x.dia, priority: 0 })
     for (const e of events)
       spans.push({ item: { type: 'event', data: e }, start: diaIso(e.data_inici), end: diaIso(e.data_fi ?? e.data_inici), priority: 0 })
     for (const t of visibleTorns) {
@@ -229,7 +260,7 @@ export default function AgendaScreen() {
     }
 
     return result
-  }, [events, visibleTorns, actes])
+  }, [events, visibleTorns, actes, aniversaris])
 
   // Month view: events for selected day
   const dayItems = useMemo(() => eventsByDay[selected] ?? [], [eventsByDay, selected])
@@ -289,6 +320,11 @@ export default function AgendaScreen() {
 
         {!isDisabled && visibleLanes.map((item, i) => {
           if (!item) return <View key={i} style={styles.bar} />
+          if (item.type === 'aniversari') return (
+            <View key={item.data.id} style={[styles.bar, styles.barAniv]}>
+              <Emoji e="🎂" size={13} /><Text style={[styles.barText, { color: colors.primary[900], flexShrink: 1 }]} numberOfLines={1}>{item.data.nom}</Text>
+            </View>
+          )
 
           const color = item.type === 'event' ? (item.data.color ?? C_EVENT)
                       : item.type === 'torn'  ? C_TORN : C_ACTA
@@ -357,6 +393,27 @@ export default function AgendaScreen() {
       )
     }
 
+    if (item.type === 'aniversari') {
+      const x = item.data, meu = x.user_id === jo
+      return (
+        <View key={`${keyPrefix}${x.id}`} style={styles.aniv}>
+          <View style={styles.anivDalt}>
+            <Avatar name={x.nom} uri={x.avatar_url} size="lg" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.anivTitol}>{meu ? t('aniversari.teu') : t('aniversari.de', { nom: x.nom })}</Text>
+              <Text style={styles.itemMeta}>{fullDayLabel(x.dia, todayStr)}</Text>
+            </View>
+            <Emoji e="🎂" size={44} />
+          </View>
+          <View style={styles.anivBotons}>
+            {!meu && <Button size="sm" icon="eye-slash" style={{ flexGrow: 1 }} label={t('aniversari.xat', { nom: x.nom })} loading={obrint} onPress={() => obriXat(x.user_id)} />}
+            <Button size="sm" variant="secondary" icon="calendar-dots" style={{ flexGrow: 1 }} label={t('aniversari.event')} onPress={() => router.push({ pathname: '/event/create', params: { titol: t('aniversari.de', { nom: x.nom }), dia: x.dia } } as any)} />
+          </View>
+          {!meu && <Text style={styles.anivPeu}>{t('aniversari.xat.sub', { nom: x.nom })}</Text>}
+        </View>
+      )
+    }
+
     if (item.type === 'torn') {
       const grupNum = getGrupNum(item.data)
       return (
@@ -408,6 +465,7 @@ export default function AgendaScreen() {
               setSelected(todayStr); setYear(today.getFullYear()); setMonth(today.getMonth())
             }} />
           )}
+          <IconButton icon="cake" label={t('aniversari.mostra')} color={showAniv ? colors.primary[900] : colors.gray[500]} fons={showAniv ? C_ANIV : undefined} onPress={() => useDataCache.getState().put('mostra_aniversaris', !showAniv)} />
           <IconButton icon="broom" label={t('modul.torns')} color={showTorns ? colors.white : colors.gray[500]} fons={showTorns ? C_TORN : undefined} onPress={() => setShowTorns(v => !v)} />
           <IconButton icon="plus" label={t('home.qa.event')} color={colors.white} fons={colors.primary[600]} onPress={() => router.push('/event/create')} />
         </View>
@@ -486,6 +544,13 @@ const styles = StyleSheet.create({
   titol:    { ...typography.display, color: colors.gray[900] },
   topRight: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
   dia:      { borderTopWidth: 1, borderTopColor: colors.gray[200], backgroundColor: colors.gray[50], minHeight: 260, paddingBottom: spacing[8], marginTop: spacing[2] },
+
+  aniv:       { backgroundColor: colors.gold[50], borderRadius: radius.lg, borderWidth: 1, borderColor: colors.gold[100], padding: spacing[4], gap: spacing[4], marginBottom: spacing[2] },
+  anivDalt:   { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  anivTitol:  { ...typography.h2, color: colors.gray[900] },
+  anivBotons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
+  anivPeu:    { ...typography.bodySm, color: colors.gold[700] },
+  barAniv:    { backgroundColor: C_ANIV, flexDirection: 'row', alignItems: 'center', gap: 1, borderRadius: 3 },
 
   // Day cell
   dayCell:             { alignItems: 'center', paddingTop: 2, width: '100%', minHeight: 46 },

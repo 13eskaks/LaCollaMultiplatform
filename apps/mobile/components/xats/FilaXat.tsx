@@ -6,6 +6,7 @@ import { horaODia } from '@/lib/temps'
 import { resum, type Grup, type Xat } from '@/stores/xats'
 import { Comptador } from '@/components/ui/Badge'
 import { EventDateBox } from '@/components/ui/EventDateBox'
+import { Emoji } from '@/components/ui/Emoji'
 import { Icon } from '@/components/ui/Icon'
 import { Tap } from '@/components/ui/Tap'
 import { Text } from '@/components/ui/Text'
@@ -55,7 +56,7 @@ export const FilaXat = memo(function FilaXat({ xat, onPress }: { xat: Xat; onPre
   const { t } = useTranslation()
   return (
     <Fila
-      esquerra={xat.event_inici
+      esquerra={xat.aniversari_de ? <Emoji e="🎂" size={50} /> : xat.event_inici
         ? <EventDateBox inici={xat.event_inici} />
         : <View style={[styles.rodona, xat.es_general && styles.rodonaGeneral]}>
             <Icon name={xat.es_general ? 'chats-circle' : 'chat-circle-text'} size={26} color={xat.es_general ? colors.white : colors.primary[600]} />

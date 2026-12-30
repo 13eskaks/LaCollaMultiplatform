@@ -99,6 +99,7 @@ export default function PerfilScreen() {
             </View>
           ))}
           <Button variant="ghost" icon="sign-out" label={t('auth.logout')} onPress={tanca} />
+          <Text style={styles.credit} accessibilityRole="link" onPress={() => { Linking.openURL('https://openmoji.org').catch(() => {}) }}>{t('perfil.credit')}</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -119,5 +120,6 @@ const styles = StyleSheet.create({
   premiumSub:   { ...typography.bodySm, color: colors.primary[800] },
   seccio:       { ...typography.h2, color: colors.gray[900], marginBottom: spacing[3] },
   targeta:      { backgroundColor: colors.white, borderRadius: radius.md, overflow: 'hidden', ...surfaces.card },
+  credit:       { ...typography.bodySm, color: colors.gray[500], textAlign: 'center' },
   junta:        { borderTopWidth: 1, borderTopColor: colors.gray[100] },
 })

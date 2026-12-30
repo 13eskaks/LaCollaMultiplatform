@@ -27,8 +27,9 @@ export function Avisos() {
       else avis?.enTancar?.()
     }
   }
+  if (!avis) return null // es munta en obrir: per damunt de qualsevol full
   return (
-    <Modal visible={!!avis} transparent animationType="fade" onRequestClose={() => tanca()}>
+    <Modal visible transparent animationType="fade" onRequestClose={() => tanca()}>
       <View style={styles.fons}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => tanca()} accessibilityLabel="Tancar" />
         {avis && (
