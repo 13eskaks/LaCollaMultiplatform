@@ -9,6 +9,7 @@ import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { DatePicker } from '@/components/ui/DatePicker'
+import { CampTitol } from '@/components/ui/CampTitol'
 import { Text, TextInput } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
 import { Icon, type IconName } from '@/components/ui/Icon'
@@ -267,9 +268,8 @@ export default function NovaDespesaScreen() {
       >
         {/* Títol */}
         <View style={styles.field}>
-          <Text style={styles.label}>Títol *</Text>
-          <TextInput
-            style={styles.input}
+          <CampTitol
+            label="Títol *"
             value={titol}
             onChangeText={setTitol}
             placeholder="Sopar, taxi, hotel..."

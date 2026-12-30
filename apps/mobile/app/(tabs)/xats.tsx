@@ -4,9 +4,10 @@ import { useFocusEffect, useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import { useCollaStore } from '@/stores/colla'
-import { totalNoLlegits, useXats, type Grup, type Xat } from '@/stores/xats'
+import { grupsMeus, totalNoLlegits, useXats, type Grup, type Xat } from '@/stores/xats'
 import { colors, spacing, typography } from '@/theme'
 import { ForumList } from '@/components/ForumList'
+import { SelectorColla } from '@/components/SelectorColla'
 import { FilaGrup, FilaXat } from '@/components/xats/FilaXat'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Fab } from '@/components/ui/Fab'
@@ -25,6 +26,8 @@ export default function XatsScreen() {
   const { t } = useTranslation()
   const [pestanya, setPestanya] = useState<Pestanya>('meus')
   const [refrescant, setRefrescant] = useState(false)
+  const [selector, setSelector] = useState(false)
+  const colles = useCollaStore(s => s.colles)
   const collaId = useCollaStore(s => s.collaActiva?.id ?? null)
   const { grups, solts, carregat, error, carrega } = useXats()
   const avisos = useXats(totalNoLlegits)
@@ -35,11 +38,13 @@ export default function XatsScreen() {
   const obriGrup = useCallback((g: Grup) => router.push(`/grup/${g.id}` as any), [])
   const obriXat = useCallback((x: Xat) => router.push(`/xat/${x.id}` as any), [])
 
+  const { propis, fora } = grupsMeus(grups, collaId)
   const altres = grups.filter(g => !g.soc_membre)
   const seccions: { key: string; titol: string | null; data: Element[] }[] = (pestanya === 'meus'
     ? [
-        { key: 'grups', titol: null, data: grups.filter(g => g.soc_membre).map(grup => ({ tipus: 'grup' as const, grup })) },
+        { key: 'grups', titol: null, data: propis.map(grup => ({ tipus: 'grup' as const, grup })) },
         { key: 'solts', titol: t('xats.solts'), data: solts.map(xat => ({ tipus: 'xat' as const, xat })) },
+        { key: 'fora', titol: t('xats.fora'), data: fora.map(grup => ({ tipus: 'grup' as const, grup })) },
       ]
     : [
         { key: 'colla', titol: t('xats.deLaColla'), data: altres.filter(g => g.colla_id === collaId).map(grup => ({ tipus: 'fitxa' as const, grup })) },
@@ -50,7 +55,16 @@ export default function XatsScreen() {
 
   return (
     <SafeAreaView style={styles.pantalla} edges={['top']}>
-      <Text style={styles.titol} accessibilityRole="header">{t('tabs.xats')}</Text>
+      <View style={styles.cap}>
+        <Text style={styles.titol} accessibilityRole="header">{t('tabs.xats')}</Text>
+        {colles.length > 1 && (
+          <Tap style={styles.colla} onPress={() => setSelector(true)} accessibilityRole="button" accessibilityLabel={t('selector.obri', { nom: colles.find(c => c.id === collaId)?.nom })}>
+            <Text style={styles.collaNom} numberOfLines={1}>{colles.find(c => c.id === collaId)?.nom}</Text>
+            <Icon name="caret-down" size={16} color={colors.primary[600]} />
+          </Tap>
+        )}
+      </View>
+      <SelectorColla visible={selector} onClose={() => setSelector(false)} />
       <Segments<Pestanya> valor={pestanya} onChange={setPestanya} opcions={[
         { key: 'meus', label: t('xats.meus'), avisos },
         { key: 'descobrix', label: t('xats.descobrix') },
@@ -99,7 +113,10 @@ function Fitxa({ grup, meua, onPress }: { grup: Grup; meua: boolean; onPress: ()
 
 const styles = StyleSheet.create({
   pantalla:  { flex: 1, backgroundColor: colors.white },
-  titol:     { ...typography.display, color: colors.gray[900], paddingHorizontal: spacing.screenH, paddingTop: spacing[4] },
+  titol:     { ...typography.display, color: colors.gray[900] },
+  cap:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing[4], paddingHorizontal: spacing.screenH, paddingTop: spacing[4] },
+  colla:     { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, flexShrink: 1 },
+  collaNom:  { ...typography.body, fontWeight: '600', color: colors.primary[600], flexShrink: 1 },
   seccio:    { ...typography.h2, color: colors.gray[900], paddingHorizontal: spacing.screenH, paddingTop: spacing[6], paddingBottom: spacing[2] },
   fitxa:     { flexDirection: 'row', alignItems: 'center', gap: spacing[4], paddingHorizontal: spacing.screenH, paddingVertical: spacing[3] },
   fitxaNom:  { ...typography.h3, color: colors.gray[900] },

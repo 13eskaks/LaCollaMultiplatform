@@ -10,6 +10,7 @@ import { RichBodyView } from '@/components/ui/RichBody'
 import type { SavedBlock } from '@/components/ui/RichBody'
 import { Badge } from '@/components/ui/Badge'
 import { colors, typography, spacing } from '@/theme'
+import { TextTitol } from '@/components/ui/Emoji'
 import { Text } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
 import { IconText } from '@/components/ui/IconText'
@@ -89,7 +90,7 @@ export default function AnunciDetailScreen() {
           <Text style={styles.time}>{tempsRelatiu(anunci.created_at)}</Text>
         </View>
 
-        {anunci.titol ? <Text style={styles.titol}>{anunci.titol}</Text> : null}
+        {anunci.titol ? <TextTitol style={styles.titol}>{anunci.titol}</TextTitol> : null}
 
         {anunci.cos_blocks
           ? <RichBodyView blocks={anunci.cos_blocks as SavedBlock[]} />

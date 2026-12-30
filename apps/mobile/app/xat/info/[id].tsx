@@ -16,7 +16,7 @@ import { QuiHaVotat } from '@/components/xats/Enquesta'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Emoji } from '@/components/ui/Emoji'
+import { Emoji, TextTitol } from '@/components/ui/Emoji'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Full } from '@/components/ui/Full'
 import { Icon, type IconName } from '@/components/ui/Icon'
@@ -107,7 +107,7 @@ export default function InfoXat() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing[12] }}>
         <View style={styles.cap}>
           {xat.aniversari_de ? <Emoji e="🎂" size={104} /> : <ImatgeGrup nom={titol} icona={xat.grup_icona ?? (xat.event_id ? 'calendar-dots' : undefined)} size={104} />}
-          <Text style={styles.titol} accessibilityRole="header">{titol}</Text>
+          <TextTitol style={styles.titol} accessibilityRole="header">{titol}</TextTitol>
           <Text style={styles.sub}>{[xat.es_general ? t('xats.general') : xat.grup_nom, t('xat.participants', { count: xat.participants })].filter(Boolean).join(' · ')}</Text>
           {xat.aniversari_de && <Text style={styles.secret}>{t('aniversari.secret')}</Text>}
           <View style={styles.accions}>

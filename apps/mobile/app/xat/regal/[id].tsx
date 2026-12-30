@@ -15,7 +15,7 @@ import { colors, radius, spacing, surfaces, typography } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Emoji } from '@/components/ui/Emoji'
+import { Emoji, TextTitol } from '@/components/ui/Emoji'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Full } from '@/components/ui/Full'
 import { Icon } from '@/components/ui/Icon'
@@ -25,6 +25,7 @@ import { ListItem } from '@/components/ui/ListItem'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { Segments } from '@/components/ui/Segments'
 import { Tap } from '@/components/ui/Tap'
+import { CampTitol } from '@/components/ui/CampTitol'
 import { Text } from '@/components/ui/Text'
 
 interface Regal { id: string; user_id: string | null; titol: string; url: string | null; imatge_url: string | null; preu: number | null; triat: boolean; regal_vots: { user_id: string }[] }
@@ -175,7 +176,7 @@ export default function RegalScreen() {
                   <Tap style={styles.ideaCos} onPress={() => setOberta(r.id)} accessibilityLabel={r.titol}>
                     <View style={styles.ideaFoto}>{r.imatge_url ? <Image source={{ uri: r.imatge_url }} style={StyleSheet.absoluteFill} /> : <Emoji e="🎁" size={40} />}</View>
                     <View style={{ flex: 1, gap: 3 }}>
-                      <Text style={styles.ideaTitol} numberOfLines={2}>{r.titol}</Text>
+                      <TextTitol style={styles.ideaTitol} numberOfLines={2}>{r.titol}</TextTitol>
                       <Text style={styles.sub} numberOfLines={1}>{[r.preu ? euros(r.preu) : null, r.url ? domini(r.url) : null].filter(Boolean).join(' · ') || t('regal.sensePreu')}</Text>
                       {r.triat && <View style={{ alignSelf: 'flex-start' }}><Badge size="sm" icon="check" variant="success" label={t('regal.elegit')} /></View>}
                     </View>
@@ -239,7 +240,7 @@ function FormIdea({ xatId, inicial, onClose, onFet }: { xatId: string; inicial: 
   }
   return (
     <Full visible onClose={onClose} title={t(i.id ? 'regal.edita' : 'regal.proposa')} peu={<Button size="lg" label={t('common.save')} loading={guardant} disabled={(!i.titol.trim() && !url) || preuMal} onPress={guarda} />}>
-      <Input label={t('regal.que')} value={i.titol} onChangeText={titol => setI(x => ({ ...x, titol }))} maxLength={140} autoFocus placeholder={t('regal.que.ph')} />
+      <CampTitol label={t('regal.que')} value={i.titol} onChangeText={titol => setI(x => ({ ...x, titol }))} maxLength={140} autoFocus placeholder={t('regal.que.ph')} />
       <Input label={t('regal.enllac')} value={i.url} onChangeText={v => setI(x => ({ ...x, url: v }))} autoCapitalize="none" autoCorrect={false} keyboardType="url" maxLength={990} placeholder="https://…" />
       <View style={[styles.fila, { alignItems: 'flex-end' }]}>
         <View style={{ flex: 1 }}><Input label={t('regal.preu')} value={i.preu} onChangeText={preu => setI(x => ({ ...x, preu }))} keyboardType="decimal-pad" placeholder="0,00 €" /></View>

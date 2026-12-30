@@ -10,6 +10,7 @@ import { useCollaStore } from '@/stores/colla'
 import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { TextTitol } from '@/components/ui/Emoji'
 import { Text } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
 import { Icon } from '@/components/ui/Icon'
@@ -107,7 +108,7 @@ export default function VotacionsScreen() {
             return (
               <Tap key={v.id} style={styles.card} onPress={() => router.push(`/colla/${collaId}/votacions/${v.id}` as any)}>
                 <View style={styles.cardTop}>
-                  <Text style={styles.pregunta} numberOfLines={2}>{v.pregunta}</Text>
+                  <TextTitol style={styles.pregunta} numberOfLines={2}>{v.pregunta}</TextTitol>
                   {!haVotat && tab === 'Actives' && (
                     <Badge label="Pendent" variant="warning" size="sm" />
                   )}

@@ -11,6 +11,8 @@ import { Icon } from '@/components/ui/Icon'
 import { Image } from '@/components/ui/Image'
 import { Input } from '@/components/ui/Input'
 import { Tap } from '@/components/ui/Tap'
+import { CampTitol } from '@/components/ui/CampTitol'
+import { TextTitol } from '@/components/ui/Emoji'
 import { Text } from '@/components/ui/Text'
 
 export interface DadesEnquesta { opcions: string[]; fotos?: (string | null)[]; multi: boolean; vots: Record<string, { n: string; o: number[] }> }
@@ -26,7 +28,7 @@ export function Enquesta({ m, meu, jo, onVota, onQui, onFoto, onLlarg }: { m: Mi
   const ambFotos = !!fotos?.some(Boolean)
   return (
     <View style={styles.enquesta}>
-      <Text style={[styles.pregunta, { color: tinta }]}>{m.text}</Text>
+      <TextTitol style={[styles.pregunta, { color: tinta }]}>{m.text}</TextTitol>
       <Text style={[styles.menut, { color: suau }]}>{t(multi ? 'enquesta.multi' : 'enquesta.una')}</Text>
       <View style={ambFotos ? styles.graella : { gap: spacing[2] }}>
         {opcions.map((o, i) => {
@@ -124,7 +126,7 @@ export function FormEnquesta({ xatId, onCrea, onClose }: { xatId: string; onClos
   return (
     <Full visible onClose={onClose} title={t('enquesta.nova')}
       peu={<Button size="lg" label={t('enquesta.envia')} loading={enviant} disabled={!pregunta.trim() || bones.length < 2} onPress={envia} />}>
-      <Input label={t('enquesta.pregunta')} value={pregunta} onChangeText={setPregunta} maxLength={200} autoFocus placeholder={t('enquesta.pregunta.ph')} />
+      <CampTitol label={t('enquesta.pregunta')} value={pregunta} onChangeText={setPregunta} maxLength={200} autoFocus placeholder={t('enquesta.pregunta.ph')} />
       <View style={{ gap: spacing[3] }}>
         <View style={{ gap: 2 }}>
           <Text style={styles.etiqueta}>{t('enquesta.opcions')}</Text>

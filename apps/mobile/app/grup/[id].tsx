@@ -21,13 +21,13 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { Full } from '@/components/ui/Full'
 import { Icon } from '@/components/ui/Icon'
 import { IconText } from '@/components/ui/IconText'
-import { Input } from '@/components/ui/Input'
 import { ListItem } from '@/components/ui/ListItem'
 import { Sanefa } from '@/components/ui/Rajola'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { useTorna } from '@/lib/enrere'
 import { SkeletonLlista } from '@/components/ui/Skeleton'
 import { Tap } from '@/components/ui/Tap'
+import { CampTitol } from '@/components/ui/CampTitol'
 import { Text } from '@/components/ui/Text'
 import { ImatgeGrup } from '@/components/ui/ImatgeGrup'
 
@@ -175,7 +175,7 @@ export default function GrupScreen() {
 
       <Full visible={full === 'subxat'} onClose={() => setFull(null)} title={t('grup.nouSubxat')}>
         <Text style={styles.fullText}>{t('grup.nouSubxat.sub')}</Text>
-        <Input value={titol} onChangeText={setTitol} maxLength={80} autoFocus placeholder={t('grup.nouSubxat.ph')} accessibilityLabel={t('grup.nouSubxat')} returnKeyType="done" onSubmitEditing={creaSubxat} />
+        <CampTitol value={titol} onChangeText={setTitol} maxLength={80} autoFocus placeholder={t('grup.nouSubxat.ph')} accessibilityLabel={t('grup.nouSubxat')} returnKeyType="done" onSubmitEditing={creaSubxat} />
         <Button size="lg" label={t('common.create')} loading={ocupat} disabled={!titol.trim()} onPress={creaSubxat} />
       </Full>
 

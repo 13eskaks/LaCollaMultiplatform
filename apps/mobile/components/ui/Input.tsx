@@ -9,18 +9,21 @@ interface InputProps extends TextInputProps {
   label?: string
   error?: string
   icon?: IconName
+  /** Un botó o dibuix abans del text */
+  esquerra?: React.ReactNode
   rightIcon?: IconName
   rightIconLabel?: string
   onRightIconPress?: () => void
 }
 
-export function Input({ label, error, icon, rightIcon, rightIconLabel, onRightIconPress, style, multiline, onFocus, onBlur, ...props }: InputProps) {
+export function Input({ label, error, icon, esquerra, rightIcon, rightIconLabel, onRightIconPress, style, multiline, onFocus, onBlur, ...props }: InputProps) {
   const [focused, setFocused] = useState(false)
 
   return (
     <View style={styles.wrapper}>
       {label && <Text style={styles.label}>{label}</Text>}
       <View style={[styles.container, focused && styles.focused, !!error && styles.errorBorder]}>
+        {esquerra}
         {icon && <Icon name={icon} size={19} color={colors.gray[400]} />}
         <TextInput
           accessibilityLabel={label}

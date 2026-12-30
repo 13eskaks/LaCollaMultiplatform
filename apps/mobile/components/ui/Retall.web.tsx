@@ -5,10 +5,11 @@ import { create } from 'zustand'
 import { colors, spacing, typography } from '@/theme'
 import { Button, IconButton } from './Button'
 import { Modal } from './Modal'
+import { Tap } from './Tap'
 import { Text } from './Text'
 import type { PeticioRetall } from './Retall'
 
-type Resultat = { uri: string; mime?: string } | null
+type Resultat = { uri: string; mime?: string; prop?: number } | null
 const useRetall = create<{ p: (PeticioRetall & { fet: (r: Resultat) => void }) | null }>(() => ({ p: null }))
 
 /** Obri la pantalla de retallar i torna la foto enquadrada, o null si es cancel·la. */
@@ -16,6 +17,8 @@ export const retalla = (p: PeticioRetall) => new Promise<Resultat>(fet => useRet
 
 const COSTAT = 1600
 const ZOOM = 5
+/** null: la proporció de la foto */
+const FORMES: [string, number | null][] = [['retall.sencera', null], ['retall.quadrada', 1], ['4:3', 4 / 3], ['3:4', 3 / 4], ['16:9', 16 / 9]]
 
 /** Es posa una vegada, al capdamunt de l'app. */
 export function Retall() {
@@ -35,13 +38,14 @@ function Editor({ uri, aspecte, rodona, onFet }: PeticioRetall & { onFet: (r: Re
   const img = useRef<HTMLImageElement>(null)
   const [mida, setMida] = useState<{ w: number; h: number } | null>(null)
   const [v, setV] = useState({ z: 1, x: 0, y: 0, gir: 0 })
+  const [forma, setForma] = useState<number | null>(null)
   const [fent, setFent] = useState(false)
   const dits = useRef(new Map<number, { x: number; y: number }>())
 
-  const prop = aspecte[0] / aspecte[1]
-  const fw = Math.min(width - 48, 520, (height - 280) * prop), fh = fw / prop
   const tombada = v.gir % 2 === 1
   const w = mida ? (tombada ? mida.h : mida.w) : 1, h = mida ? (tombada ? mida.w : mida.h) : 1
+  const prop = aspecte ? aspecte[0] / aspecte[1] : forma ?? w / h
+  const fw = Math.min(width - 48, 520, (height - (aspecte ? 280 : 350)) * prop), fh = fw / prop
   const base = Math.max(fw / w, fh / h) // a zoom 1, la foto ja cobrix tot el marc
   const s = base * v.z
 
@@ -70,6 +74,7 @@ function Editor({ uri, aspecte, rodona, onFet }: PeticioRetall & { onFet: (r: Re
 
   async function desa() {
     if (!img.current || !mida) return
+    if (prop === w / h && v.z === 1 && !v.gir) { onFet({ uri, prop }); return } // sencera: no cal refer-la
     setFent(true)
     const ample = Math.round(Math.min(prop >= 1 ? COSTAT : COSTAT * prop, Math.max(320, fw / s))), k = ample / fw
     const llenç = document.createElement('canvas')
@@ -80,7 +85,7 @@ function Editor({ uri, aspecte, rodona, onFet }: PeticioRetall & { onFet: (r: Re
     c.rotate((v.gir * Math.PI) / 2); c.scale(s * k, s * k)
     c.imageSmoothingQuality = 'high'
     c.drawImage(img.current, -mida.w / 2, -mida.h / 2, mida.w, mida.h)
-    llenç.toBlob(b => onFet(b ? { uri: URL.createObjectURL(b), mime: 'image/jpeg' } : { uri }), 'image/jpeg', 0.88)
+    llenç.toBlob(b => onFet(b ? { uri: URL.createObjectURL(b), mime: 'image/jpeg', prop } : { uri }), 'image/jpeg', 0.88)
   }
 
   // Tecles i roda, per a l'ordinador
@@ -101,7 +106,7 @@ function Editor({ uri, aspecte, rodona, onFet }: PeticioRetall & { onFet: (r: Re
       </View>
       <div ref={caixa} aria-label={t('retall.titol')} onPointerDown={baixa} onPointerMove={arrossega} onPointerUp={alça} onPointerCancel={alça}
         style={{ flex: 1, position: 'relative', overflow: 'hidden', touchAction: 'none', cursor: 'grab' }}>
-        <img ref={img} src={uri} alt="" draggable={false}
+        <img ref={img} src={uri} crossOrigin={/^http/.test(uri) ? 'anonymous' : undefined} alt="" draggable={false}
           onLoad={e => setMida({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
           onError={() => { onFet(null); Alert.alert(t('common.error'), t('retall.error')) }}
           style={{ position: 'absolute', left: '50%', top: '50%', width: mida?.w, height: mida?.h, maxWidth: 'none', opacity: mida ? 1 : 0, marginLeft: -(mida?.w ?? 0) / 2, marginTop: -(mida?.h ?? 0) / 2, transform: `translate(${v.x}px, ${v.y}px) rotate(${v.gir * 90}deg) scale(${s})` }} />
@@ -109,6 +114,15 @@ function Editor({ uri, aspecte, rodona, onFet }: PeticioRetall & { onFet: (r: Re
         <div style={{ position: 'absolute', left: '50%', top: '50%', width: fw, height: fh, transform: 'translate(-50%, -50%)', borderRadius: rodona ? '50%' : 6, boxShadow: '0 0 0 3000px rgba(10, 15, 28, .72)', outline: '2px solid #fff', pointerEvents: 'none' }} />
       </div>
       <View style={styles.peu}>
+        {!aspecte && (
+          <View style={styles.formes} accessibilityRole="radiogroup">
+            {FORMES.map(([nom, p]) => (
+              <Tap key={nom} style={[styles.forma, forma === p && styles.formaTriada]} accessibilityRole="radio" accessibilityState={{ checked: forma === p }} onPress={() => { setForma(p); setV(a => ({ z: 1, x: 0, y: 0, gir: a.gir })) }}>
+                <Text style={[styles.formaText, forma === p && { color: colors.black }]}>{nom.includes(':') ? nom : t(nom)}</Text>
+              </Tap>
+            ))}
+          </View>
+        )}
         <Text style={styles.ajuda}>{t('retall.ajuda')}</Text>
         <input type="range" min={1} max={ZOOM} step={0.01} value={v.z} aria-label={t('retall.zoom')} onChange={e => mou(0, 0, Number(e.target.value) / v.z)}
           style={{ width: '100%', maxWidth: 420, height: 32, accentColor: colors.gold[300], margin: 0 }} />
@@ -123,5 +137,9 @@ const styles = StyleSheet.create({
   cap:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing[3], minHeight: 60, zIndex: 1, backgroundColor: colors.black },
   titol:    { ...typography.h3, color: colors.white },
   peu:      { padding: spacing[6], gap: spacing[4], alignItems: 'center', zIndex: 1, backgroundColor: colors.black },
+  formes:   { flexDirection: 'row', gap: 6 },
+  forma:    { minHeight: 40, paddingHorizontal: 11, borderRadius: 20, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
+  formaTriada: { backgroundColor: colors.gold[300] },
+  formaText: { ...typography.bodySm, fontWeight: '600', color: colors.white },
   ajuda:    { ...typography.bodySm, color: colors.gray[300], textAlign: 'center' },
 })

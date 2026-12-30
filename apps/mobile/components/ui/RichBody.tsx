@@ -19,7 +19,7 @@ export interface Xifra { num: string; label: string }
 
 export type SavedBlock =
   | { type: 'text';      content: string }
-  | { type: 'image';     url: string; peu?: string }
+  | { type: 'image';     url: string; peu?: string; prop?: number }
   | { type: 'heading';   content: string }
   | { type: 'divider' }
   | { type: 'callout';   content: string; icon?: string; color?: string }
@@ -35,10 +35,12 @@ export type SavedBlock =
   | { type: 'kpi';       kpiType: KpiType }
 
 type AmbId<T> = T extends unknown ? T & { id: string } : never
-export type FotoBloc = { uri?: string; url?: string }
+export type FotoBloc = { uri?: string; url?: string; orig?: string }
+/** Forma amb què es veu una foto solta: la que s'ha triat en retallar-la, sense extrems */
+export const formaFoto = (prop?: number) => ({ aspectRatio: Math.min(2.4, Math.max(0.66, prop || 4 / 3)) })
 export type RichBlock =
   | AmbId<Exclude<SavedBlock, { type: 'image' } | { type: 'galeria' }>>
-  | ({ type: 'image'; id: string; peu?: string } & FotoBloc)
+  | ({ type: 'image'; id: string; peu?: string; prop?: number } & FotoBloc)
   | { type: 'galeria'; id: string; fotos: FotoBloc[] }
 
 export type CollaData = {
@@ -96,7 +98,7 @@ export async function uploadBlocks(blocks: RichBlock[], entityType: string, enti
       case 'callout': return b.content.trim() ? { type: 'callout', content: b.content.trim(), icon: b.icon, color: b.color } : null
       case 'cita': return b.content.trim() ? { type: 'cita', content: b.content.trim(), autor: b.autor?.trim() || undefined } : null
       case 'boto': return b.text.trim() && b.url.trim() ? { type: 'boto', text: b.text.trim(), url: adreçaWeb(b.url) } : null
-      case 'image': { const url = await puja(b); return url ? { type: 'image', url, ...(b.peu?.trim() ? { peu: b.peu.trim() } : {}) } : null }
+      case 'image': { const url = await puja(b); return url ? { type: 'image', url, ...(b.prop ? { prop: Math.round(b.prop * 1000) / 1000 } : {}), ...(b.peu?.trim() ? { peu: b.peu.trim() } : {}) } : null }
       case 'galeria': { const urls = (await Promise.all(b.fotos.map(puja))).filter((u): u is string => !!u); return urls.length ? { type: 'galeria', urls } : null }
       case 'xifres': { const propies = b.propies.filter(x => x.num.trim() && x.label.trim()); return b.auto.length || propies.length ? { type: 'xifres', auto: b.auto, propies } : null }
       default: { const { id, ...resta } = b; return resta as SavedBlock }
@@ -210,7 +212,7 @@ export function RichBodyView({ blocks, textStyle, colla, color = colors.primary[
           case 'text': return <View key={i} style={vw.textBlock}>{renderTextContent(b.content, textStyle, color)}</View>
           case 'image': return (
             <View key={i} style={{ gap: spacing[2] }}>
-              <Tap onPress={() => obri(b.url)} activeOpacity={0.95} accessibilityLabel={b.peu ?? t('xats.foto')}><Image source={{ uri: b.url }} style={vw.img} /></Tap>
+              <Tap onPress={() => obri(b.url)} activeOpacity={0.95} accessibilityLabel={b.peu ?? t('xats.foto')}><Image source={{ uri: b.url }} style={[vw.img, formaFoto(b.prop)]} /></Tap>
               {b.peu ? <Text style={vw.peu}>{b.peu}</Text> : null}
             </View>
           )
@@ -255,7 +257,7 @@ const vw = StyleSheet.create({
   listRow:       { flexDirection: 'row', gap: spacing[3], alignItems: 'flex-start', paddingVertical: 2 },
   punt:          { width: 7, height: 7, borderRadius: 1, transform: [{ rotate: '45deg' }], marginTop: 9, marginLeft: 3 },
   num:           { minWidth: 20, fontWeight: '700' },
-  img:           { width: '100%', aspectRatio: 4 / 3, borderRadius: radius.lg, backgroundColor: colors.gray[100] },
+  img:           { width: '100%', borderRadius: radius.lg, backgroundColor: colors.gray[100] },
   peu:           { ...typography.bodySm, color: colors.gray[500], textAlign: 'center' },
   heading:       { ...typography.h1, color: colors.gray[900] },
   divider:       { flexDirection: 'row', justifyContent: 'center', gap: spacing[3], paddingVertical: spacing[2] },

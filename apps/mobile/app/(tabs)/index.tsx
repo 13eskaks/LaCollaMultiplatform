@@ -14,7 +14,7 @@ import { diaLocal, hora, idiomaData, tempsRelatiu } from '@/lib/temps'
 import { useAuthStore } from '@/stores/auth'
 import { useCollaStore } from '@/stores/colla'
 import { useDataCache } from '@/stores/dataCache'
-import { useXats, type Grup } from '@/stores/xats'
+import { grupsMeus, useXats, type Grup } from '@/stores/xats'
 import { colors, radius, spacing, surfaces, typography } from '@/theme'
 import { SelectorColla } from '@/components/SelectorColla'
 import { PrimersPassos } from '@/components/PrimersPassos'
@@ -30,6 +30,7 @@ import { Enrajolat, Sanefa } from '@/components/ui/Rajola'
 import { SectionHeader } from '@/components/ui/SectionHeader'
 import { SkeletonLlista } from '@/components/ui/Skeleton'
 import { Tap } from '@/components/ui/Tap'
+import { TextTitol } from '@/components/ui/Emoji'
 import { Text } from '@/components/ui/Text'
 import { ImatgeGrup } from '@/components/ui/ImatgeGrup'
 
@@ -164,7 +165,7 @@ export default function IniciScreen() {
     ...(dades.balanc < -5 || deuteVell ? [{ icon: 'receipt' as const, text: t('inici.deute', { import: (-dades.balanc).toFixed(2).replace('.', ',') }), ruta: 'tricount' }] : []),
     ...(dades.regals ?? []).map(r => ({ icon: 'gift' as const, text: t('inici.regal', { que: r.titol, import: euros(r.import) }), ruta: `/xat/regal/${r.xat}` })),
   ]
-  const meus = grups.filter(g => g.soc_membre)
+  const meus = grupsMeus(grups, collaId).propis
   const [primer, ...altres] = dades?.events ?? []
 
   return (
@@ -219,7 +220,7 @@ export default function IniciScreen() {
                       <View style={styles.dataPortada}><EventDateBox inici={primer.data_inici} fi={primer.data_fi} /></View>
                     </View>
                     <View style={styles.eventCos}>
-                      <Text style={styles.eventTitol}>{primer.titol}</Text>
+                      <TextTitol style={styles.eventTitol}>{primer.titol}</TextTitol>
                       <View style={styles.eventDades}>
                         <IconText icon="clock" style={styles.meta}>{hora(primer.data_inici)}</IconText>
                         <IconText icon="users-three" style={styles.meta}>{primer.limit_places ? `${apuntats(primer)}/${primer.limit_places}` : `${apuntats(primer)}`}</IconText>
@@ -239,7 +240,7 @@ export default function IniciScreen() {
                     <Tap key={ev.id} style={[styles.altre, i > 0 && styles.junta]} onPress={() => router.push(`/event/${ev.id}` as any)}>
                       <EventDateBox inici={ev.data_inici} fi={ev.data_fi} />
                       <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={styles.altreTitol} numberOfLines={1}>{ev.titol}</Text>
+                        <TextTitol style={styles.altreTitol} numberOfLines={1}>{ev.titol}</TextTitol>
                         <Text style={styles.meta} numberOfLines={1}>{[hora(ev.data_inici), ev.lloc].filter(Boolean).join(' · ')}</Text>
                       </View>
                       {dades.rsvp[ev.id] === 'apuntat' && <Icon name="check-circle" size={22} color={colors.success[500]} />}
@@ -266,7 +267,7 @@ export default function IniciScreen() {
                 <View style={styles.targeta}>
                   {dades.anuncis.map((a, i) => (
                     <Tap key={a.id} style={[styles.anunci, i > 0 && styles.junta]} onPress={() => router.push(`/colla/${collaId}/anuncis/${a.id}` as any)}>
-                      <Text style={styles.altreTitol} numberOfLines={2}>{a.titol}</Text>
+                      <TextTitol style={styles.altreTitol} numberOfLines={2}>{a.titol}</TextTitol>
                       <Text style={styles.meta}>{[a.profiles?.nom, tempsRelatiu(a.created_at)].filter(Boolean).join(' · ')}</Text>
                     </Tap>
                   ))}

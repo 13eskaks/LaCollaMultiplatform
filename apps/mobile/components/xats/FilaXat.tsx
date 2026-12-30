@@ -6,7 +6,7 @@ import { horaODia } from '@/lib/temps'
 import { resum, type Grup, type Xat } from '@/stores/xats'
 import { Comptador } from '@/components/ui/Badge'
 import { EventDateBox } from '@/components/ui/EventDateBox'
-import { Emoji } from '@/components/ui/Emoji'
+import { Emoji, TextTitol } from '@/components/ui/Emoji'
 import { Icon } from '@/components/ui/Icon'
 import { Tap } from '@/components/ui/Tap'
 import { Text } from '@/components/ui/Text'
@@ -22,7 +22,7 @@ function Fila({ esquerra, titol, marca, linia, at, avisos, apagat, onPress }: {
       <View style={styles.esquerra}>{esquerra}</View>
       <View style={styles.cos}>
         <View style={styles.dalt}>
-          <Text style={[styles.titol, nou && styles.fort, apagat && styles.apagat]} numberOfLines={1}>{titol}</Text>
+          <TextTitol style={[styles.titol, nou && styles.fort, apagat && styles.apagat]} numberOfLines={1}>{titol}</TextTitol>
           {marca}
           <View style={{ flex: 1 }} />
           {at ? <Text style={[styles.hora, nou && styles.horaNova]}>{horaODia(at)}</Text> : null}

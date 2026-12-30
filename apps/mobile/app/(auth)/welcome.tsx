@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/Input'
 import { Enrajolat } from '@/components/ui/Rajola'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Tap } from '@/components/ui/Tap'
+import { TextTitol } from '@/components/ui/Emoji'
 import { Text } from '@/components/ui/Text'
 
 interface Public { events: any[]; colles: any[] }
@@ -82,7 +83,7 @@ export default function WelcomeScreen() {
                 <Tap key={e.id} style={styles.event} onPress={() => router.push(`/event/${e.id}` as any)}>
                   <EventDateBox inici={e.data_inici} fi={e.data_fi} />
                   <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={styles.eventTitol} numberOfLines={2}>{e.titol}</Text>
+                    <TextTitol style={styles.eventTitol} numberOfLines={2}>{e.titol}</TextTitol>
                     <Text style={styles.meta} numberOfLines={1}>{[e.colla?.nom, e.lloc].filter(Boolean).join(' · ')}</Text>
                   </View>
                 </Tap>

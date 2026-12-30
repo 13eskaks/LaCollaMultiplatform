@@ -25,6 +25,8 @@ import { Enrajolat } from '@/components/ui/Rajola'
 import { Vel } from '@/components/colla/CapPagina'
 import { EditorBlocs } from '@/components/ui/EditorBlocs'
 import type { RichBlock, SavedBlock } from '@/components/ui/RichBody'
+import { CampTitol } from '@/components/ui/CampTitol'
+import { TextTitol } from '@/components/ui/Emoji'
 import { Text } from '@/components/ui/Text'
 import { ImatgeGrup } from '@/components/ui/ImatgeGrup'
 import { Tap } from '@/components/ui/Tap'
@@ -190,14 +192,14 @@ export default function CreateEventScreen() {
         <View style={styles.portada}>
           {portada ? <Image source={{ uri: portada.uri ?? portada.url }} style={StyleSheet.absoluteFill} /> : <Enrajolat llavor={titol.trim() || 'LaColla'} mida={64} />}
           <Vel color={color} />
-          <Text style={styles.portadaTitol} numberOfLines={2}>{titol.trim() || 'El teu event'}</Text>
+          <TextTitol style={styles.portadaTitol} numberOfLines={2}>{titol.trim() || 'El teu event'}</TextTitol>
           <View style={styles.portadaEines}>
             <Button size="sm" variant="secondary" icon="camera" style={{ borderColor: colors.white }} label={t(portada ? 'event.foto.canvia' : 'event.foto.posa')} onPress={triaPortada} />
             {portada && <Button size="sm" variant="secondary" style={{ borderColor: colors.white }} label={t('event.foto.rajola')} onPress={() => setPortada(null)} />}
           </View>
         </View>
 
-        <Input
+        <CampTitol
           label="Títol *"
           value={titol}
           onChangeText={setTitol}

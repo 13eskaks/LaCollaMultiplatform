@@ -10,6 +10,7 @@ import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { Avatar } from '@/components/ui/Avatar'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Button } from '@/components/ui/Button'
+import { TextTitol } from '@/components/ui/Emoji'
 import { Text } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
 import { Icon, type IconName } from '@/components/ui/Icon'
@@ -178,7 +179,7 @@ export default function TricountScreen() {
           <Icon name={icon} size={26} color={colors.primary[600]} />
         </View>
         <View style={styles.cardBody}>
-          <Text style={styles.cardTitle}>{d.titol}</Text>
+          <TextTitol style={styles.cardTitle}>{d.titol}</TextTitol>
           <Text style={styles.cardMeta}>
             {nomCurt(d.pagador)} · {new Date(d.data + 'T00:00:00').toLocaleDateString('ca-ES', { day: 'numeric', month: 'short' })}
             {nParts > 1 ? ` · ${nParts} persones` : ''}

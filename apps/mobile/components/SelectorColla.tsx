@@ -3,6 +3,8 @@ import { useRouter } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import { useNovaColla } from '@/lib/novaColla'
 import { useCollaStore } from '@/stores/colla'
+import { useXats } from '@/stores/xats'
+import { Comptador } from '@/components/ui/Badge'
 import { colors, radius, spacing, typography } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
 import { Full } from '@/components/ui/Full'
@@ -16,6 +18,7 @@ export function SelectorColla({ visible, onClose }: { visible: boolean; onClose:
   const { t } = useTranslation()
   const router = useRouter()
   const { colles, collaActiva, setCollaActiva } = useCollaStore()
+  const grups = useXats(s => s.grups)
   const nova = useNovaColla()
   return (
     <Full visible={visible} onClose={onClose} title={t('selector.titol')}>
@@ -30,6 +33,7 @@ export function SelectorColla({ visible, onClose }: { visible: boolean; onClose:
                 <Text style={styles.nom} numberOfLines={1}>{c.nom}</Text>
                 {c.localitat ? <Text style={styles.sub} numberOfLines={1}>{c.localitat}</Text> : null}
               </View>
+              {!activa && <Comptador n={grups.reduce((n, g) => n + (g.soc_membre && g.colla_id === c.id ? g.no_llegits : 0), 0)} />}
               {activa && <Icon name="check-circle" size={24} color={colors.primary[600]} />}
             </Tap>
           )

@@ -7,6 +7,7 @@ import { useCollaStore } from '@/stores/colla'
 import { colors, typography, spacing } from '@/theme'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { CampTitol } from '@/components/ui/CampTitol'
 import { Text } from '@/components/ui/Text'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { IconText } from '@/components/ui/IconText'
@@ -71,7 +72,7 @@ export default function CreateForumFilScreen() {
             {isGlobal ? 'Publicant al fòrum global' : `Publicant a ${collaActiva?.nom ?? 'la colla'}`}
           </IconText>
         </View>
-        <Input
+        <CampTitol
           label="Títol *"
           value={titol}
           onChangeText={t => { setTitol(t); setErrors(e => ({ ...e, titol: '' })) }}

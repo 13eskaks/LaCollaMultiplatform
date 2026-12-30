@@ -6,7 +6,7 @@ import { Modal } from '@/components/ui/Modal'
 import { useLocalSearchParams } from 'expo-router'
 import { useState, useEffect } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import * as ImagePicker from 'expo-image-picker'
+import { triaFotos } from '@/lib/fotos'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
 import { colors, typography, spacing, radius, shadows } from '@/theme'
@@ -137,21 +137,17 @@ export default function FotosScreen() {
 
   async function handleUpload() {
     if (!selectedAlbum) return
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: 'images',
-      allowsMultipleSelection: true,
-      quality: 0.85,
-    })
-    if (result.canceled) return
+    const triades = await triaFotos(100)
+    if (!triades.length) return
 
     setUploading(true)
     const { data: { user } } = await getUsuari()
     if (!user) { setUploading(false); return }
 
     let error = ''
-    for (const asset of result.assets) {
+    for (const asset of triades) {
       try {
-        const url = await pujaImatge('colla-fotos', `${collaId}/${selectedAlbum.id}/foto`, asset.uri, asset.mimeType)
+        const url = await pujaImatge('colla-fotos', `${collaId}/${selectedAlbum.id}/foto`, asset.uri, asset.mime)
         const res = await supabase.from('fotos').insert({
           colla_id: collaId, album_id: selectedAlbum.id, uploaded_by: user.id, url,
           storage_path: decodeURIComponent(url.split('/colla-fotos/')[1]),

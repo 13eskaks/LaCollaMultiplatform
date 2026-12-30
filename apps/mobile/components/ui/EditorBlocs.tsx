@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ScrollView, StyleSheet, View, type GestureResponderHandlers } from 'react-native'
 import { useTranslation } from 'react-i18next'
-import { triaFoto, triaFotos } from '@/lib/fotos'
+import { POT_RETALLAR, retallaFoto, triaFoto, triaFotos, type Foto } from '@/lib/fotos'
 import { avançaImatge } from '@/lib/upload'
 import { colors, fonts, radius, shadows, spacing, typography, OXIDS } from '@/theme'
 import { AreaText } from './AreaText'
@@ -12,7 +12,7 @@ import { Icon, type IconName } from './Icon'
 import { Image } from './Image'
 import { ListItem } from './ListItem'
 import { Reordenable, type Desplaçament } from './Reordenable'
-import { applyListFormatting, KPI_DEFS, makeTextBlock, uidBloc, Xifres, xifresDe, type CollaData, type KpiType, type RichBlock } from './RichBody'
+import { formaFoto, applyListFormatting, KPI_DEFS, makeTextBlock, uidBloc, Xifres, xifresDe, type CollaData, type KpiType, type RichBlock } from './RichBody'
 import { Tap } from './Tap'
 import { Text, TextInput } from './Text'
 
@@ -75,7 +75,7 @@ export function EditorBlocs({ blocks, onChange, tipus = ['text', 'heading', 'ima
 
   async function afig(tp: TipusBloc) {
     let b = nouBloc(tp)
-    if (tp === 'image') { const f = await triaFoto(); if (!f) return; avançaImatge('imatges', `editor/${b.id}/foto`, f.uri); b = { ...b, uri: f.uri } as RichBlock }
+    if (tp === 'image') { const f = await triaFoto(); if (!f) return; avançaImatge('imatges', `editor/${b.id}/foto`, f.uri); b = { ...b, uri: f.uri, orig: f.orig, prop: f.prop } as RichBlock }
     if (tp === 'galeria') { const fs = await triaFotos(); if (!fs.length) return; fs.forEach(f => avançaImatge('imatges', `editor/${b.id}/foto`, f.uri)); b = { ...b, fotos: fs } as RichBlock }
     const bs = llista()
     // Un text buit no fa falta si el que es posa ocupa el seu lloc
@@ -157,6 +157,8 @@ function Bloc({ b, color, colla, nou, placeholder, onFocus, posa, onEmoji, onMes
   const { t } = useTranslation()
   const camp = useRef<TextInput>(null)
   useEffect(() => { if (nou) camp.current?.focus() }, [])
+  // Una foto nova o retallada comença a pujar ja
+  const ambFoto = async (f: Promise<Foto | null>, fet: (f: Foto) => void) => { const x = await f; if (x) { if (!/^http/.test(x.uri)) avançaImatge('imatges', `editor/${b.id}/foto`, x.uri); fet(x) } }
   const comu = { placeholderTextColor: colors.gray[400], onFocus }
   switch (b.type) {
     case 'text': return <AreaText ref={camp} {...comu} style={styles.text} value={b.content} placeholder={placeholder ?? t('bloc.text.ph')} accessibilityLabel={t('bloc.text')} onChangeText={v => posa({ content: applyListFormatting(v, b.content) })} />
@@ -164,8 +166,11 @@ function Bloc({ b, color, colla, nou, placeholder, onFocus, posa, onEmoji, onMes
     case 'image': return (
       <View style={{ gap: spacing[2] }}>
         <View>
-          <Image source={{ uri: b.uri ?? b.url }} style={styles.foto} />
-          <IconButton icon="arrows-clockwise" size={20} label={t('bloc.canviaFoto')} fons={colors.white} color={color} style={styles.sobre} onPress={async () => { const f = await triaFoto(); if (f) { avançaImatge('imatges', `editor/${b.id}/foto`, f.uri); posa({ uri: f.uri, url: undefined }) } }} />
+          <Image source={{ uri: b.uri ?? b.url }} style={[styles.foto, formaFoto(b.prop)]} />
+          <View style={styles.sobre}>
+            {POT_RETALLAR && <IconButton icon="crop" size={20} label={t('retall.boto')} fons={colors.white} color={color} onPress={() => ambFoto(retallaFoto(b.orig ?? b.uri ?? b.url!), f => { if (f.uri !== b.url) posa({ uri: f.uri, url: undefined, orig: f.orig, prop: f.prop }); else posa({ prop: f.prop }) })} />}
+            <IconButton icon="arrows-clockwise" size={20} label={t('bloc.canviaFoto')} fons={colors.white} color={color} onPress={() => ambFoto(triaFoto(), f => posa({ uri: f.uri, url: undefined, orig: f.orig, prop: f.prop }))} />
+          </View>
         </View>
         <AreaText {...comu} style={styles.peu} value={b.peu ?? ''} placeholder={t('bloc.peu')} accessibilityLabel={t('bloc.peu')} onChangeText={peu => posa({ peu })} />
       </View>
@@ -174,7 +179,11 @@ function Bloc({ b, color, colla, nou, placeholder, onFocus, posa, onEmoji, onMes
       <View style={styles.galeria}>
         {b.fotos.map((f, i) => (
           <View key={f.uri ?? f.url} style={styles.mini}>
-            <Image source={{ uri: f.uri ?? f.url }} style={StyleSheet.absoluteFill} />
+            <Tap style={StyleSheet.absoluteFill} disabled={!POT_RETALLAR} accessibilityLabel={`${t('retall.boto')} ${i + 1}`}
+              onPress={() => ambFoto(retallaFoto(f.orig ?? f.uri ?? f.url!), x => { if (x.uri !== f.url) posa({ fotos: b.fotos.map((y, k) => (k === i ? { uri: x.uri, orig: x.orig } : y)) }) })}>
+              <Image source={{ uri: f.uri ?? f.url }} style={StyleSheet.absoluteFill} />
+              {POT_RETALLAR && <View style={styles.tisores}><Icon name="crop" size={14} color={colors.white} /></View>}
+            </Tap>
             <Tap style={styles.creu} hitSlop={8} onPress={() => posa({ fotos: b.fotos.filter((_, k) => k !== i) })} accessibilityLabel={t('bloc.llevaFoto', { n: i + 1 })}><Icon name="x" size={14} color={colors.white} /></Tap>
           </View>
         ))}
@@ -273,8 +282,9 @@ const styles = StyleSheet.create({
   einaText:  { ...typography.caption, fontWeight: '600' },
   text:      { fontSize: 16, lineHeight: 25, color: colors.gray[800], paddingVertical: 8, paddingRight: spacing[2] },
   titol:     { fontFamily: fonts.titol, fontSize: 25, color: colors.gray[900], paddingVertical: 4, paddingRight: spacing[2] },
-  foto:      { width: '100%', aspectRatio: 4 / 3, borderRadius: radius.lg, backgroundColor: colors.gray[100] },
-  sobre:     { position: 'absolute', right: spacing[2], bottom: spacing[2] },
+  foto:      { width: '100%', borderRadius: radius.lg, backgroundColor: colors.gray[100] },
+  tisores:   { position: 'absolute', bottom: 6, left: 6, width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.overlay },
+  sobre:     { flexDirection: 'row', gap: spacing[2], position: 'absolute', right: spacing[2], bottom: spacing[2] },
   peu:       { fontSize: 14, color: colors.gray[600], textAlign: 'center', paddingVertical: 6 },
   galeria:   { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   mini:      { flexBasis: '22%', flexGrow: 1, maxWidth: '24%', aspectRatio: 1, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.gray[100] },

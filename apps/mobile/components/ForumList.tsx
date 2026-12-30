@@ -14,6 +14,7 @@ import { Icon } from '@/components/ui/Icon'
 import { IconText } from '@/components/ui/IconText'
 import { SkeletonLlista } from '@/components/ui/Skeleton'
 import { Tap } from '@/components/ui/Tap'
+import { TextTitol } from '@/components/ui/Emoji'
 import { Text } from '@/components/ui/Text'
 
 /** Fils del fòrum: temes llargs, de la colla o de tota la comunitat. */
@@ -58,7 +59,7 @@ export function ForumList() {
         <Tap style={styles.fil} onPress={() => router.push(`/forum/${f.id}` as any)}>
           <Avatar name={f.profiles?.nom} uri={f.profiles?.avatar_url} />
           <View style={styles.cos}>
-            <Text style={styles.titol} numberOfLines={2}>{f.titol}</Text>
+            <TextTitol style={styles.titol} numberOfLines={2}>{f.titol}</TextTitol>
             <View style={styles.meta}>
               {f.fixat && <Icon name="push-pin" size={14} color={colors.gold[700]} />}
               <Text style={styles.metaText} numberOfLines={1}>{[f.profiles?.nom, tempsRelatiu(f.updated_at)].filter(Boolean).join(' · ')}</Text>

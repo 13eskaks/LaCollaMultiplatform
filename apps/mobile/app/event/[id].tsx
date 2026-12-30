@@ -27,7 +27,7 @@ import { StatusBar } from 'expo-status-bar'
 import { IconButton } from '@/components/ui/Button'
 import { Enrajolat } from '@/components/ui/Rajola'
 import { Pla } from '@/components/event/Pla'
-import { Emoji } from '@/components/ui/Emoji'
+import { Emoji, TextTitol } from '@/components/ui/Emoji'
 import { Vel } from '@/components/colla/CapPagina'
 import { resum, type Xat } from '@/stores/xats'
 
@@ -196,7 +196,7 @@ export default function EventScreen() {
           </View>
           <View style={styles.heroText}>
             <Text style={styles.collaName}>{[event.colles?.nom, xat?.grup_nom].filter(Boolean).join(' · ')}</Text>
-            <Text style={styles.heroTitle}>{event.titol}</Text>
+            <TextTitol style={styles.heroTitle}>{event.titol}</TextTitol>
           </View>
         </View>
         {event.exclosos?.length > 0 && (

@@ -13,6 +13,7 @@ import { DatePicker } from '@/components/ui/DatePicker'
 import { uploadBlocks, blocksFromSaved, makeTextBlock } from '@/components/ui/RichBody'
 import { EditorBlocs } from '@/components/ui/EditorBlocs'
 import type { RichBlock, SavedBlock } from '@/components/ui/RichBody'
+import { CampTitol } from '@/components/ui/CampTitol'
 import { Text } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
 import { Icon } from '@/components/ui/Icon'
@@ -137,7 +138,7 @@ export default function CreateVotacioScreen() {
       <ScreenHeader backIcon="x" title={isEdit ? 'Editar votació' : 'Nova votació'} />
 
       <ScrollView contentContainerStyle={styles.form} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <Input label="Pregunta *" value={pregunta} onChangeText={setPregunta} placeholder="Ex: Canviem el dia de la quedada?" error={errors.pregunta} />
+        <CampTitol label="Pregunta *" value={pregunta} onChangeText={setPregunta} placeholder="Ex: Canviem el dia de la quedada?" error={errors.pregunta} />
 
         <View style={{ gap: spacing[1] }}>
           <Text style={styles.sectionLabel}>Descripció (opcional)</Text>

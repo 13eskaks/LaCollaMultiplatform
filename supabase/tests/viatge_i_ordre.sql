@@ -25,6 +25,14 @@ insert into event_cotxes (id, event_id, conductor_id, afegit_per, places_totals,
 select pg_temp.soc('bru');
 set local role authenticated;
 insert into user_garatge (user_id, color, tipus, consum, electric) values (auth.uid(), '#fff', 'moto', 3.5, false);
+-- Editar el cotxe de l'event (047)
+update event_cotxes set places_totals = 3, color = '#000' where id = pg_temp.id('c');
+select pg_temp.ok('qui conduïx canvia les places', (select places_totals from event_cotxes where id = pg_temp.id('c')) = 3);
+select pg_temp.falla('però no passa el cotxe a un altre', $q$update event_cotxes set conductor_id = pg_temp.id('ana')$q$);
+select pg_temp.soc('ana');
+update event_cotxes set places_totals = 1;
+select pg_temp.ok('qui no conduïx no el canvia', (select places_totals from event_cotxes where id = pg_temp.id('c')) = 3);
+select pg_temp.soc('bru');
 select pg_temp.falla('un consum impossible', $q$update user_garatge set consum = 0$q$);
 select pg_temp.falla('no es repartix si va sol', $q$select guarda_viatge(pg_temp.id('c'), 100, 6, false, 1.5, true)$q$);
 select pg_temp.ok('es pot guardar sense repartir', guarda_viatge(pg_temp.id('c'), 100, 6, false, 1.5, false) is null);

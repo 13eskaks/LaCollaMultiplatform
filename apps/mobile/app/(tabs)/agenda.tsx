@@ -13,7 +13,7 @@ import { diaLocal, idiomaData } from '@/lib/temps'
 import { carregaAniversaris, diaEnAny, type Aniversari } from '@/lib/aniversaris'
 import { useAuthStore } from '@/stores/auth'
 import { Avatar } from '@/components/ui/Avatar'
-import { Emoji } from '@/components/ui/Emoji'
+import { Emoji, TextTitol } from '@/components/ui/Emoji'
 import { EventDateBox } from '@/components/ui/EventDateBox'
 import i18n from '@/lib/i18n'
 import { Text } from '@/components/ui/Text'
@@ -379,7 +379,7 @@ export default function AgendaScreen() {
         >
           <EventDateBox inici={item.data.data_inici} fi={item.data.data_fi} color={evColor} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.itemTitle} numberOfLines={1}>{item.data.titol}</Text>
+            <TextTitol style={styles.itemTitle} numberOfLines={1}>{item.data.titol}</TextTitol>
             {item.data.lloc && <IconText icon="map-pin" style={styles.itemMeta}>{item.data.lloc}</IconText>}
             <IconText icon="users-three" style={styles.itemMeta}>
               {(() => {
@@ -447,7 +447,7 @@ export default function AgendaScreen() {
           <Icon name="bank" size={20} color={colors.gray[600]} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.itemTitle} numberOfLines={1}>{item.data.titol}</Text>
+          <TextTitol style={styles.itemTitle} numberOfLines={1}>{item.data.titol}</TextTitol>
           <Text style={styles.itemMeta}>{fmtDate(item.data.data_acta)}</Text>
         </View>
       </Tap>

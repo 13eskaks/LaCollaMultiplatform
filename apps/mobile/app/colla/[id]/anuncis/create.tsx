@@ -7,10 +7,10 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { colors, typography, spacing } from '@/theme'
 import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
 import { uploadBlocks, blocksFromSaved, makeTextBlock } from '@/components/ui/RichBody'
 import { EditorBlocs } from '@/components/ui/EditorBlocs'
 import type { RichBlock, SavedBlock } from '@/components/ui/RichBody'
+import { CampTitol } from '@/components/ui/CampTitol'
 import { Text } from '@/components/ui/Text'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 
@@ -90,7 +90,7 @@ export default function CreateAnunciScreen() {
       <ScreenHeader backIcon="x" title={isEdit ? 'Editar anunci' : 'Nou anunci'} />
 
       <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <Input label="Títol (opcional)" value={titol} onChangeText={setTitol} placeholder="Títol de l'anunci..." />
+        <CampTitol label="Títol (opcional)" value={titol} onChangeText={setTitol} placeholder="Títol de l'anunci..." />
 
         <View style={{ gap: spacing[1] }}>
           <Text style={{ ...typography.label, color: colors.gray[500] }}>Cos *</Text>

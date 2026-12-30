@@ -11,6 +11,7 @@ import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
 import type { SavedBlock } from '@/components/ui/RichBody'
+import { TextTitol } from '@/components/ui/Emoji'
 import { Text } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
 import { Icon } from '@/components/ui/Icon'
@@ -101,7 +102,7 @@ export default function AnuncisScreen() {
                   </Tap>
                 )}
               </View>
-              {a.titol ? <Text style={styles.titol}>{a.titol}</Text> : null}
+              {a.titol ? <TextTitol style={styles.titol}>{a.titol}</TextTitol> : null}
               {a.cos_blocks
                 ? <Text style={styles.cos} numberOfLines={3}>
                     {(a.cos_blocks as SavedBlock[]).filter(b => b.type === 'text').map(b => (b as any).content).join(' ')}

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native'
 import { useTorna } from '@/lib/enrere'
 import { colors, typography, spacing } from '@/theme'
+import { TextTitol } from '@/components/ui/Emoji'
 import { Text } from './Text'
 import { Tap } from './Tap'
 import { IconButton } from './Button'
@@ -25,7 +26,7 @@ export function ScreenHeader({ title, subtitle, onBack, onTitlePress, backIcon =
     <View style={[styles.header, style]}>
       <IconButton icon={backIcon} onPress={onBack ?? torna} label={backIcon === 'x' ? 'Tancar' : 'Tornar'} color={colors.gray[900]} style={styles.back} />
       <Tap style={styles.titols} disabled={!onTitlePress} activeOpacity={onTitlePress ? 0.6 : 1} onPress={onTitlePress}>
-        <Text style={styles.title} numberOfLines={1} accessibilityRole="header">{title}</Text>
+        <TextTitol style={styles.title} numberOfLines={1} accessibilityRole="header">{title}</TextTitol>
         {subtitle ? <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text> : null}
       </Tap>
       {right ?? (rightAction && (

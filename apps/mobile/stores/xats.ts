@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { DadesEnquesta } from '@/components/xats/Enquesta'
 import { pla } from '@/components/ui/emojis.data'
 import { supabase } from '@/lib/supabase'
+import { useCollaStore } from '@/stores/colla'
 import { useDataCache } from '@/stores/dataCache'
 
 export interface Grup {
@@ -106,8 +107,20 @@ export const useXats = create<XatsState>((set, get) => ({
   reinicia: () => { peticio++; set({ grups: [], solts: [], carregat: false, error: false }) },
 }))
 
-export const totalNoLlegits = (s: XatsState) =>
-  s.grups.reduce((n, g) => n + g.no_llegits, 0) + s.solts.reduce((n, x) => n + (x.silenciat ? 0 : x.no_llegits), 0)
+/**
+ * Els meus grups, vistos des d'una colla: els seus i els públics de colles on no estic.
+ * Els de les altres meues colles ixen en canviar de colla.
+ */
+export function grupsMeus(grups: Grup[], collaId: string | null | undefined) {
+  const meues = new Set(useCollaStore.getState().colles.map(c => c.id))
+  const socis = grups.filter(g => g.soc_membre)
+  return { propis: socis.filter(g => g.colla_id === collaId), fora: socis.filter(g => g.colla_id !== collaId && !meues.has(g.colla_id)) }
+}
+
+export const totalNoLlegits = (s: XatsState) => {
+  const { propis, fora } = grupsMeus(s.grups, s.collaId)
+  return [...propis, ...fora].reduce((n, g) => n + g.no_llegits, 0) + s.solts.reduce((n, x) => n + (x.silenciat ? 0 : x.no_llegits), 0)
+}
 
 /** Text d'una línia per a les llistes */
 export function resum(x: { ultim_text: string | null; ultim_autor: string | null; ultim_at: string | null }, foto: string, buit: string) {

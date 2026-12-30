@@ -17,8 +17,12 @@ const codiDe = (e: string) => [...e].filter(c => c !== '\uFE0F').map(c => c.code
 const MOD = '\\uFE0F?[\\u{1F3FB}-\\u{1F3FF}]?\\uFE0F?'
 const UN = `[\\u{1F1E6}-\\u{1F1FF}]{2}|[#*0-9]\\uFE0F?\\u20E3|[\\u2000-\\u32FF\\u00A9\\u00AE]\\uFE0F|(?:[\\u{1F000}-\\u{1FAFF}\\u2600-\\u27BF\\u2B00-\\u2BFF\\u231A\\u231B\\u23E9-\\u23F3])${MOD}(?:\\u200D(?:[\\u{1F000}-\\u{1FAFF}\\u2600-\\u27BF\\u2B00-\\u2BFF])${MOD})*`
 const PARTIX = new RegExp(`(${UN})`, 'u')
+const PRIMER = new RegExp(`^(${UN}) ?(.*)$`, 'su')
 const SENCER = new RegExp(`^(?:${UN})$`, 'u')
 export const esEmojiSistema = (x?: string | null) => !!x && SENCER.test(x)
+
+/** L'emoji del principi, si n'hi ha, i la resta */
+export const separaPrimer = (text: string): [string, string] => { const m = PRIMER.exec(text); return m ? [m[1], m[2]] : ['', text] }
 
 /** Un emoji: de la casa (`:paella:`) o qualsevol del teclat, en forma de pegatina. */
 export const Emoji = memo(function Emoji({ e, size = 32 }: { e: string; size?: number }) {
@@ -37,11 +41,11 @@ export const Emoji = memo(function Emoji({ e, size = 32 }: { e: string; size?: n
 })
 
 /** Dins d'una frase. A la web, una imatge de text normal: seguix la línia i es copia amb el text. */
-function EnLinia({ e }: { e: string }) {
+function EnLinia({ e, mida = 24 }: { e: string; mida?: number }) {
   const [falla, setFalla] = useState(false)
   if (Platform.OS === 'web' && e[0] !== ':') return falla || /[\u{1F3FB}-\u{1F3FF}]/u.test(e) ? <>{e}</>
-    : createElement('img', { src: `${BASE}${codiDe(e)}.webp`, alt: e, draggable: false, onError: () => setFalla(true), style: { width: 24, height: 24, verticalAlign: -6, margin: '0 1px' } })
-  return <View style={styles.enmig}><Emoji e={e} size={24} /></View>
+    : createElement('img', { src: `${BASE}${codiDe(e)}.webp`, alt: e, draggable: false, onError: () => setFalla(true), style: { width: mida, height: mida, verticalAlign: -mida / 4, margin: '0 1px' } })
+  return <View style={[styles.enmig, { width: mida + 1, height: mida - 3 }]}><Emoji e={e} size={mida} /></View>
 }
 
 const separa = (text: string) => trossos(text).flatMap(x => typeof x === 'string'
@@ -60,6 +64,13 @@ export function TextAmbEmojis({ children, style, ...props }: Omit<TextProps, 'ch
   return <Text style={style} {...props}>{parts.map((p, i) => p.e ? <EnLinia key={i} e={p.x} /> : p.x)}</Text>
 }
 
+/** Un títol: els emojis, dibuixats i de la mida de la lletra */
+export function TextTitol({ children, style, ...props }: Omit<TextProps, 'children'> & { children?: string | null }) {
+  const parts = useMemo(() => separa(children ?? ''), [children])
+  const mida = Math.round((StyleSheet.flatten(style)?.fontSize ?? 16) * 1.25)
+  return <Text style={style} {...props}>{parts.some(p => p.e) ? parts.map((p, i) => p.e ? <EnLinia key={i} e={p.x} mida={mida} /> : p.x) : children}</Text>
+}
+
 type Tema = { clau: string; emojis: [emoji: string, cerca: string][] }
 let temes: Tema[] | undefined
 const ICONA_TEMA: Record<string, string> = { cares: '😀', gent: '👋', natura: '🐶', menjar: '🍕', viatges: '✈️', jocs: '⚽', coses: '💡', simbols: '❤️', banderes: '🏁' }
@@ -69,7 +80,11 @@ const ALT = 52
 interface Casella { e: string; full?: { clau: string; i: number; total: number } }
 
 /** Emojis per temes i amb cerca. Només pinta les files que es veuen. */
-export function PanellEmojis({ onTria, triat, style }: { onTria: (emoji: string) => void; triat?: string; style?: StyleProp<ViewStyle> }) {
+export function PanellEmojis({ onTria, triat, style, nomesTeclat }: {
+  onTria: (emoji: string) => void; triat?: string
+  /** Sense els de la casa: fora de l'app (avisos, enllaços) es veurien com `:paella:` */
+  nomesTeclat?: boolean
+  style?: StyleProp<ViewStyle> }) {
   const { t } = useTranslation()
   const [tema, setTema] = useState('festa')
   const [cerca, setCerca] = useState('')
@@ -90,20 +105,20 @@ export function PanellEmojis({ onTria, triat, style }: { onTria: (emoji: string)
     if (paraules.length) {
       const casa = (text: string) => { const net = ' ' + senseAccents(text); return paraules.every(p => net.includes(' ' + p)) }
       return [
-        ...EMOJIS.filter(x => casa(x.nom)).map(x => ({ e: `:${x.codi}:` })),
+        ...(nomesTeclat ? [] : EMOJIS).filter(x => casa(x.nom)).map(x => ({ e: `:${x.codi}:` })),
         ...(tots ?? []).flatMap(x => deTema(x).filter((_, i) => casa(x.emojis[i][1]))),
       ]
     }
-    if (tema === 'festa') return FESTA.map(e => ({ e }))
+    if (tema === 'festa') return FESTA.filter(e => !nomesTeclat || e[0] !== ':').map(e => ({ e }))
     if (tema === 'nostres') return EMOJIS.map(x => ({ e: `:${x.codi}:` }))
     const x = tots?.find(z => z.clau === tema)
     return x ? deTema(x) : []
-  }, [tema, cerca, tots])
+  }, [tema, cerca, tots, nomesTeclat])
 
   const columnes = Math.max(6, Math.floor(mida.ample / 50))
   const files = Math.ceil(caselles.length / columnes)
   const des = Math.max(0, Math.floor(y / ALT) - 3), fins = Math.min(files, Math.ceil((y + mida.alt) / ALT) + 3)
-  const pestanyes = ['festa', 'nostres', ...(tots ?? []).map(x => x.clau)]
+  const pestanyes = ['festa', ...(nomesTeclat ? [] : ['nostres']), ...(tots ?? []).map(x => x.clau)]
 
   return (
     <View style={[styles.panell, style]}>
@@ -152,7 +167,7 @@ function DelFull({ clau, i, total }: { clau: string; i: number; total: number })
 
 const styles = StyleSheet.create({
   grans:     { flexDirection: 'row', flexWrap: 'wrap', gap: 4, alignItems: 'center' },
-  enmig:     { width: 25, height: 21, alignItems: 'center', justifyContent: 'center', transform: [{ translateY: 4 }] },
+  enmig:     { alignItems: 'center', justifyContent: 'center', transform: [{ translateY: 4 }] },
   panell:    { height: 320, backgroundColor: colors.gray[50], borderTopWidth: 1, borderTopColor: colors.gray[200] },
   cerca:     { flexDirection: 'row', alignItems: 'center', gap: spacing[2], height: 38, margin: spacing[2], marginBottom: 0, paddingHorizontal: spacing[3], borderRadius: radius.sm, backgroundColor: colors.white },
   cercaCamp: { flex: 1, fontSize: 16, height: 38, color: colors.gray[900] },

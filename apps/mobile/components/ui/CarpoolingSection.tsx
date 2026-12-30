@@ -6,7 +6,10 @@ import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
-import { COLORS_COTXE, Cotxe, TriaCotxe } from '@/components/ui/Cotxe'
+import { useTranslation } from 'react-i18next'
+import { COLORS_COTXE, Cotxe } from '@/components/ui/Cotxe'
+import { CAMPS_GARATGE, FitxaCotxe, Places, type CotxeDesat } from '@/components/ui/FitxaCotxe'
+import { Full } from '@/components/ui/Full'
 import { Viatge } from '@/components/event/Viatge'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { LocationInput } from '@/components/ui/LocationInput'
@@ -16,6 +19,8 @@ import { Tap } from '@/components/ui/Tap'
 import { Icon } from '@/components/ui/Icon'
 import { IconText } from '@/components/ui/IconText'
 
+// S'encén quan la migració 047 estiga aplicada al servidor
+const EDITA_COTXE: boolean = false
 
 type Passatger = {
   id: string
@@ -70,6 +75,7 @@ const seat = StyleSheet.create({
 })
 
 export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoinedCar, desti }: { desti?: { lat: number | null; lng: number | null }; eventId: string; userId: string | null; collaId?: string; refreshKey?: number; onJoinedCar?: () => void }) {
+  const { t } = useTranslation()
   const [cotxes, setCotxes] = useState<Cotxe[]>([])
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
@@ -86,8 +92,12 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
   const [puntTrobadaLng, setPuntTrobadaLng] = useState<number | null>(null)
   const [horaSortida, setHoraSortida] = useState<Date | null>(null)
   const [saving, setSaving] = useState(false)
-  const [garage, setGarage] = useState<{ id: string; model: string | null; color: string; tipus: string | null; places_totals: number }[]>([])
-  // Cotxe del garatge triat: ja porta places, color i model. null: se n'escriu un altre
+  const [garage, setGarage] = useState<CotxeDesat[]>([])
+  // Cotxe de l'event que s'està editant; null: se n'afig un
+  const [editant, setEditant] = useState<Cotxe | null>(null)
+  const [fitxa, setFitxa] = useState<Partial<CotxeDesat> | null>(null)
+  const [triaConductor, setTriaConductor] = useState(false)
+  // Cotxe del garatge triat: ja porta places, color i model. null: només es diuen les places
   const [delGaratge, setDelGaratge] = useState<string | null>(null)
   const [carMembers, setCarMembers] = useState<{ user_id: string; nom: string }[]>([])
   const [selectedConductorId, setSelectedConductorId] = useState<string>('self')
@@ -127,12 +137,12 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
     if (!userId) return
     setModel(''); setTipus(null); setCarColor(COLORS_COTXE[0]); setPlaces(3); setPuntTrobada('')
     setPuntTrobadaLat(null); setPuntTrobadaLng(null)
-    setNomConductor(''); setHoraSortida(null); setDelGaratge(null)
+    setNomConductor(''); setHoraSortida(null); setDelGaratge(null); setEditant(null); setTriaConductor(!!(myPassengerCarId || myDriverCarId))
     // If user is already a passenger or conductor, default to external conductor
     setSelectedConductorId(myPassengerCarId || myDriverCarId ? 'extern' : 'self')
     setShowModal(true)
     const [garageRes, membresRes] = await Promise.all([
-      supabase.from('user_garatge').select('id, model, color, tipus, places_totals').eq('user_id', userId).order('created_at', { ascending: false }),
+      supabase.from('user_garatge').select(CAMPS_GARATGE).eq('user_id', userId).order('created_at', { ascending: false }),
       collaId
         ? supabase.from('colla_membres').select('user_id, profiles!user_id(nom)').eq('colla_id', collaId).eq('estat', 'actiu')
         : { data: [] },
@@ -146,9 +156,26 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
     )
   }
 
-  function triaGaratge(car?: { id: string; model: string | null; color: string; tipus: string | null; places_totals: number }) {
+  function triaGaratge(car?: CotxeDesat) {
     setDelGaratge(car?.id ?? null)
     setModel(car?.model ?? ''); setTipus(car?.tipus ?? null); setCarColor(car?.color ?? COLORS_COTXE[0]); setPlaces(car?.places_totals ?? 3)
+  }
+
+  function edita(c: Cotxe) {
+    const [h, m] = (c.hora_sortida ?? '').split(':').map(Number)
+    setSelectedCotxe(null); setEditant(c); setDelGaratge(null)
+    setModel(c.model ?? ''); setTipus(c.tipus); setCarColor(c.color ?? COLORS_COTXE[0]); setPlaces(c.places_totals)
+    setPuntTrobada(c.punt_trobada ?? ''); setPuntTrobadaLat(c.punt_trobada_lat); setPuntTrobadaLng(c.punt_trobada_lng)
+    setHoraSortida(c.hora_sortida ? new Date(2000, 0, 1, h, m) : null)
+    setShowModal(true)
+  }
+
+  function alGaratge(car: CotxeDesat | null) {
+    setFitxa(null)
+    if (!car) return
+    setGarage(g => [car, ...g])
+    triaGaratge(car)
+    if (editant) setPlaces(Math.max(car.places_totals, editant.event_cotxe_passatgers.length))
   }
 
   const myPassengerCarId = cotxes.find(c => c.event_cotxe_passatgers?.some(p => p.user_id === userId))?.id
@@ -263,7 +290,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
 
   async function handleAddCar() {
     if (!userId) { Alert.alert('Error', 'Has d\'estar autenticat'); return }
-    if (selectedConductorId === 'self' && (myPassengerCarId || myDriverCarId)) {
+    if (!editant && selectedConductorId === 'self' && (myPassengerCarId || myDriverCarId)) {
       Alert.alert('No pots ser conductor', 'Ja estàs en un altre cotxe o ja conduixes un.')
       return
     }
@@ -276,11 +303,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
                         : selectedConductorId === 'extern' ? null
                         : selectedConductorId
       const conductorNom = selectedConductorId === 'extern' ? nomConductor.trim() || null : null
-      const { error } = await supabase.from('event_cotxes').insert({
-        event_id:      eventId,
-        conductor_id:  conductorId,
-        nom_conductor: conductorNom,
-        afegit_per:    userId,
+      const dades = {
         places_totals: places,
         model:         model.trim() || null,
         color:         carColor,
@@ -289,12 +312,15 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
         punt_trobada_lat: puntTrobadaLat,
         punt_trobada_lng: puntTrobadaLng,
         hora_sortida:     horaStr,
-      })
+      }
+      const { error } = editant
+        ? await supabase.from('event_cotxes').update(dades).eq('id', editant.id)
+        : await supabase.from('event_cotxes').insert({ ...dades, event_id: eventId, conductor_id: conductorId, nom_conductor: conductorNom, afegit_per: userId })
       if (error) throw error
       setShowModal(false)
       await load()
     } catch (e: any) {
-      Alert.alert('Error', e.message ?? 'No s\'ha pogut afegir el cotxe')
+      Alert.alert('Error', e.message ?? t('cotxe.error'))
     } finally {
       setSaving(false)
     }
@@ -489,6 +515,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
                           onPress={() => { setSelectedCotxe(null); openAddPassModal(c.id) }}
                         />
                       )}
+                      {EDITA_COTXE && isMine && <Button label={t('garatge.edita')} icon="pencil-simple" variant="secondary" size="md" onPress={() => edita(c)} />}
                       {isMine && (
                         <Button
                           label="Eliminar cotxe"
@@ -521,117 +548,73 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
         </View>
       </Modal>
 
-      {/* ── ADD CAR MODAL ── */}
-      <Modal visible={showModal} transparent animationType="slide" onRequestClose={() => setShowModal(false)}>
-        <View style={styles.overlay}>
-          <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={styles.modalScroll}>
-            <View style={styles.modal}>
-              <Text style={styles.modalTitle}>Afegir cotxe</Text>
-
-              {garage.length > 0 && (
-              <View>
-                <Text style={styles.fieldLabel}>Des del garatge</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing[2] }}>
-                  {garage.map(car => (
-                    <Tap key={car.id} style={[styles.garageChip, delGaratge === car.id && styles.garageChipOn]} onPress={() => triaGaratge(car)} accessibilityRole="radio" accessibilityState={{ checked: delGaratge === car.id }}>
-                      <Cotxe color={car.color} tipus={car.tipus} places={car.places_totals} width={64} />
-                      <Text style={styles.garageChipText}>{car.model || 'Cotxe'}</Text>
-                      <Text style={styles.cardMeta}>{car.places_totals} places</Text>
-                    </Tap>
-                  ))}
-                  <Tap style={[styles.garageChip, !delGaratge && styles.garageChipOn]} onPress={() => triaGaratge()} accessibilityRole="radio" accessibilityState={{ checked: !delGaratge }}>
-                    <View style={{ height: 33, justifyContent: 'center' }}><Icon name="plus" size={24} color={colors.primary[600]} /></View>
-                    <Text style={styles.garageChipText}>Un altre</Text>
-                  </Tap>
-                </ScrollView>
-              </View>
-            )}
-
-            <View style={styles.inputWrap}>
-                <Text style={styles.fieldLabel}>Conductor/a</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing[2], paddingBottom: spacing[1] }}>
-                  {[{ user_id: 'self', nom: 'Jo (tu)' }, ...carMembers, { user_id: 'extern', nom: 'Extern' }].map(m => {
-                    const selfBlocked = m.user_id === 'self' && !!(myPassengerCarId || myDriverCarId)
-                    return (
-                      <Tap
-                        key={m.user_id}
-                        style={[styles.conductorChip, selectedConductorId === m.user_id && styles.conductorChipOn, selfBlocked && styles.conductorChipDisabled]}
-                        onPress={() => !selfBlocked && setSelectedConductorId(m.user_id)}
-                        disabled={selfBlocked}
-                      >
-                        <Text style={[styles.conductorChipText, selectedConductorId === m.user_id && styles.conductorChipTextOn, selfBlocked && styles.conductorChipTextDisabled]}>
-                          {m.nom}{selfBlocked ? ' (ja conduïx)' : ''}
-                        </Text>
-                      </Tap>
-                    )
-                  })}
-                </ScrollView>
-                {selectedConductorId === 'extern' && (
-                  <TextInput
-                    style={[styles.textInput, { marginTop: spacing[2] }]}
-                    value={nomConductor}
-                    onChangeText={setNomConductor}
-                    placeholder="Ex: Jose, prima d'Ivan..."
-                    placeholderTextColor={colors.gray[400]}
-                    autoFocus
-                  />
-                )}
-              </View>
-
-              {!delGaratge && (
-              <>
-              <View>
-                <Text style={styles.fieldLabel}>Places per a passatgers</Text>
-                <View style={styles.placesRow}>
-                  {[1, 2, 3, 4, 5, 6].map(n => (
-                    <Tap
-                      key={n}
-                      style={[styles.placeBtn, places === n && styles.placeBtnOn]}
-                      onPress={() => setPlaces(n)}
-                    >
-                      <Text style={[styles.placeBtnTxt, places === n && styles.placeBtnTxtOn]}>{n}</Text>
-                    </Tap>
-                  ))}
-                </View>
-              </View>
-
-              <View>
-                <Text style={styles.fieldLabel}>Tipus i color</Text>
-                <TriaCotxe color={carColor} tipus={tipus} places={places} onColor={setCarColor} onTipus={setTipus} />
-              </View>
-
-              <View style={styles.inputWrap}>
-                <Text style={styles.fieldLabel}>Model del cotxe (opcional)</Text>
-                <TextInput
-                  style={styles.textInput}
-                  value={model}
-                  onChangeText={setModel}
-                  placeholder="Ex: Seat Ibiza, Volkswagen Golf..."
-                  placeholderTextColor={colors.gray[400]}
-                />
-              </View>
-              </>
-              )}
-
-              <LocationInput
-                label="Punt de trobada (opcional)"
-                value={puntTrobada}
-                onChangeText={t => { setPuntTrobada(t); setPuntTrobadaLat(null); setPuntTrobadaLng(null) }}
-                onSelect={(loc: LocVal) => { setPuntTrobada(loc.nom); setPuntTrobadaLat(loc.lat); setPuntTrobadaLng(loc.lng) }}
-                placeholder="Busca o escriu el punt de trobada..."
-                collaId={collaId}
-              />
-
-              <DatePicker label="Hora de sortida (opcional)" value={horaSortida} onChange={setHoraSortida} onClear={() => setHoraSortida(null)} mode="time" />
-
-              <View style={styles.modalBtns}>
-                <Button label="Cancel·lar" variant="secondary" size="md" onPress={() => setShowModal(false)} style={{ flex: 1 }} />
-                <Button label="Afegir" size="md" loading={saving} onPress={handleAddCar} style={{ flex: 1 }} />
-              </View>
-            </View>
+      {/* ── ADD / EDIT CAR ── */}
+      <Full visible={showModal} onClose={() => setShowModal(false)} title={t(editant ? 'garatge.edita' : 'garatge.afig')}
+        peu={<Button size="lg" label={t(editant ? 'common.save' : 'cotxe.afig')} loading={saving} onPress={handleAddCar} />}>
+        {!editant && garage.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -spacing[6] }} contentContainerStyle={{ gap: spacing[2], paddingHorizontal: spacing[6] }}>
+            {garage.map(car => (
+              <Tap key={car.id} style={[styles.garageChip, delGaratge === car.id && styles.garageChipOn]} onPress={() => triaGaratge(car)} accessibilityRole="radio" accessibilityState={{ checked: delGaratge === car.id }}>
+                <Cotxe color={car.color} tipus={car.tipus} places={car.places_totals} width={64} />
+                <Text style={styles.garageChipText} numberOfLines={1}>{car.model || t('cotxe.berlina')}</Text>
+              </Tap>
+            ))}
+            <Tap style={[styles.garageChip, !delGaratge && styles.garageChipOn]} onPress={() => triaGaratge()} accessibilityRole="radio" accessibilityState={{ checked: !delGaratge }}>
+              <View style={{ height: 33, justifyContent: 'center' }}><Icon name="car-profile" size={28} color={colors.primary[600]} /></View>
+              <Text style={styles.garageChipText}>{t('cotxe.unAltre')}</Text>
+            </Tap>
           </ScrollView>
+        )}
+
+        <View style={{ gap: spacing[2] }}>
+          <Text style={styles.fieldLabel}>{t('cotxe.places')}</Text>
+          <Places valor={places} onChange={setPlaces} minim={editant?.event_cotxe_passatgers.length} />
         </View>
-      </Modal>
+
+        <LocationInput
+          label={t('cotxe.trobada')}
+          value={puntTrobada}
+          onChangeText={v => { setPuntTrobada(v); setPuntTrobadaLat(null); setPuntTrobadaLng(null) }}
+          onSelect={(loc: LocVal) => { setPuntTrobada(loc.nom); setPuntTrobadaLat(loc.lat); setPuntTrobadaLng(loc.lng) }}
+          placeholder={t('cotxe.trobada.ph')}
+          collaId={collaId}
+        />
+        <DatePicker label={t('cotxe.hora')} value={horaSortida} onChange={setHoraSortida} onClear={() => setHoraSortida(null)} mode="time" />
+
+        {!editant && (
+          <View style={{ gap: spacing[2] }}>
+            <View style={styles.conductorFila}>
+              <Icon name="steering-wheel" size={20} color={colors.gray[600]} />
+              <Text style={[styles.infoText, { flex: 1 }]}>{t('cotxe.conduix', { nom: selectedConductorId === 'self' ? t('cotxe.jo') : selectedConductorId === 'extern' ? nomConductor.trim() || t('cotxe.extern') : carMembers.find(m => m.user_id === selectedConductorId)?.nom })}</Text>
+              {!triaConductor && <Button size="sm" variant="ghost" label={t('viatge.canvia')} onPress={() => setTriaConductor(true)} />}
+            </View>
+            {triaConductor && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing[2] }} keyboardShouldPersistTaps="handled">
+                {[...(myPassengerCarId || myDriverCarId ? [] : [{ user_id: 'self', nom: t('cotxe.jo') }]), ...carMembers, { user_id: 'extern', nom: t('cotxe.extern') }].map(m => (
+                  <Tap key={m.user_id} style={[styles.conductorChip, selectedConductorId === m.user_id && styles.conductorChipOn]} onPress={() => setSelectedConductorId(m.user_id)} accessibilityRole="radio" accessibilityState={{ checked: selectedConductorId === m.user_id }}>
+                    <Text style={[styles.conductorChipText, selectedConductorId === m.user_id && styles.conductorChipTextOn]}>{m.nom}</Text>
+                  </Tap>
+                ))}
+              </ScrollView>
+            )}
+            {selectedConductorId === 'extern' && (
+              <TextInput style={styles.textInput} value={nomConductor} onChangeText={setNomConductor} placeholder={t('cotxe.extern.ph')} placeholderTextColor={colors.gray[400]} accessibilityLabel={t('cotxe.extern.ph')} />
+            )}
+          </View>
+        )}
+
+        {!delGaratge && (!editant || (editant.conductor_id === userId && !model && !tipus)) && (
+          <Tap style={styles.alGaratge} onPress={() => setFitxa({ places_totals: places, color: carColor })} accessibilityRole="button">
+            <Icon name="garage" size={26} color={colors.primary[600]} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.alGaratgeText}>{t('cotxe.alGaratge')}</Text>
+              <Text style={styles.cardMeta}>{t('cotxe.alGaratge.sub')}</Text>
+            </View>
+            <Icon name="caret-right" size={18} color={colors.gray[500]} />
+          </Tap>
+        )}
+      </Full>
+      <FitxaCotxe cotxe={fitxa} onClose={() => setFitxa(null)} onDesat={alGaratge} />
 
       {/* ── ADD PASSENGER MODAL ── */}
       <Modal visible={showAddPassModal} transparent animationType="fade" onRequestClose={() => setShowAddPassModal(false)}>
@@ -738,6 +721,10 @@ const styles = StyleSheet.create({
   manageRow:      { alignItems: 'center', marginTop: spacing[1] },
   tapHint:        { ...typography.caption, color: colors.gray[400] },
 
+  alGaratge:      { flexDirection: 'row', alignItems: 'center', gap: spacing[3], padding: spacing[4], borderRadius: radius.md, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.gray[300] },
+  alGaratgeText:  { ...typography.body, fontWeight: '600', color: colors.primary[700] },
+  conductorFila:  { flexDirection: 'row', alignItems: 'center', gap: spacing[2], minHeight: 36 },
+
   // Detail sheet
   overlay:        { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
   detailSheet:    { backgroundColor: colors.white, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, maxHeight: '80%', overflow: 'hidden' },
@@ -762,29 +749,19 @@ const styles = StyleSheet.create({
   driverBlockedText:   { ...typography.body, color: colors.gray[500] },
 
   // Add car modal
-  modalScroll:    { justifyContent: 'flex-end', flexGrow: 1 },
-  modal:          { backgroundColor: colors.white, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing[5], gap: spacing[4] },
   modalTitle:     { ...typography.h2, color: colors.gray[900], textAlign: 'center' },
   fieldLabel:     { ...typography.label, color: colors.gray[500], marginBottom: spacing[2] },
-  placesRow:      { flexDirection: 'row', gap: spacing[2] },
-  placeBtn:       { width: 44, height: 44, borderRadius: radius.sm, backgroundColor: colors.gray[100], justifyContent: 'center', alignItems: 'center' },
-  placeBtnOn:     { backgroundColor: colors.primary[600] },
-  placeBtnTxt:    { fontSize: 18, fontWeight: '700', color: colors.gray[600] },
-  placeBtnTxtOn:  { color: colors.white },
   colorRow:       { flexDirection: 'row', gap: spacing[2], flexWrap: 'wrap' },
   colorDot:       { width: 32, height: 32, borderRadius: 16 },
   colorDotOn:     { borderWidth: 3, borderColor: colors.gray[800] },
   conductorChip:          { borderWidth: 1.5, borderColor: colors.gray[200], borderRadius: radius.xs, paddingHorizontal: spacing[3], paddingVertical: 6, backgroundColor: colors.white },
   conductorChipOn:        { borderColor: colors.primary[600], backgroundColor: colors.primary[50] },
-  conductorChipDisabled:  { borderColor: colors.gray[100], backgroundColor: colors.gray[50], opacity: 0.5 },
   conductorChipText:      { ...typography.bodySm, color: colors.gray[600], fontWeight: '600' },
   conductorChipTextOn:    { color: colors.primary[700] },
-  conductorChipTextDisabled: { color: colors.gray[400] },
   garageChip:    { alignItems: 'center', gap: 2, minWidth: 96, paddingHorizontal: spacing[3], paddingVertical: spacing[2], borderRadius: radius.sm, borderWidth: 1.5, borderColor: colors.gray[200] },
   garageChipOn:  { borderColor: colors.primary[600], backgroundColor: colors.primary[50] },
   garageChipDot:  { width: 10, height: 10, borderRadius: 5 },
   garageChipText: { ...typography.bodySm, color: colors.gray[700], fontWeight: '600' },
-  inputWrap:      { gap: spacing[1] },
   textInput:      { borderWidth: 1, borderColor: colors.gray[200], borderRadius: radius.sm, paddingHorizontal: spacing[3], paddingVertical: 10, ...typography.body, color: colors.gray[900], backgroundColor: colors.white },
   modalBtns:      { flexDirection: 'row', gap: spacing[2], marginTop: spacing[2] },
 

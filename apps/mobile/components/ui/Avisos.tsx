@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { colors, radius, spacing, typography } from '@/theme'
 import { Button } from './Button'
 import { Modal } from './Modal'
+import { TextTitol } from '@/components/ui/Emoji'
 import { Text } from './Text'
 
 interface Avis { titol: string; missatge?: string; botons: AlertButton[]; enTancar?: () => void }
@@ -34,7 +35,7 @@ export function Avisos() {
         <Pressable style={StyleSheet.absoluteFill} onPress={() => tanca()} accessibilityLabel="Tancar" />
         {avis && (
           <View style={styles.caixa} accessibilityRole="alert" accessibilityViewIsModal>
-            <Text style={styles.titol}>{avis.titol}</Text>
+            <TextTitol style={styles.titol}>{avis.titol}</TextTitol>
             {avis.missatge ? <Text style={styles.text}>{avis.missatge}</Text> : null}
             <View style={[styles.botons, avis.botons.length > 2 && { flexDirection: 'column' }]}>
               {avis.botons.map((b, i) => (

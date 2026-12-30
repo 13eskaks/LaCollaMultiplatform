@@ -10,6 +10,7 @@ import { colors, typography, spacing, radius } from '@/theme'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Avatar } from '@/components/ui/Avatar'
+import { TextTitol } from '@/components/ui/Emoji'
 import { Text, TextInput } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
 import { Icon } from '@/components/ui/Icon'
@@ -143,7 +144,7 @@ export default function VotacioDetailScreen() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2] }}>
-          <Text style={[styles.pregunta, { flex: 1 }]}>{votacio.pregunta}</Text>
+          <TextTitol style={[styles.pregunta, { flex: 1 }]}>{votacio.pregunta}</TextTitol>
           {userId === votacio.creador_id && (
             <Tap onPress={() => router.push(`/colla/${collaId}/votacions/create?votacioId=${votacioId}` as any)} style={styles.editBtn}>
               <Icon name="pencil-simple" size={16} color={colors.gray[600]} />

@@ -2,7 +2,7 @@ import { View, FlatList, StyleSheet, KeyboardAvoidingView, Platform, ActivityInd
 import { useLocalSearchParams } from 'expo-router'
 import { useState, useEffect, useRef } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import * as ImagePicker from 'expo-image-picker'
+import { triaFoto } from '@/lib/fotos'
 import { confirma } from '@/lib/confirma'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { pujaImatge } from '@/lib/upload'
@@ -107,22 +107,12 @@ export default function ForumFilScreen() {
   }
 
   async function handlePickImage() {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync()
-    if (status !== 'granted') {
-      Alert.alert('Permís necessari', 'Cal accés a la galeria per afegir fotos')
-      return
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: 'images',
-      quality: 0.8,
-      allowsEditing: false,
-    })
-    if (result.canceled || !result.assets[0]) return
+    const foto = await triaFoto()
+    if (!foto) return
 
     setUploadingImage(true)
     try {
-      const asset = result.assets[0]
-      await handleEnviar(await pujaImatge('forum-imatges', `${filId}/foto`, asset.uri, asset.mimeType))
+      await handleEnviar(await pujaImatge('forum-imatges', `${filId}/foto`, foto.uri, foto.mime))
     } catch (e: any) {
       Alert.alert('Error', e.message ?? 'No s\'ha pogut pujar la imatge')
     }

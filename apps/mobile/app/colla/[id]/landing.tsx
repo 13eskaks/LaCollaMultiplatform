@@ -16,6 +16,7 @@ import { Icon } from '@/components/ui/Icon'
 import { IconText } from '@/components/ui/IconText'
 import { RichBodyView, Xifres, xifresDe, type CollaData, type SavedBlock } from '@/components/ui/RichBody'
 import { Tap } from '@/components/ui/Tap'
+import { TextTitol } from '@/components/ui/Emoji'
 import { Text } from '@/components/ui/Text'
 import { useCollaStore } from '@/stores/colla'
 
@@ -138,7 +139,7 @@ export default function CollaLandingScreen() {
                   <Tap key={ev.id} style={styles.event} onPress={() => router.push(`/event/${ev.id}` as any)}>
                     <EventDateBox inici={ev.data_inici} fi={ev.data_fi} color={color} />
                     <View style={{ flex: 1, gap: 3 }}>
-                      <Text style={styles.eventTitol} numberOfLines={2}>{ev.titol}</Text>
+                      <TextTitol style={styles.eventTitol} numberOfLines={2}>{ev.titol}</TextTitol>
                       <Text style={styles.eventMeta} numberOfLines={1}>{[hora(ev.data_inici), ev.lloc].filter(Boolean).join(' · ')}</Text>
                       <IconText icon="users-three" style={styles.eventMeta}>{ev.limit_places ? `${apuntats}/${ev.limit_places}` : `${apuntats}`}</IconText>
                     </View>

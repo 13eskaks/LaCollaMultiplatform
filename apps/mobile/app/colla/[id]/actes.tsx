@@ -16,7 +16,9 @@ import { DatePicker } from '@/components/ui/DatePicker'
 import { RichBodyView, uploadBlocks, makeTextBlock, blocksFromSaved } from '@/components/ui/RichBody'
 import { EditorBlocs } from '@/components/ui/EditorBlocs'
 import type { RichBlock, SavedBlock } from '@/components/ui/RichBody'
-import { Text, TextInput } from '@/components/ui/Text'
+import { CampTitol } from '@/components/ui/CampTitol'
+import { TextTitol } from '@/components/ui/Emoji'
+import { Text } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
 import { Fab } from '@/components/ui/Fab'
 
@@ -147,9 +149,8 @@ export default function ActesScreen() {
               value={dataActa}
               onChange={setDataActa}
             />
-            <Text style={[styles.label, { marginTop: spacing[3] }]}>Títol</Text>
-            <TextInput
-              style={styles.input}
+            <CampTitol
+              label="Títol"
               value={titol}
               onChangeText={setTitol}
               placeholder="Reunió ordinària de..."
@@ -175,9 +176,8 @@ export default function ActesScreen() {
               value={dataActa}
               onChange={setDataActa}
             />
-            <Text style={[styles.label, { marginTop: spacing[3] }]}>Títol</Text>
-            <TextInput
-              style={styles.input}
+            <CampTitol
+              label="Títol"
               value={titol}
               onChangeText={setTitol}
               placeholder="Reunió ordinària de..."
@@ -241,7 +241,7 @@ export default function ActesScreen() {
               style={styles.actaCard}
               onPress={() => { setSelected(acta); setViewMode('detail') }}
             >
-              <Text style={styles.actaTitol}>{acta.titol}</Text>
+              <TextTitol style={styles.actaTitol}>{acta.titol}</TextTitol>
               <Text style={styles.actaDateSmall}>
                 {new Date(acta.data_acta).toLocaleDateString('ca-ES', { day: 'numeric', month: 'long', year: 'numeric' })}
               </Text>
