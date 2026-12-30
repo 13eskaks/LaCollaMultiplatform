@@ -3,20 +3,24 @@ import { useTancaAmbEnrere } from '@/lib/enrere'
 import { useAlEntrar } from '@/lib/dades'
 import { useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
-import { setmanaDeData } from '@lacolla/shared'
-import { colors, typography, spacing, radius, shadows, surfaces } from '@/theme'
+import { clauTorn, grupsDeTorns, marcaTorn, nomsTorn, tornAra, tornComençat, tornFet, tornPassat, type CanviTorn, type Torn } from '@/lib/torns'
+import { SERVIDOR_AL_DIA } from '@/lib/servidor'
+import { idiomaData } from '@/lib/temps'
+import { LlegendaTorns, TicTorn } from '@/components/Torns'
+import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { Button, IconButton } from '@/components/ui/Button'
 import { DatePicker } from '@/components/ui/DatePicker'
+import { Full } from '@/components/ui/Full'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Text } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
 import { Icon } from '@/components/ui/Icon'
-import { IconText } from '@/components/ui/IconText'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 
 type ViewMode = 'list' | 'config'
@@ -41,11 +45,15 @@ function uuidv4(): string {
 }
 
 export default function TornsScreen() {
+  const { t } = useTranslation()
   const { id: collaId } = useLocalSearchParams<{ id: string }>()
   const { isComissioActiva } = useCollaStore()
   const [viewMode, setViewMode] = useState<ViewMode>('list')
   useTancaAmbEnrere(viewMode !== 'list', () => setViewMode('list'))
-  const [torns, setTorns] = useState<any[]>([])
+  const [torns, setTorns] = useState<Torn[]>([])
+  const [canvis, setCanvis] = useState<CanviTorn[]>([])
+  const [canviant, setCanviant] = useState<Torn | null>(null)
+  const [fent, setFent] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [userId, setUserId] = useState<string | null>(null)
 
@@ -67,7 +75,7 @@ export default function TornsScreen() {
     const oneMonthAgo = new Date(); oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1)
     const sixMonthsAhead = new Date(); sixMonthsAhead.setMonth(sixMonthsAhead.getMonth() + 6)
 
-    const [tornsRes, configRes] = await Promise.all([
+    const [tornsRes, configRes, canvisRes] = await Promise.all([
       supabase
         .from('torns_neteja')
         .select('*, torn_membres(*, profiles(nom, avatar_url))')
@@ -76,21 +84,13 @@ export default function TornsScreen() {
         .lte('data_inici', sixMonthsAhead.toISOString().slice(0, 10))
         .order('data_inici', { ascending: true }),
       supabase.from('torns_config').select('grups').eq('colla_id', collaId).maybeSingle(),
+      SERVIDOR_AL_DIA ? supabase.from('torn_canvis').select('id, torn_id, amb_id, demanat_per, profiles(nom)').eq('colla_id', collaId).order('created_at') : null,
     ])
 
-    setTorns(tornsRes.data ?? [])
+    setCanvis((canvisRes?.data ?? []) as unknown as CanviTorn[])
+    setTorns((tornsRes.data ?? []) as Torn[])
     if (configRes.data?.grups) setConfigGrups(configRes.data.grups)
     setLoading(false)
-  }
-
-  function getGrupNum(torn: any): number | null {
-    if (configGrups.length === 0) return null
-    const ids = new Set(torn.torn_membres?.map((m: any) => m.user_id) ?? [])
-    for (let i = 0; i < configGrups.length; i++) {
-      const g = configGrups[i]
-      if (g.membres.length === ids.size && g.membres.every(uid => ids.has(uid))) return i + 1
-    }
-    return null
   }
 
   async function openConfig() {
@@ -246,9 +246,20 @@ export default function TornsScreen() {
     }
   }
 
-  async function marcarFet(tornId: string) {
-    await supabase.from('torns_neteja').update({ estat: 'fet' }).eq('id', tornId)
-    loadTorns()
+  async function canvia(id: string, fet: boolean) {
+    const posa = (estat: string) => setTorns(ts => ts.map(x => (x.id === id ? { ...x, estat } : x)))
+    posa(fet ? 'fet' : 'pendent')
+    if (!(await marcaTorn(id, fet))) posa(fet ? 'pendent' : 'fet')
+  }
+
+  /** Demanar, retirar, acceptar o dir que no: una crida i a tornar a llegir */
+  async function fes(clau: string, crida: PromiseLike<{ error: { message: string } | null }>) {
+    setFent(clau)
+    const { error } = await crida
+    if (error) Alert.alert(t('common.error'), error.message)
+    await loadTorns()
+    setFent(null)
+    return !error
   }
 
   // ── Config view ───────────────────────────────────────────────
@@ -363,131 +374,148 @@ export default function TornsScreen() {
 
   // ── List view ─────────────────────────────────────────────────
 
-  const { inici: setmanaInici, fi: setmanaFi } = setmanaDeData(new Date())
-  const tornActual = torns.find(t => {
-    const d = new Date(t.data_inici + 'T00:00:00')
-    return d >= setmanaInici && d <= setmanaFi
-  })
-  const isMyTorn = tornActual?.torn_membres?.some((m: any) => m.user_id === userId)
+  const actual = torns.find(tornAra)
+  const grupsTorn = grupsDeTorns(torns, configGrups)
+  const esMeu = (x: Torn) => x.torn_membres.some(m => m.user_id === userId)
+  const torn = (id: string) => torns.find(x => x.id === id)
+  const rebuts = canvis.filter(c => { const a = torn(c.torn_id), b = torn(c.amb_id); return a && b && esMeu(b) && !tornFet(a) && !tornFet(b) && !tornPassat(a) && !tornPassat(b) })
+  const canviable = (x: Torn) => SERVIDOR_AL_DIA && esMeu(x) && !tornFet(x) && !tornPassat(x)
+  // Els dels altres que encara s'han de fer, sense ningú que estiga també en el meu
+  const possibles = canviant ? torns.filter(x => !tornFet(x) && !tornPassat(x) && !x.torn_membres.some(m => canviant.torn_membres.some(y => y.user_id === m.user_id))) : []
+  const botoCanvi = (x: Torn) => {
+    const c = canvis.find(y => y.torn_id === x.id), amb = c && torn(c.amb_id)
+    return <Button size="sm" variant={c ? 'ghost' : 'secondary'} icon={c ? 'clock' : 'arrows-clockwise'} label={t(amb ? 'torns.swap.pendingShort' : 'torns.canvi.demana')} accessibilityLabel={`${t(amb ? 'torns.swap.pendingShort' : 'torns.canvi.demana')}: ${dates(x)}`} onPress={() => setCanviant(x)} />
+  }
+  const demanat = canviant && canvis.find(c => c.torn_id === canviant.id), demanatAmb = demanat && torn(demanat.amb_id)
+  const dates = (x: Torn) => [x.data_inici, x.data_fi].map(d => new Date(d + 'T00:00:00').toLocaleDateString(idiomaData(), { day: 'numeric', month: 'short' })).join(' – ')
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScreenHeader title="Torns de neteja" right={isComissioActiva() ? <IconButton icon="gear-six" label="Configurar torns" onPress={openConfig} /> : undefined} />
+      <ScreenHeader title={t('torns.list.title')} right={isComissioActiva() ? <IconButton icon="gear-six" label={t('torns.config.title')} onPress={openConfig} /> : undefined} />
 
       {loading ? (
         <ActivityIndicator color={colors.primary[600]} style={{ marginTop: spacing[8] }} />
       ) : (
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          {tornActual ? (
-            <View style={[styles.tornActualCard, isMyTorn && styles.tornActualCardMe]}>
-              <View style={styles.tornActualHeader}>
-                <Text style={styles.tornActualLabel}>
-                  {isMyTorn ? 'Et toca a tu' : 'Torn d\'aquesta setmana'}
-                </Text>
-                {tornActual.estat === 'fet' && <Badge label="Fet" variant="success" size="sm" />}
+          {rebuts.map(c => (
+            <View key={c.id} style={styles.canvi}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[3] }}>
+                <Icon name="arrows-clockwise" size={26} color={colors.primary[600]} />
+                <Text style={styles.canviTitol}>{t('torns.canvi.vol', { nom: c.profiles?.nom ?? '?' })}</Text>
               </View>
-              <Text style={styles.tornActualDates}>
-                {new Date(tornActual.data_inici + 'T00:00:00').toLocaleDateString('ca-ES', { day: 'numeric', month: 'short' })} –{' '}
-                {new Date(tornActual.data_fi + 'T00:00:00').toLocaleDateString('ca-ES', { day: 'numeric', month: 'short' })}
-              </Text>
-              <View style={styles.tornMembres}>
-                {tornActual.torn_membres?.map((m: any) => (
-                  <View key={m.id} style={styles.tornMembre}>
+              <Text style={styles.canviText}>{t('torns.canvi.tu', { dates: dates(torn(c.torn_id)!) })}{'\n'}{t('torns.canvi.ell', { nom: nomsTorn(torn(c.torn_id)!), dates: dates(torn(c.amb_id)!) })}</Text>
+              <View style={{ flexDirection: 'row', gap: spacing[2] }}>
+                <Button style={{ flex: 1 }} variant="secondary" label={t('torns.canvi.no')} disabled={!!fent} onPress={() => fes(c.id, supabase.rpc('respon_canvi_torn', { p_canvi: c.id, p_si: false }))} />
+                <Button style={{ flex: 1 }} label={t('torns.swap.accept')} loading={fent === c.id} onPress={() => fes(c.id, supabase.rpc('respon_canvi_torn', { p_canvi: c.id, p_si: true }))} />
+              </View>
+            </View>
+          ))}
+
+          {actual ? (
+            <View style={[styles.actual, { borderTopColor: grupsTorn.get(clauTorn(actual))!.color }]}>
+              <View style={styles.actualDalt}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.actualTitol}>{t(tornFet(actual) ? 'torns.fet' : esMeu(actual) ? 'torns.list.myTurn' : 'torns.ara')}</Text>
+                  <Text style={styles.dates}>{dates(actual)}</Text>
+                </View>
+                {tornFet(actual) && <Icon name="check-circle" size={44} color={colors.success[600]} />}
+              </View>
+              <View style={styles.membres}>
+                {actual.torn_membres.map(m => (
+                  <View key={m.user_id} style={styles.membre}>
                     <Avatar name={m.profiles?.nom ?? ''} uri={m.profiles?.avatar_url} size="sm" />
-                    <Text style={styles.tornMembreNom}>{m.profiles?.nom}</Text>
+                    <Text style={styles.membreNom}>{m.profiles?.nom}</Text>
                   </View>
                 ))}
               </View>
-              {tornActual.estat !== 'fet' && (
-                <Tap style={styles.tornActionBtn} onPress={() => marcarFet(tornActual.id)}>
-                  <IconText icon="check" style={styles.tornActionText}>Marcar com a fet</IconText>
-                </Tap>
-              )}
+              {tornFet(actual)
+                ? <Button variant="secondary" icon="arrow-bend-up-left" label={t('torns.list.unmarkDone')} onPress={() => canvia(actual.id, false)} />
+                : <Button icon="check" label={t('torns.list.markDone')} onPress={() => canvia(actual.id, true)} />}
+              {canviable(actual) && botoCanvi(actual)}
             </View>
-          ) : (
+          ) : torns.length > 0 && (
             <View style={styles.noTorn}>
-              <Text style={styles.noTornText}>Cap torn assignat per a aquesta setmana</Text>
+              <Text style={styles.dates}>{t('torns.cap')}</Text>
             </View>
           )}
-
-          <Text style={styles.sectionTitle}>Calendari de torns</Text>
 
           {torns.length === 0 ? (
-            <EmptyState icon="broom" title="Cap torn configurat" subtitle="Configura la rotació amb la roda de dalt" />
+            <EmptyState icon="broom" title={t('torns.list.empty')} subtitle={t('torns.list.emptyHint')} />
           ) : (
-            <View style={styles.tornsList}>
-              {torns.map(t => {
-                const esMyTorn = t.torn_membres?.some((m: any) => m.user_id === userId)
-                const isCurrentWeek = new Date(t.data_inici + 'T00:00:00') >= setmanaInici &&
-                  new Date(t.data_inici + 'T00:00:00') <= setmanaFi
-                const grupNum = getGrupNum(t)
-                return (
-                  <View key={t.id} style={[styles.tornRow, isCurrentWeek && styles.tornRowCurrent]}>
-                    <View style={styles.tornDates}>
-                      <Text style={styles.tornDateText}>
-                        {new Date(t.data_inici + 'T00:00:00').toLocaleDateString('ca-ES', { day: 'numeric', month: 'short' })}
-                      </Text>
-                      <Text style={styles.tornDateSub}>
-                        –{new Date(t.data_fi + 'T00:00:00').toLocaleDateString('ca-ES', { day: 'numeric', month: 'short' })}
-                      </Text>
-                      {grupNum !== null && (
-                        <Text style={styles.tornGrupLabel}>G{grupNum}</Text>
-                      )}
+            <>
+              <Text style={styles.sectionTitle}>{t('torns.list.calendar')}</Text>
+              <LlegendaTorns grups={[...grupsTorn.values()]} />
+              <View style={styles.tornsList}>
+                {torns.map((x, i) => (
+                  <View key={x.id} style={[styles.tornRow, i > 0 && styles.separa, tornAra(x) && { backgroundColor: colors.primary[50] }]}>
+                    <View style={[styles.franja, { backgroundColor: grupsTorn.get(clauTorn(x))!.color }]} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.rowNoms}>{nomsTorn(x)}</Text>
+                      <Text style={styles.rowDates}>{dates(x)}</Text>
                     </View>
-                    <View style={styles.tornRowMembres}>
-                      {t.torn_membres?.map((m: any) => (
-                        <Avatar key={m.id} name={m.profiles?.nom ?? ''} uri={m.profiles?.avatar_url} size="xs" />
-                      ))}
-                    </View>
-                    <Badge
-                      label={t.estat === 'fet' ? 'Fet' : esMyTorn ? 'Tu' : 'Pendent'}
-                      variant={t.estat === 'fet' ? 'success' : esMyTorn ? 'primary' : 'warning'}
-                      size="sm"
-                    />
+                    {canviable(x) && !tornAra(x) ? botoCanvi(x) : esMeu(x) && !tornFet(x) ? <View><Badge label={t('torns.list.badge.me')} variant="primary" size="sm" /></View> : null}
+                    {tornComençat(x) && <TicTorn fet={tornFet(x)} noms={nomsTorn(x)} onChange={f => canvia(x.id, f)} />}
                   </View>
-                )
-              })}
-            </View>
+                ))}
+              </View>
+            </>
           )}
-
-          <View style={{ height: spacing[8] }} />
         </ScrollView>
       )}
+
+      <Full visible={!!canviant} onClose={() => setCanviant(null)} title={t('torns.swap.title')}>
+        {canviant && (demanatAmb ? (
+          <>
+            <Text style={styles.canviText}>{t('torns.canvi.esperant', { nom: nomsTorn(demanatAmb), meu: dates(canviant), seu: dates(demanatAmb) })}</Text>
+            <Button variant="secondary" label={t('torns.canvi.retira')} loading={fent === 'retira'} onPress={async () => { if (await fes('retira', supabase.rpc('respon_canvi_torn', { p_canvi: demanat!.id, p_si: false }))) setCanviant(null) }} />
+          </>
+        ) : (
+          <>
+            <Text style={styles.canviText}>{t('torns.canvi.tria', { dates: dates(canviant) })}</Text>
+            {possibles.length === 0 && <Text style={styles.dates}>{t('torns.swap.noTorns')}</Text>}
+            <View style={{ gap: spacing[2] }}>
+              {possibles.map(x => (
+                <Tap key={x.id} style={styles.opcio} disabled={!!fent} accessibilityRole="button" onPress={async () => { if (await fes(x.id, supabase.rpc('demana_canvi_torn', { p_torn: canviant.id, p_amb: x.id }))) setCanviant(null) }}>
+                  <View style={[styles.franja, { backgroundColor: grupsTorn.get(clauTorn(x))!.color }]} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.rowNoms}>{nomsTorn(x)}</Text>
+                    <Text style={styles.rowDates}>{dates(x)}</Text>
+                  </View>
+                  {fent === x.id ? <ActivityIndicator color={colors.primary[600]} /> : <Icon name="caret-right" size={18} color={colors.gray[400]} />}
+                </Tap>
+              ))}
+            </View>
+          </>
+        ))}
+      </Full>
     </SafeAreaView>
   )
 }
 
 const styles = StyleSheet.create({
   safe:    { flex: 1, backgroundColor: colors.gray[50] },
-  header:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.screenH, paddingVertical: spacing[4], backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
-  backText:{ fontSize: 22, color: colors.primary[600], width: 36 },
-  title:   { ...typography.h3, color: colors.gray[900] },
 
   // List view
   content:           { padding: spacing.screenH, gap: spacing[4] },
-  tornActualCard:    { backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing[4], gap: spacing[3], ...shadows.md, borderWidth: 2, borderColor: colors.gray[200] },
-  tornActualCardMe:  { backgroundColor: colors.primary[50], borderColor: colors.primary[600] },
-  tornActualHeader:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  tornActualLabel:   { ...typography.h3, color: colors.gray[900] },
-  tornActualDates:   { ...typography.body, color: colors.gray[500] },
-  tornMembres:       { flexDirection: 'row', gap: spacing[3], flexWrap: 'wrap' },
-  tornMembre:        { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  tornMembreNom:     { ...typography.body, color: colors.gray[700] },
-  tornActionBtn:     { backgroundColor: colors.primary[600], borderRadius: radius.sm, paddingVertical: 10, alignItems: 'center' },
-  tornActionText:    { color: colors.white, fontWeight: '600', fontSize: 14 },
-  noTorn:            { backgroundColor: colors.gray[100], borderRadius: radius.md, padding: spacing[4], alignItems: 'center' },
-  noTornText:        { ...typography.body, color: colors.gray[500] },
-  configIconBtn:  { width: 36, alignItems: 'flex-end' },
-  configIconText: { fontSize: 20 },
-  sectionTitle:   { ...typography.h2, color: colors.gray[900] },
-  tornsList:            { backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.gray[100] },
-  tornRow:              { flexDirection: 'row', alignItems: 'center', padding: spacing[3], gap: spacing[3], borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
-  tornRowCurrent:       { backgroundColor: 'rgba(99,102,241,0.06)' },
-  tornDates:            { width: 60 },
-  tornDateText:         { ...typography.caption, color: colors.gray[600], fontWeight: '600' },
-  tornDateSub:          { ...typography.caption, color: colors.gray[400] },
-  tornGrupLabel:        { ...typography.caption, color: colors.primary[400], fontWeight: '700', fontSize: 10 },
-  tornRowMembres:       { flex: 1, flexDirection: 'row', gap: spacing[1], flexWrap: 'wrap' },
+  actual:        { backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing[5], gap: spacing[4], ...surfaces.card, borderTopWidth: 6 },
+  actualDalt:    { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  actualTitol:   { ...typography.h2, color: colors.gray[900] },
+  dates:         { ...typography.body, color: colors.gray[500] },
+  membres:       { flexDirection: 'row', gap: spacing[3], flexWrap: 'wrap' },
+  membre:        { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  membreNom:     { ...typography.body, color: colors.gray[700] },
+  canvi:         { backgroundColor: colors.primary[50], borderRadius: radius.lg, padding: spacing[5], gap: spacing[4], borderWidth: 1.5, borderColor: colors.primary[200] },
+  canviTitol:    { ...typography.h3, color: colors.gray[900], flex: 1 },
+  canviText:     { ...typography.body, color: colors.gray[700] },
+  opcio:         { flexDirection: 'row', alignItems: 'center', gap: spacing[3], minHeight: 64, paddingRight: spacing[4], borderRadius: radius.md, borderWidth: 1, borderColor: colors.gray[200], overflow: 'hidden' },
+  noTorn:        { backgroundColor: colors.gray[100], borderRadius: radius.md, padding: spacing[4], alignItems: 'center' },
+  sectionTitle:  { ...typography.h2, color: colors.gray[900] },
+  tornsList:     { backgroundColor: colors.white, borderRadius: radius.md, overflow: 'hidden', ...surfaces.card },
+  tornRow:       { flexDirection: 'row', alignItems: 'center', minHeight: 64, paddingRight: spacing[2], gap: spacing[3] },
+  separa:        { borderTopWidth: 1, borderTopColor: colors.gray[100] },
+  franja:        { width: 6, alignSelf: 'stretch' },
+  rowNoms:       { ...typography.body, fontWeight: '600', color: colors.gray[900] },
+  rowDates:      { ...typography.bodySm, color: colors.gray[500] },
 
   // Config view
   configContent:      { padding: spacing.screenH, gap: spacing[4] },

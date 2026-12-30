@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { View, ScrollView, StyleSheet, Alert, ActivityIndicator, Linking } from 'react-native'
 import { Modal } from '@/components/ui/Modal'
+import { SERVIDOR_AL_DIA } from '@/lib/servidor'
 import { supabase } from '@/lib/supabase'
 import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
@@ -18,9 +19,6 @@ import { Text, TextInput } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
 import { Icon } from '@/components/ui/Icon'
 import { IconText } from '@/components/ui/IconText'
-
-// S'encén quan la migració 047 estiga aplicada al servidor
-const EDITA_COTXE: boolean = false
 
 type Passatger = {
   id: string
@@ -515,7 +513,7 @@ export function CarpoolingSection({ eventId, userId, collaId, refreshKey, onJoin
                           onPress={() => { setSelectedCotxe(null); openAddPassModal(c.id) }}
                         />
                       )}
-                      {EDITA_COTXE && isMine && <Button label={t('garatge.edita')} icon="pencil-simple" variant="secondary" size="md" onPress={() => edita(c)} />}
+                      {SERVIDOR_AL_DIA && isMine && <Button label={t('garatge.edita')} icon="pencil-simple" variant="secondary" size="md" onPress={() => edita(c)} />}
                       {isMine && (
                         <Button
                           label="Eliminar cotxe"

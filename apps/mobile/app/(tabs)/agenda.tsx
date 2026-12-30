@@ -11,6 +11,8 @@ import { useAlEntrar } from '@/lib/dades'
 import { colors, typography, spacing, radius, surfaces, TIPUS_AGENDA, fonts } from '@/theme'
 import { diaLocal, idiomaData } from '@/lib/temps'
 import { carregaAniversaris, diaEnAny, type Aniversari } from '@/lib/aniversaris'
+import { clauTorn, grupsDeTorns, marcaTorn, nomsTorn, tornComençat, tornFet, type Torn } from '@/lib/torns'
+import { LlegendaTorns, TicTorn } from '@/components/Torns'
 import { useAuthStore } from '@/stores/auth'
 import { Avatar } from '@/components/ui/Avatar'
 import { Emoji, TextTitol } from '@/components/ui/Emoji'
@@ -82,7 +84,7 @@ function fullDayLabel(dateStr: string, todayStr: string) {
 
 type ItemType = 'event' | 'torn' | 'acta' | 'aniversari'
 const CAP: Aniversari[] = []
-interface DadesAgenda { events: any[]; torns: any[]; actes: any[]; rsvpMap: Record<string, string>; configGrups: { membres: string[] }[] }
+interface DadesAgenda { events: any[]; torns: Torn[]; actes: any[]; rsvpMap: Record<string, string>; configGrups: { membres: string[] }[] }
 const BUIDA: DadesAgenda = { events: [], torns: [], actes: [], rsvpMap: {}, configGrups: [] }
 type AgendaItem = { type: ItemType; data: any }
 
@@ -108,7 +110,7 @@ export default function AgendaScreen() {
   const dades = useDataCache(d => d._d[clau]?.v) as DadesAgenda | undefined
   const { events, torns, actes, rsvpMap, configGrups } = dades ?? BUIDA
   const loading = !dades
-  const [showTorns, setShowTorns]     = useState(false)
+  const showTorns = useDataCache(d => d._d.mostra_torns?.v) === true
   const jo = useAuthStore(s => s.session?.user.id)
   const clauAniv = `aniversaris_${collaActiva?.id}`
   const tartes = (useDataCache(d => d._d[clauAniv]?.v) as Aniversari[] | undefined) ?? CAP
@@ -143,7 +145,7 @@ export default function AgendaScreen() {
         .order('data_inici'),
       user ? supabase.from('event_rsvp').select('event_id, estat').eq('user_id', user.id) : null,
       supabase.from('torns_neteja')
-        .select('id, data_inici, data_fi, estat, torn_membres(user_id)')
+        .select('id, data_inici, data_fi, estat, torn_membres(user_id, profiles(nom, avatar_url))')
         .eq('colla_id', collaActiva.id)
         .lte('data_inici', dFi)
         .gte('data_fi', dInici),
@@ -163,6 +165,15 @@ export default function AgendaScreen() {
   }
 
   const visibleTorns = useMemo(() => showTorns ? torns : [], [showTorns, torns])
+
+  const grupsTorn = useMemo(() => grupsDeTorns(torns, configGrups), [torns, configGrups])
+  const llegenda = showTorns && grupsTorn.size > 0 ? <LlegendaTorns grups={[...grupsTorn.values()]} /> : null
+
+  async function canviaTorn(id: string, fet: boolean) {
+    const posa = (estat: string) => { const d = useDataCache.getState().get<DadesAgenda>(clau); if (d) useDataCache.getState().put(clau, { ...d, torns: d.torns.map(x => (x.id === id ? { ...x, estat } : x)) }) }
+    posa(fet ? 'fet' : 'pendent')
+    if (!(await marcaTorn(id, fet))) posa(fet ? 'pendent' : 'fet')
+  }
 
   // Els que cauen en el que es veu: el mes i les setmanes que assomen
   const aniversaris = useMemo(() => {
@@ -275,16 +286,6 @@ export default function AgendaScreen() {
       }))
   , [eventsByDay])
 
-  function getGrupNum(torn: any): number | null {
-    if (configGrups.length === 0) return null
-    const ids = new Set((torn.torn_membres ?? []).map((m: any) => m.user_id))
-    for (let i = 0; i < configGrups.length; i++) {
-      const g = configGrups[i]
-      if (g.membres.length === ids.size && g.membres.every(uid => ids.has(uid))) return i + 1
-    }
-    return null
-  }
-
   // ── Day cell: spanning bars (Google Calendar month style) ────────────────
   function renderDayCell({ date, state }: any) {
     const dateStr     = date.dateString
@@ -327,11 +328,9 @@ export default function AgendaScreen() {
           )
 
           const color = item.type === 'event' ? (item.data.color ?? C_EVENT)
-                      : item.type === 'torn'  ? C_TORN : C_ACTA
-          const grupNum = item.type === 'torn' ? getGrupNum(item.data) : null
-          const label = item.type === 'torn'
-            ? (grupNum !== null ? `G${grupNum}` : 'Torn')
-            : item.data.titol
+                      : item.type === 'torn'  ? grupsTorn.get(clauTorn(item.data))?.color ?? C_TORN : C_ACTA
+          const label = item.type === 'torn' ? nomsTorn(item.data) : item.data.titol
+          const fet = item.type === 'torn' && tornFet(item.data)
 
           const iStart = item.type === 'event' ? diaIso(item.data.data_inici)
                        : item.type === 'torn'  ? item.data.data_inici
@@ -354,7 +353,12 @@ export default function AgendaScreen() {
                 isEnd   && styles.barRoundRight,
               ]}
             >
-              {showText && <Text style={styles.barText} numberOfLines={1}>{label}</Text>}
+              {showText && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                  {fet && <Icon name="check" size={10} color={colors.white} />}
+                  <Text style={[styles.barText, { flexShrink: 1 }]} numberOfLines={1}>{label}</Text>
+                </View>
+              )}
             </View>
           )
         })}
@@ -416,22 +420,15 @@ export default function AgendaScreen() {
     }
 
     if (item.type === 'torn') {
-      const grupNum = getGrupNum(item.data)
+      const torn = item.data as Torn, noms = nomsTorn(torn), fet = tornFet(torn)
       return (
-        <View key={`${keyPrefix}torn-${item.data.id}-${idx}`} style={styles.tornCard}>
-          <Icon name="broom" size={14} color={colors.gray[600]} />
+        <View key={`${keyPrefix}torn-${torn.id}-${idx}`} style={[styles.tornCard, { borderLeftColor: grupsTorn.get(clauTorn(torn))?.color ?? C_TORN }]}>
+          <Icon name="broom" size={22} color={grupsTorn.get(clauTorn(torn))?.color ?? C_TORN} />
           <View style={{ flex: 1, gap: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={styles.tornTitle}>{t('agenda.torn')}</Text>
-              {grupNum !== null && (
-                <Text style={styles.tornGrupBadge}>G{grupNum}</Text>
-              )}
-            </View>
-            <Text style={styles.tornMeta}>{fmtRange(item.data.data_inici, item.data.data_fi)}</Text>
+            <Text style={styles.itemTitle}>{noms}</Text>
+            <Text style={styles.itemMeta}>{t(fet ? 'torns.fet' : 'agenda.torn')} · {fmtRange(torn.data_inici, torn.data_fi)}</Text>
           </View>
-          {item.data.estat === 'fet' && (
-            <Icon name="check" size={13} color={'#2A7553'} />
-          )}
+          {tornComençat(torn) && <TicTorn fet={fet} noms={noms} onChange={f => canviaTorn(torn.id, f)} />}
         </View>
       )
     }
@@ -467,7 +464,7 @@ export default function AgendaScreen() {
             }} />
           )}
           <IconButton icon="cake" label={t('aniversari.mostra')} color={showAniv ? colors.primary[900] : colors.gray[500]} fons={showAniv ? C_ANIV : undefined} onPress={() => useDataCache.getState().put('mostra_aniversaris', !showAniv)} />
-          <IconButton icon="broom" label={t('modul.torns')} color={showTorns ? colors.white : colors.gray[500]} fons={showTorns ? C_TORN : undefined} onPress={() => setShowTorns(v => !v)} />
+          <IconButton icon="broom" label={t('modul.torns')} color={showTorns ? colors.white : colors.gray[500]} fons={showTorns ? C_TORN : undefined} onPress={() => useDataCache.getState().put('mostra_torns', !showTorns)} />
           <IconButton icon="plus" label={t('home.qa.event')} color={colors.white} fons={colors.primary[600]} onPress={() => router.push('/event/create')} />
         </View>
       </View>
@@ -490,6 +487,8 @@ export default function AgendaScreen() {
             />
           </View>
 
+          {llegenda && <View style={styles.llegenda}>{llegenda}</View>}
+
           <View style={[styles.listContent, styles.dia]}>
             <Text style={styles.dayHeader}>{fullDayLabel(selected, todayStr)}</Text>
             {loading ? (
@@ -505,6 +504,7 @@ export default function AgendaScreen() {
       ) : (
         // ── Agenda: infinite chronological list ───────────────────────────
         <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
+          {llegenda}
           {loading ? (
             <ActivityIndicator color={C_EVENT} style={{ marginTop: spacing[8] }} />
           ) : agendaDays.length === 0 ? (
@@ -588,9 +588,6 @@ const styles = StyleSheet.create({
   itemTitle:  { ...typography.h3, color: colors.gray[900] },
   itemMeta:   { ...typography.bodySm, color: colors.gray[500] },
 
-  // Torn card — subtle, low-profile
-  tornCard:      { flexDirection: 'row', alignItems: 'center', gap: spacing[2], paddingVertical: 7, paddingHorizontal: spacing[3], backgroundColor: colors.gold[50], borderRadius: radius.sm },
-  tornTitle:     { ...typography.caption, color: colors.gray[500], fontWeight: '600', fontSize: 12 },
-  tornGrupBadge: { fontSize: 10, fontWeight: '700', color: colors.gold[700], backgroundColor: colors.gold[100], paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 },
-  tornMeta:      { ...typography.caption, color: colors.gray[400], fontSize: 11 },
+  tornCard:   { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingVertical: spacing[2], paddingHorizontal: spacing[3], backgroundColor: colors.white, borderRadius: radius.md, ...surfaces.card, borderLeftWidth: 5 },
+  llegenda:   { paddingHorizontal: spacing.screenH, paddingVertical: spacing[3] },
 })

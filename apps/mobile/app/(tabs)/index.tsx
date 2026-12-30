@@ -12,6 +12,7 @@ import { balanços, euros, pagaments, type Despesa, type Liquidacio } from '@/li
 import { getUsuari, supabase } from '@/lib/supabase'
 import { diaLocal, hora, idiomaData, tempsRelatiu } from '@/lib/temps'
 import { useAuthStore } from '@/stores/auth'
+import { SERVIDOR_AL_DIA } from '@/lib/servidor'
 import { useCollaStore } from '@/stores/colla'
 import { useDataCache } from '@/stores/dataCache'
 import { grupsMeus, useXats, type Grup } from '@/stores/xats'
@@ -39,6 +40,8 @@ interface Dades {
   anuncis: any[]
   votacions: number
   torn: boolean
+  /** Qui em demana canviar-me el torn */
+  canvis: string[]
   quotes: number
   pendents: number
   rsvp: Record<string, string>
@@ -64,10 +67,8 @@ async function carregaInici(collaId: string, comissio: boolean): Promise<Dades |
   supabase.rpc('genera_quotes', { p_colla: collaId }).then(({ data }) => { if (data) avisaCanvi() })
   const ara = new Date().toISOString()
   const avui = new Date(); avui.setHours(0, 0, 0, 0)
-  const dilluns = new Date(avui); dilluns.setDate(dilluns.getDate() - ((dilluns.getDay() + 6) % 7))
-  const diumenge = new Date(dilluns); diumenge.setDate(diumenge.getDate() + 6)
 
-  const [events, anuncis, rsvp, votacions, vots, torn, quotes, pendents, despeses, liquidacions] = await Promise.all([
+  const [events, anuncis, rsvp, votacions, vots, torn, quotes, pendents, despeses, liquidacions, canvis] = await Promise.all([
     supabase.from('events').select('id, titol, lloc, data_inici, data_fi, imatge_url, color, limit_places, event_rsvp(user_id, estat)').eq('colla_id', collaId)
       .or(`data_fi.gte.${ara},and(data_fi.is.null,data_inici.gte.${avui.toISOString()})`)
       .order('data_inici').limit(6),
@@ -76,11 +77,12 @@ async function carregaInici(collaId: string, comissio: boolean): Promise<Dades |
     supabase.from('votacions').select('id').eq('colla_id', collaId).or(`data_limit.is.null,data_limit.gte.${ara}`).limit(20),
     supabase.from('vots').select('votacio_id').eq('user_id', user.id),
     supabase.from('torns_neteja').select('id, torn_membres!inner(user_id)').eq('colla_id', collaId).eq('torn_membres.user_id', user.id)
-      .gte('data_inici', diaLocal(dilluns)).lte('data_inici', diaLocal(diumenge)).limit(1),
+      .eq('estat', 'pendent').lte('data_inici', diaLocal(avui)).gte('data_fi', diaLocal(avui)).limit(1),
     supabase.from('quotes').select('id', { count: 'exact', head: true }).eq('colla_id', collaId).eq('user_id', user.id).eq('estat', 'pendent'),
     comissio ? supabase.from('colla_membres').select('id', { count: 'exact', head: true }).eq('colla_id', collaId).eq('estat', 'pendent') : null,
     supabase.from('despeses_compartides').select('id, titol, xat_id, import, pagador_id, data, parts:despesa_parts(user_id, pes)').eq('colla_id', collaId),
     supabase.from('liquidacions_tricount').select('pagador_id, receptor_id, import, despesa_id').eq('colla_id', collaId),
+    SERVIDOR_AL_DIA ? supabase.from('torn_canvis').select('profiles(nom), amb:torns_neteja!amb_id!inner(estat, data_fi, torn_membres!inner(user_id))').eq('colla_id', collaId).eq('amb.torn_membres.user_id', user.id).eq('amb.estat', 'pendent').gte('amb.data_fi', diaLocal(avui)) : null,
   ])
   if (events.error) return null
 
@@ -91,6 +93,7 @@ async function carregaInici(collaId: string, comissio: boolean): Promise<Dades |
     rsvp: Object.fromEntries((rsvp.data ?? []).map((r: any) => [r.event_id, r.estat])),
     votacions: (votacions.data ?? []).filter((v: any) => !votades.has(v.id)).length,
     torn: (torn.data ?? []).length > 0,
+    canvis: (canvis?.data ?? []).map((c: any) => c.profiles?.nom ?? '?') as string[],
     quotes: quotes.count ?? 0,
     pendents: pendents?.count ?? 0,
     ...resumDeutes((despeses.data ?? []) as Despesa[], liquidacions.data ?? [], user.id),
@@ -159,6 +162,7 @@ export default function IniciScreen() {
 
   const pendents: { icon: IconName; text: string; ruta: string }[] = !dades ? [] : [
     ...(dades.torn ? [{ icon: 'broom' as const, text: t('inici.torn'), ruta: 'torns' }] : []),
+    ...(dades.canvis ?? []).map(nom => ({ icon: 'arrows-clockwise' as const, text: t('torns.canvi.vol', { nom }), ruta: 'torns' })),
     ...(dades.quotes ? [{ icon: 'coins' as const, text: t('inici.quotes', { count: dades.quotes }), ruta: 'quotes' }] : []),
     ...(dades.votacions ? [{ icon: 'list-checks' as const, text: t('inici.votacions', { count: dades.votacions }), ruta: 'votacions' }] : []),
     ...(dades.pendents ? [{ icon: 'user-plus' as const, text: t('inici.solicituds', { count: dades.pendents }), ruta: 'membres' }] : []),
