@@ -96,7 +96,8 @@ export default function InfoXat() {
     ...(xat.segueix ? [{ icon: (xat.silenciat ? 'bell-slash' : 'bell') as IconName, text: t(xat.silenciat ? 'xat.silenciat' : 'xat.avisos'), fes: silencia, actiu: !xat.silenciat }]
       : [{ icon: 'eye' as const, text: t('xat.seguir'), fes: segueix }]),
     ...(xat.event_id ? [{ icon: 'calendar-dots' as const, text: t('xat.event'), fes: () => router.push(`/event/${xat.event_id}` as any) }] : []),
-    ...(xat.aniversari_de ? [{ icon: 'calendar-dots' as const, text: t('aniversari.sorpresa'), fes: () => router.push({ pathname: '/event/create', params: { titol: xat.titol, exclou: xat.aniversari_de } } as any) }] : []),
+    ...(xat.aniversari_de ? [{ icon: 'gift' as const, text: t('regal'), fes: () => router.push(`/xat/regal/${id}` as any) }] : []),
+    ...(xat.aniversari_de ? [{ icon: 'calendar-dots' as const, text: t('aniversari.sorpresa'), fes: () => router.push({ pathname: '/event/create', params: { titol: xat.titol, exclou: xat.aniversari_de, aniversari: xat.aniversari_de } } as any) }] : []),
     ...(xat.grup_id ? [{ icon: 'users-three' as const, text: t('xat.grup'), fes: () => router.dismissTo(`/grup/${xat.grup_id}` as any) }] : []),
   ]
 

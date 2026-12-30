@@ -103,6 +103,7 @@ export function LocationInput({ label, value, onChangeText, onSelect, placeholde
       {label && <Text style={styles.label}>{label}</Text>}
       <View style={[styles.inputRow, !!error && styles.inputRowError]}>
         <TextInput
+          accessibilityLabel={label}
           style={styles.input}
           value={value}
           onChangeText={handleChange}

@@ -15,7 +15,7 @@ import { Text } from '@/components/ui/Text'
 interface Persona { id: string; nom: string; avatar_url: string | null }
 
 /** A qui se li amaga l'event: no el veurà ni sabrà que existix. */
-export function QuiVe({ collaId, creador, exclosos, onChange }: { collaId: string; creador?: string | null; exclosos: string[]; onChange: (ids: string[]) => void }) {
+export function QuiVe({ collaId, creador, exclosos, onChange, que = 'event' }: { collaId: string; que?: 'event' | 'pas'; creador?: string | null; exclosos: string[]; onChange: (ids: string[]) => void }) {
   const { t } = useTranslation()
   const jo = useAuthStore(s => s.session?.user.id)
   const [gent, setGent] = useState<Persona[] | null>(null)
@@ -41,12 +41,12 @@ export function QuiVe({ collaId, creador, exclosos, onChange }: { collaId: strin
           : <Icon name="users-three" size={24} color={colors.primary[600]} />}
         <View style={{ flex: 1 }}>
           <Text style={styles.valor}>{fora.length ? t('quive.menys', { noms: fora.map(g => g.nom).join(', ') }) : t('quive.tots')}</Text>
-          <Text style={styles.sub}>{t(fora.length ? 'quive.menys.sub' : 'quive.tots.sub')}</Text>
+          <Text style={styles.sub}>{t(!fora.length ? 'quive.tots.sub' : que === 'pas' ? 'quive.menys.pas' : 'quive.menys.sub')}</Text>
         </View>
         <Icon name="caret-right" size={16} color={colors.gray[400]} />
       </Tap>
       <Full visible={obert} onClose={() => setObert(false)} title={t('quive.titol')} peu={<Button size="lg" label={exclosos.length ? t('quive.fet', { count: exclosos.length }) : t('quive.fetTots')} onPress={() => setObert(false)} />}>
-        <Text style={styles.explica}>{t('quive.explica')}</Text>
+        <Text style={styles.explica}>{t(que === 'pas' ? 'quive.explica.pas' : 'quive.explica')}</Text>
         {(gent?.length ?? 0) > 8 && <Input icon="magnifying-glass" value={cerca} onChangeText={setCerca} placeholder={t('common.search')} accessibilityLabel={t('common.search')} />}
         {!gent ? <ActivityIndicator color={colors.primary[600]} /> : gent.length === 0 ? <Text style={styles.explica}>{t('quive.ningu')}</Text> : (
           <View>

@@ -8,6 +8,7 @@ import * as Haptics from 'expo-haptics'
 import { isComissio } from '@lacolla/shared'
 import { avisaCanvi, useAlEntrar } from '@/lib/dades'
 import { useEnfocada } from '@/lib/useEnfocada'
+import { balanços, euros, pagaments, type Despesa, type Liquidacio } from '@/lib/deutes'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { diaLocal, hora, idiomaData, tempsRelatiu } from '@/lib/temps'
 import { useAuthStore } from '@/stores/auth'
@@ -41,30 +42,17 @@ interface Dades {
   rsvp: Record<string, string>
   balanc: number
   deuteDes: string | null
+  regals?: { xat: string; titol: string; import: number }[]
 }
 
-// Positiu: em deuen. Negatiu: dec.
-function balancTricount(despeses: any[], liquidacions: any[], jo: string) {
-  let balanc = 0
-  let deuteDes: string | null = null
-  for (const d of despeses) {
-    const parts: { user_id: string; pes: number }[] = d.parts ?? []
-    const total = parts.reduce((s, p) => s + p.pes, 0)
-    if (!total) continue
-    for (const p of parts) {
-      if (p.user_id === d.pagador_id) continue
-      const quota = (d.import * p.pes) / total
-      if (p.user_id === jo) {
-        balanc -= quota
-        if (!deuteDes || d.data < deuteDes) deuteDes = d.data
-      } else if (d.pagador_id === jo) balanc += quota
-    }
+// Positiu: em deuen. Negatiu: dec. El que dec d'un regal ix a banda.
+function resumDeutes(despeses: Despesa[], liquidacions: Liquidacio[], jo: string) {
+  const normals = despeses.filter(d => !d.xat_id)
+  return {
+    balanc: balanços(normals, liquidacions.filter(l => !l.despesa_id))[jo] ?? 0,
+    deuteDes: normals.filter(d => d.pagador_id !== jo && d.parts.some(p => p.user_id === jo)).map(d => d.data).sort()[0] ?? null,
+    regals: pagaments(despeses, liquidacions).filter(p => p.regal && p.from === jo).map(p => ({ xat: p.regal!.xat_id!, titol: p.regal!.titol!, import: p.amount })),
   }
-  for (const l of liquidacions) {
-    if (l.pagador_id === jo) balanc += l.import
-    if (l.receptor_id === jo) balanc -= l.import
-  }
-  return { balanc, deuteDes }
 }
 
 async function carregaInici(collaId: string, comissio: boolean): Promise<Dades | null> {
@@ -89,8 +77,8 @@ async function carregaInici(collaId: string, comissio: boolean): Promise<Dades |
       .gte('data_inici', diaLocal(dilluns)).lte('data_inici', diaLocal(diumenge)).limit(1),
     supabase.from('quotes').select('id', { count: 'exact', head: true }).eq('colla_id', collaId).eq('user_id', user.id).eq('estat', 'pendent'),
     comissio ? supabase.from('colla_membres').select('id', { count: 'exact', head: true }).eq('colla_id', collaId).eq('estat', 'pendent') : null,
-    supabase.from('despeses_compartides').select('import, pagador_id, data, parts:despesa_parts(user_id, pes)').eq('colla_id', collaId),
-    supabase.from('liquidacions_tricount').select('pagador_id, receptor_id, import').eq('colla_id', collaId),
+    supabase.from('despeses_compartides').select('id, titol, xat_id, import, pagador_id, data, parts:despesa_parts(user_id, pes)').eq('colla_id', collaId),
+    supabase.from('liquidacions_tricount').select('pagador_id, receptor_id, import, despesa_id').eq('colla_id', collaId),
   ])
   if (events.error) return null
 
@@ -103,7 +91,7 @@ async function carregaInici(collaId: string, comissio: boolean): Promise<Dades |
     torn: (torn.data ?? []).length > 0,
     quotes: quotes.count ?? 0,
     pendents: pendents?.count ?? 0,
-    ...balancTricount(despeses.data ?? [], liquidacions.data ?? [], user.id),
+    ...resumDeutes((despeses.data ?? []) as Despesa[], liquidacions.data ?? [], user.id),
   }
 }
 
@@ -172,6 +160,7 @@ export default function IniciScreen() {
     ...(dades.votacions ? [{ icon: 'list-checks' as const, text: t('inici.votacions', { count: dades.votacions }), ruta: 'votacions' }] : []),
     ...(dades.pendents ? [{ icon: 'user-plus' as const, text: t('inici.solicituds', { count: dades.pendents }), ruta: 'membres' }] : []),
     ...(dades.balanc < -5 || deuteVell ? [{ icon: 'receipt' as const, text: t('inici.deute', { import: (-dades.balanc).toFixed(2).replace('.', ',') }), ruta: 'tricount' }] : []),
+    ...(dades.regals ?? []).map(r => ({ icon: 'gift' as const, text: t('inici.regal', { que: r.titol, import: euros(r.import) }), ruta: `/xat/regal/${r.xat}` })),
   ]
   const meus = grups.filter(g => g.soc_membre)
   const [primer, ...altres] = dades?.events ?? []
@@ -212,7 +201,7 @@ export default function IniciScreen() {
             {pendents.length > 0 && (
               <View style={styles.pendents}>
                 {pendents.map((p, i) => (
-                  <Tap key={p.ruta} style={[styles.pendent, i > 0 && styles.junta]} onPress={() => router.push(`/colla/${collaId}/${p.ruta}` as any)}>
+                  <Tap key={p.ruta} style={[styles.pendent, i > 0 && styles.junta]} onPress={() => router.push((p.ruta[0] === '/' ? p.ruta : `/colla/${collaId}/${p.ruta}`) as any)}>
                     <Icon name={p.icon} size={22} color={colors.gold[700]} />
                     <Text style={styles.pendentText}>{p.text}</Text>
                     <Icon name="caret-right" size={16} color={colors.gold[700]} />

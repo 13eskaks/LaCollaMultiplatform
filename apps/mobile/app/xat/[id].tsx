@@ -17,6 +17,7 @@ import { useDataCache } from '@/stores/dataCache'
 import { useXats, type Missatge, type Xat } from '@/stores/xats'
 import { colors, radius, spacing, typography } from '@/theme'
 import { AreaText } from '@/components/ui/AreaText'
+import { FranjaRegal } from '@/components/FranjaRegal'
 import { VisorFotos } from '@/components/ui/VisorFotos'
 import { Avatar, colorDe } from '@/components/ui/Avatar'
 import { Button, IconButton } from '@/components/ui/Button'
@@ -260,7 +261,7 @@ export default function XatScreen() {
 
   return (
     <View style={[styles.pantalla, { paddingTop: insets.top }]}>
-      <ScreenHeader title={titol} subtitle={context} onTitlePress={xat ? obriInfo : undefined}
+      <ScreenHeader title={titol} subtitle={xat?.aniversari_de ? t('aniversari.secret') : context} onTitlePress={xat ? obriInfo : undefined}
         right={<IconButton icon="info" size={26} label={t('xat.info')} onPress={obriInfo} style={{ marginRight: -8 }} />} />
       {xat?.event_id && (
         <Tap style={styles.event} onPress={() => router.push(`/event/${xat.event_id}` as any)}>
@@ -270,12 +271,7 @@ export default function XatScreen() {
         </Tap>
       )}
 
-      {xat?.aniversari_de && (
-        <View style={styles.event}>
-          <Icon name="eye-slash" size={19} color={colors.gold[700]} />
-          <Text style={styles.eventText} numberOfLines={2}>{t('aniversari.secret')}</Text>
-        </View>
-      )}
+      {xat?.aniversari_de && <FranjaRegal xatId={id} />}
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         {files.length === 0 ? (

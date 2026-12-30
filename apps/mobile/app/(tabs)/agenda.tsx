@@ -395,6 +395,7 @@ export default function AgendaScreen() {
 
     if (item.type === 'aniversari') {
       const x = item.data, meu = x.user_id === jo
+      const festa = events.find(e => (e as any).aniversari_de === x.user_id && Math.abs(+new Date(e.data_inici) - +new Date(x.dia + 'T12:00:00')) < 45 * 86400000)
       return (
         <View key={`${keyPrefix}${x.id}`} style={styles.aniv}>
           <View style={styles.anivDalt}>
@@ -407,7 +408,7 @@ export default function AgendaScreen() {
           </View>
           <View style={styles.anivBotons}>
             {!meu && <Button size="sm" icon="eye-slash" style={{ flexGrow: 1 }} label={t('aniversari.xat', { nom: x.nom })} loading={obrint} onPress={() => obriXat(x.user_id)} />}
-            <Button size="sm" variant="secondary" icon="calendar-dots" style={{ flexGrow: 1 }} label={t('aniversari.event')} onPress={() => router.push({ pathname: '/event/create', params: { titol: t('aniversari.de', { nom: x.nom }), dia: x.dia } } as any)} />
+            <Button size="sm" variant="secondary" icon="calendar-dots" style={{ flexGrow: 1 }} label={t(festa ? 'aniversari.festa' : 'aniversari.event')} onPress={() => router.push((festa ? `/event/${festa.id}` : { pathname: '/event/create', params: { titol: t('aniversari.de', { nom: x.nom }), dia: x.dia, aniversari: x.user_id } }) as any)} />
           </View>
           {!meu && <Text style={styles.anivPeu}>{t('aniversari.xat.sub', { nom: x.nom })}</Text>}
         </View>

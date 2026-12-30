@@ -35,7 +35,7 @@ import { ScreenHeader } from '@/components/ui/ScreenHeader'
 export default function CreateEventScreen() {
   const router = useRouter()
   const torna = useTorna()
-  const { eventId, grupId: grupInicial, titol: titolInicial, dia, exclou } = useLocalSearchParams<{ eventId?: string; grupId?: string; titol?: string; dia?: string; exclou?: string }>()
+  const { eventId, grupId: grupInicial, titol: titolInicial, dia, exclou, aniversari } = useLocalSearchParams<{ eventId?: string; grupId?: string; titol?: string; dia?: string; exclou?: string; aniversari?: string }>()
   const isEdit = !!eventId
   const { collaActiva } = useCollaStore()
 
@@ -165,6 +165,7 @@ export default function CreateEventScreen() {
           imatge_url,
           descripcio_blocks: saved.length ? saved : null,
           colla_id: collaActiva.id,
+          ...(aniversari ? { aniversari_de: aniversari } : {}),
           notificar_membres: notificar,
         }
         const { error } = await supabase.from('events').insert(nou)

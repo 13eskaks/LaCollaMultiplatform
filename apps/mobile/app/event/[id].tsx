@@ -26,6 +26,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar'
 import { IconButton } from '@/components/ui/Button'
 import { Enrajolat } from '@/components/ui/Rajola'
+import { Pla } from '@/components/event/Pla'
+import { Emoji } from '@/components/ui/Emoji'
 import { Vel } from '@/components/colla/CapPagina'
 import { resum, type Xat } from '@/stores/xats'
 
@@ -137,6 +139,12 @@ export default function EventScreen() {
     ])
   }
 
+  async function obriRegal() {
+    const { data, error } = await supabase.rpc('obri_xat_aniversari', { p_colla: event.colla_id, p_user: event.aniversari_de })
+    if (error) Alert.alert(t('common.error'), error.message)
+    else router.push(`/xat/regal/${data}` as any)
+  }
+
   function openMaps() {
     if (!event?.lloc) return
     const q = event.lloc_lat != null ? `${event.lloc_lat},${event.lloc_lng}` : event.lloc
@@ -244,6 +252,19 @@ export default function EventScreen() {
             </Tap>
           )}
 
+          {event.aniversari_de && event.aniversari_de !== userId && collaActiva?.id === event.colla_id && (
+            <Tap style={styles.regal} onPress={obriRegal}>
+              <Emoji e="🎁" size={38} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.infoText}>{t('regal.event')}</Text>
+                <Text style={styles.infoSub}>{t('regal.event.sub')}</Text>
+              </View>
+              <Icon name="caret-right" size={18} color={colors.gold[700]} />
+            </Tap>
+          )}
+
+          <Pla event={event} edita={canManage} jo={userId} />
+
           {/* Descripció */}
           {(event.descripcio_blocks || event.descripcio) && (
             <View style={styles.section}>
@@ -340,6 +361,8 @@ const styles = StyleSheet.create({
   xat:              { flexDirection: 'row', alignItems: 'center', gap: spacing[3], backgroundColor: colors.primary[600], borderRadius: radius.md, padding: spacing[4] },
   xatTitol:         { ...typography.h3, color: colors.white },
   xatSub:           { ...typography.bodySm, color: colors.primary[100] },
+
+  regal:            { flexDirection: 'row', alignItems: 'center', gap: spacing[3], backgroundColor: colors.gold[50], borderRadius: radius.md, borderWidth: 1, borderColor: colors.gold[300], padding: spacing[4] },
 
   section:          { gap: spacing[3] },
   sectionTitle:     { ...typography.h2, color: colors.gray[900] },

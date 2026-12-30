@@ -21,7 +21,7 @@ const PESTANYES: { name: string; icon: IconName; titol: string }[] = [
   { name: 'perfil', icon: 'user',          titol: 'tabs.perfil' },
 ]
 
-const TAULES = ['events', 'event_rsvp', 'anuncis', 'votacions', 'colla_membres', 'grups', 'grup_membres', 'xats', 'forum_fils', 'quotes', 'despeses_compartides']
+const TAULES = ['events', 'event_rsvp', 'anuncis', 'votacions', 'colla_membres', 'grups', 'grup_membres', 'xats', 'forum_fils', 'quotes', 'despeses_compartides', 'liquidacions_tricount', 'regals', 'event_passos']
 
 /** Una única subscripció per a tota l'app: manté la llista de xats i els avisos al dia. */
 function useXatsAlDia(collaId: string | undefined, userId: string | undefined) {

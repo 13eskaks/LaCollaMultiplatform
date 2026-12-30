@@ -5,7 +5,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState, useMemo } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
-import { useCollaStore } from '@/stores/colla'
 import { colors, typography, spacing, radius, surfaces } from '@/theme'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { Avatar } from '@/components/ui/Avatar'
@@ -14,6 +13,8 @@ import { Button } from '@/components/ui/Button'
 import { Text } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
 import { Icon, type IconName } from '@/components/ui/Icon'
+import { useTranslation } from 'react-i18next'
+import { balanços, marcaPagat, pagaments, type Liquidacio, type Pagament } from '@/lib/deutes'
 import { Fab } from '@/components/ui/Fab'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -34,20 +35,10 @@ type Despesa = {
   nota: string | null
   pagador_id: string
   created_by: string | null
+  xat_id: string | null
   pagador: { nom: string; cognoms: string | null; avatar_url: string | null }
   parts: { user_id: string; pes: number }[]
 }
-
-type Liquidacio = {
-  id: string
-  pagador_id: string
-  receptor_id: string
-  import: number
-  data: string
-  nota: string | null
-}
-
-type Settlement = { from: string; to: string; amount: number }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -58,6 +49,7 @@ const CATEGORIES: Record<string, IconName> = {
   activitat:    'mask-happy',
   allotjament:  'house',
   altres:       'package',
+  regal:        'gift',
 }
 
 function nomCurt(m: { nom: string; cognoms: string | null }) {
@@ -68,68 +60,9 @@ function fmt(n: number) {
   return n.toFixed(2).replace('.', ',') + ' €'
 }
 
-// Minimum-transaction debt settlement algorithm
-function calcSettlements(
-  despeses: Despesa[],
-  liquidacions: Liquidacio[],
-): Record<string, number> {
-  const bal: Record<string, number> = {}
-
-  for (const d of despeses) {
-    const totalPes = d.parts.reduce((s, p) => s + p.pes, 0)
-    if (totalPes === 0) continue
-    for (const part of d.parts) {
-      if (part.user_id === d.pagador_id) continue
-      const share = (d.import * part.pes) / totalPes
-      bal[d.pagador_id] = (bal[d.pagador_id] ?? 0) + share
-      bal[part.user_id] = (bal[part.user_id] ?? 0) - share
-    }
-  }
-
-  // Subtract settled amounts
-  for (const l of liquidacions) {
-    bal[l.pagador_id]  = (bal[l.pagador_id]  ?? 0) + l.import
-    bal[l.receptor_id] = (bal[l.receptor_id] ?? 0) - l.import
-  }
-
-  return bal
-}
-
-function minSettlements(balances: Record<string, number>): Settlement[] {
-  const creditors: { id: string; amt: number }[] = []
-  const debtors:   { id: string; amt: number }[] = []
-
-  for (const [id, amt] of Object.entries(balances)) {
-    if (amt > 0.005)  creditors.push({ id, amt })
-    else if (amt < -0.005) debtors.push({ id, amt: -amt })
-  }
-
-  creditors.sort((a, b) => b.amt - a.amt)
-  debtors.sort((a, b) => b.amt - a.amt)
-
-  const settlements: Settlement[] = []
-  let i = 0, j = 0
-
-  while (i < creditors.length && j < debtors.length) {
-    const credit = creditors[i]
-    const debt   = debtors[j]
-    const amount = Math.min(credit.amt, debt.amt)
-
-    if (amount > 0.005) {
-      settlements.push({ from: debt.id, to: credit.id, amount })
-    }
-
-    credit.amt -= amount
-    debt.amt   -= amount
-
-    if (credit.amt < 0.005) i++
-    if (debt.amt   < 0.005) j++
-  }
-
-  return settlements
-}
-
 // ── Component ─────────────────────────────────────────────────────────────────
+
+const clauDe = (p: Pagament) => `${p.from}-${p.to}-${p.regal?.id ?? ''}`
 
 const TABS = ['Despeses', 'Balanç'] as const
 type Tab = typeof TABS[number]
@@ -137,7 +70,7 @@ type Tab = typeof TABS[number]
 export default function TricountScreen() {
   const { id: collaId } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
-  const { isComissioActiva } = useCollaStore()
+  const { t } = useTranslation()
 
   const [tab, setTab] = useState<Tab>('Despeses')
   const [membres, setMembres] = useState<Membre[]>([])
@@ -146,7 +79,7 @@ export default function TricountScreen() {
   const [loading, setLoading] = useState(true)
   const [myId, setMyId] = useState<string | null>(null)
   const [settlingId, setSettlingId] = useState<string | null>(null)  // settlement being confirmed
-  const [confirmModal, setConfirmModal] = useState<Settlement | null>(null)
+  const [confirmModal, setConfirmModal] = useState<Pagament | null>(null)
 
   useAlEntrar(() => { loadAll() }, [collaId])
 
@@ -160,7 +93,7 @@ export default function TricountScreen() {
         .eq('colla_id', collaId)
         .eq('estat', 'actiu'),
       supabase.from('despeses_compartides')
-        .select('id, titol, import, categoria, data, nota, pagador_id, created_by, pagador:profiles!pagador_id(nom, cognoms, avatar_url), parts:despesa_parts(user_id, pes)')
+        .select('id, titol, import, categoria, data, nota, pagador_id, created_by, xat_id, pagador:profiles!pagador_id(nom, cognoms, avatar_url), parts:despesa_parts(user_id, pes)')
         .eq('colla_id', collaId)
         .order('data', { ascending: false }),
       supabase.from('liquidacions_tricount')
@@ -189,11 +122,11 @@ export default function TricountScreen() {
   }, [membres])
 
   const balances = useMemo(
-    () => calcSettlements(despeses, liquidacions),
+    () => balanços(despeses, liquidacions),
     [despeses, liquidacions],
   )
 
-  const settlements = useMemo(() => minSettlements(balances), [balances])
+  const settlements = useMemo(() => pagaments(despeses, liquidacions), [despeses, liquidacions])
 
   const totalDespeses = useMemo(
     () => despeses.reduce((s, d) => s + d.import, 0),
@@ -218,19 +151,14 @@ export default function TricountScreen() {
     )
   }
 
-  async function handleSettle(s: Settlement) {
+  async function handleSettle(s: Pagament) {
     setConfirmModal(s)
   }
 
   async function confirmSettle() {
     if (!confirmModal || !myId) return
-    setSettlingId(`${confirmModal.from}-${confirmModal.to}`)
-    const { error } = await supabase.from('liquidacions_tricount').insert({
-      colla_id: collaId,
-      pagador_id: confirmModal.from,
-      receptor_id: confirmModal.to,
-      import: Math.round(confirmModal.amount * 100) / 100,
-    })
+    setSettlingId(clauDe(confirmModal))
+    const { error } = await marcaPagat(collaId, confirmModal)
     setSettlingId(null)
     setConfirmModal(null)
     if (error) Alert.alert('Error', error.message)
@@ -242,10 +170,10 @@ export default function TricountScreen() {
   function renderDespesa(d: Despesa) {
     const icon = CATEGORIES[d.categoria] ?? 'coins'
     const nParts = d.parts.length
-    const canModify = d.created_by === myId
+    const canModify = d.created_by === myId && !d.xat_id
 
     return (
-      <View key={d.id} style={styles.card}>
+      <Tap key={d.id} style={styles.card} disabled={!d.xat_id} onPress={() => router.push(`/xat/regal/${d.xat_id}` as any)}>
         <View style={styles.cardLeft}>
           <Icon name={icon} size={26} color={colors.primary[600]} />
         </View>
@@ -255,6 +183,7 @@ export default function TricountScreen() {
             {nomCurt(d.pagador)} · {new Date(d.data + 'T00:00:00').toLocaleDateString('ca-ES', { day: 'numeric', month: 'short' })}
             {nParts > 1 ? ` · ${nParts} persones` : ''}
           </Text>
+          {d.xat_id ? <Text style={styles.cardNota}>{t('regal.tricount')}</Text> : null}
           {d.nota ? <Text style={styles.cardNota} numberOfLines={1}>{d.nota}</Text> : null}
         </View>
         <View style={styles.cardRight}>
@@ -279,7 +208,8 @@ export default function TricountScreen() {
             <Icon name="trash" size={15} color={colors.gray[300]} />
           </Tap>
         )}
-      </View>
+        {d.xat_id && <Icon name="caret-right" size={16} color={colors.gray[400]} />}
+      </Tap>
     )
   }
 
@@ -342,8 +272,8 @@ export default function TricountScreen() {
               const from = memberMap[s.from]
               const to   = memberMap[s.to]
               if (!from || !to) return null
-              const key = `${s.from}-${s.to}`
-              const isMyPayment = s.from === myId
+              const key = clauDe(s)
+              const isMyPayment = s.from === myId || s.to === myId
 
               return (
                 <View key={i} style={styles.settlementCard}>
@@ -359,10 +289,11 @@ export default function TricountScreen() {
                     <Text style={{ fontWeight: '700' }}>{nomCurt(from)}</Text>
                     {' ha de pagar '}
                     <Text style={{ fontWeight: '700' }}>{nomCurt(to)}</Text>
+                    {s.regal ? `\n🤫 ${s.regal.titol}` : ''}
                   </Text>
                   {isMyPayment && (
                     <Button
-                      label={settlingId === key ? '' : 'Marcar com a pagat'}
+                      label={settlingId === key ? '' : s.from === myId ? 'Marcar com a pagat' : "Ja m'ho ha pagat"}
                       loading={settlingId === key}
                       size="sm"
                       onPress={() => handleSettle(s)}
@@ -463,13 +394,13 @@ export default function TricountScreen() {
             {confirmModal && (
               <>
                 <Text style={styles.modalBody}>
-                  Confirmes que has pagat{' '}
+                  {confirmModal.from === myId ? 'Confirmes que has pagat' : 'Confirmes que has rebut'}{' '}
                   <Text style={{ fontWeight: '700', color: colors.primary[600] }}>
                     {fmt(confirmModal.amount)}
                   </Text>
-                  {' '}a{' '}
+                  {confirmModal.from === myId ? ' a ' : ' de '}
                   <Text style={{ fontWeight: '700' }}>
-                    {memberMap[confirmModal.to] ? nomCurt(memberMap[confirmModal.to]) : '—'}
+                    {memberMap[confirmModal.from === myId ? confirmModal.to : confirmModal.from] ? nomCurt(memberMap[confirmModal.from === myId ? confirmModal.to : confirmModal.from]) : '—'}
                   </Text>
                   ?
                 </Text>
