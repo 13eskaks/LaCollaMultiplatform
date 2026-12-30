@@ -16,6 +16,7 @@ import { useCollaStore } from '@/stores/colla'
 import { useDataCache } from '@/stores/dataCache'
 import { useXats, type Grup } from '@/stores/xats'
 import { colors, radius, spacing, surfaces, typography } from '@/theme'
+import { SelectorColla } from '@/components/SelectorColla'
 import { PrimersPassos } from '@/components/PrimersPassos'
 import { Avatar } from '@/components/ui/Avatar'
 import { Comptador } from '@/components/ui/Badge'
@@ -103,10 +104,11 @@ export default function IniciScreen() {
   const insets = useSafeAreaInsets()
   const enfocada = useEnfocada()
   const profile = useAuthStore(s => s.profile)
-  const { colles, collaActiva, setCollaActiva, isComissioActiva } = useCollaStore()
+  const { colles, collaActiva, isComissioActiva } = useCollaStore()
   const grups = useXats(s => s.grups)
   const [refrescant, setRefrescant] = useState(false)
   const [apuntant, setApuntant] = useState(false)
+  const [triant, setTriant] = useState(false)
   const collaId = collaActiva?.id
   const clau = `inici_${collaId}`
   const dades = useDataCache(s => s._d[clau]?.v) as Dades | undefined
@@ -178,20 +180,11 @@ export default function IniciScreen() {
               <Avatar name={profile?.nom} uri={profile?.avatar_url} size="md" />
             </Tap>
           </View>
-          <Text style={styles.nomColla} numberOfLines={2} adjustsFontSizeToFit accessibilityRole="header">{collaActiva?.nom ?? 'LaColla'}</Text>
+          <Tap style={styles.tria} onPress={() => setTriant(true)} accessibilityRole="button" accessibilityLabel={t('selector.obri', { nom: collaActiva?.nom ?? 'LaColla' })}>
+            <Text style={styles.nomColla} numberOfLines={2} adjustsFontSizeToFit>{collaActiva?.nom ?? 'LaColla'}</Text>
+            <View style={styles.triaFletxa}><Icon name="caret-down" size={20} color={colors.white} /></View>
+          </Tap>
           <Text style={styles.data}>{new Date().toLocaleDateString(idiomaData(), { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
-          {colles.length > 1 && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.colles} contentContainerStyle={{ gap: spacing[2], paddingHorizontal: spacing.screenH }}>
-              {colles.map(c => {
-                const activa = c.id === collaId
-                return (
-                  <Tap key={c.id} style={[styles.colla, activa && styles.collaActiva]} onPress={() => setCollaActiva(c.id)} accessibilityState={{ selected: activa }}>
-                    <Text style={[styles.collaText, activa && { color: colors.primary[700] }]}>{c.nom}</Text>
-                  </Tap>
-                )
-              })}
-            </ScrollView>
-          )}
         </View>
         <Sanefa llavor={collaActiva?.nom ?? 'LaColla'} mida={30} />
 
@@ -288,6 +281,7 @@ export default function IniciScreen() {
           </View>
         )}
       </ScrollView>
+      <SelectorColla visible={triant} onClose={() => setTriant(false)} />
     </View>
   )
 }
@@ -309,12 +303,10 @@ const styles = StyleSheet.create({
   cap:         { backgroundColor: colors.primary[600], paddingBottom: spacing[5] },
   capFila:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.screenH, marginBottom: spacing[4] },
   salut:       { ...typography.bodyLg, color: colors.primary[100], flex: 1 },
-  nomColla:    { ...typography.mega, color: colors.white, paddingHorizontal: spacing.screenH },
+  tria:        { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: spacing.screenH },
+  triaFletxa:  { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.primary[500], alignItems: 'center', justifyContent: 'center' },
+  nomColla:    { ...typography.mega, color: colors.white, flexShrink: 1 },
   data:        { ...typography.body, color: colors.gold[300], paddingHorizontal: spacing.screenH, marginTop: 4 },
-  colles:      { marginTop: spacing[4], flexGrow: 0 },
-  colla:       { borderWidth: 1, borderColor: colors.primary[300], borderRadius: radius.xs, paddingHorizontal: 14, minHeight: 38, justifyContent: 'center' },
-  collaActiva: { backgroundColor: colors.white, borderColor: colors.white },
-  collaText:   { ...typography.label, color: colors.white },
   cos:         { padding: spacing.screenH, gap: spacing[8], paddingBottom: spacing[10] },
   junta:       { borderTopWidth: 1, borderTopColor: colors.gray[200] },
   pendents:    { backgroundColor: colors.gold[50], borderRadius: radius.md, borderWidth: 1, borderColor: colors.gold[300] },

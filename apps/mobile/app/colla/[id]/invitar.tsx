@@ -3,6 +3,7 @@ import { useLocalSearchParams } from 'expo-router'
 import { useState, useEffect } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Clipboard from 'expo-clipboard'
+import { enllacColla } from '@/lib/enllac'
 import { supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
 import { colors, typography, spacing, radius, surfaces } from '@/theme'
@@ -32,9 +33,7 @@ export default function InvitarScreen() {
     setLoading(false)
   }
 
-  const inviteUrl = slug
-    ? `https://lacolla.app/colla/${slug}`
-    : `https://lacolla.app/join/${collaId}`
+  const inviteUrl = enllacColla(slug ?? collaId)
 
   async function handleCopy() {
     await Clipboard.setStringAsync(inviteUrl)

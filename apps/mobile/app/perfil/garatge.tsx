@@ -1,186 +1,111 @@
 import { useState } from 'react'
-import { View, ScrollView, StyleSheet, Alert, ActivityIndicator } from 'react-native'
-import { useAlEntrar } from '@/lib/dades'
-import { Modal } from '@/components/ui/Modal'
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { useTranslation } from 'react-i18next'
+import { confirma } from '@/lib/confirma'
+import { useAlEntrar } from '@/lib/dades'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/auth'
-import { colors, typography, spacing, radius, surfaces } from '@/theme'
+import { colors, radius, spacing, surfaces, typography } from '@/theme'
 import { Button } from '@/components/ui/Button'
-import { Text, TextInput } from '@/components/ui/Text'
-import { Tap } from '@/components/ui/Tap'
-import { Icon } from '@/components/ui/Icon'
-import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { COLORS_COTXE, Cotxe, TriaColorCotxe } from '@/components/ui/Cotxe'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { Full } from '@/components/ui/Full'
+import { Icon } from '@/components/ui/Icon'
+import { Input } from '@/components/ui/Input'
+import { ScreenHeader } from '@/components/ui/ScreenHeader'
+import { Tap } from '@/components/ui/Tap'
+import { Text } from '@/components/ui/Text'
 
-
-type GarageEntry = {
-  id: string
-  model: string | null
-  color: string
-  places_totals: number
-}
+interface CotxeDesat { id: string; model: string | null; color: string; places_totals: number }
+interface Formulari { id?: string; model: string; color: string; places: number }
 
 export default function GaratgeScreen() {
-  const { profile } = useAuthStore()
-  const [cars, setCars] = useState<GarageEntry[]>([])
-  const [loading, setLoading] = useState(true)
+  const { t } = useTranslation()
+  const jo = useAuthStore(s => s.session?.user.id)
+  const [cotxes, setCotxes] = useState<CotxeDesat[] | null>(null)
+  const [obert, setObert] = useState<Formulari | null>(null)
+  const [guardant, setGuardant] = useState(false)
 
-  const [showModal, setShowModal] = useState(false)
-  const [model, setModel] = useState('')
-  const [color, setColor] = useState(COLORS_COTXE[0])
-  const [places, setPlaces] = useState(3)
-  const [saving, setSaving] = useState(false)
-
-  useAlEntrar(() => { load() }, [])
-
-  async function load() {
-    if (!profile?.id) return
-    const { data } = await supabase
-      .from('user_garatge')
-      .select('id, model, color, places_totals')
-      .eq('user_id', profile.id)
-      .order('created_at', { ascending: false })
-    setCars(data ?? [])
-    setLoading(false)
+  async function carrega() {
+    if (!jo) return
+    const { data } = await supabase.from('user_garatge').select('id, model, color, places_totals').eq('user_id', jo).order('created_at', { ascending: false })
+    if (data) setCotxes(data)
   }
+  useAlEntrar(carrega, [jo])
 
-  function openAdd() {
-    setModel('')
-    setColor(COLORS_COTXE[0])
-    setPlaces(3)
-    setShowModal(true)
+  const nou = () => setObert({ model: '', color: COLORS_COTXE[0], places: 3 })
+  const canvia = (p: Partial<Formulari>) => setObert(o => o && { ...o, ...p })
+
+  async function guarda() {
+    if (!obert || !jo) return
+    setGuardant(true)
+    const fila = { model: obert.model.trim() || null, color: obert.color, places_totals: obert.places }
+    const { error } = obert.id
+      ? await supabase.from('user_garatge').update(fila).eq('id', obert.id)
+      : await supabase.from('user_garatge').insert({ ...fila, user_id: jo })
+    setGuardant(false)
+    if (error) { Alert.alert(t('common.error'), error.message); return }
+    setObert(null); carrega()
   }
-
-  async function handleSave() {
-    if (!profile?.id) return
-    setSaving(true)
-    try {
-      const { error } = await supabase.from('user_garatge').insert({
-        user_id: profile.id,
-        model: model.trim() || null,
-        color,
-        places_totals: places,
-      })
-      if (error) throw error
-      setShowModal(false)
-      await load()
-    } catch (e: any) {
-      Alert.alert('Error', e.message)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  async function handleDelete(id: string) {
-    Alert.alert('Eliminar cotxe', 'Vols eliminar aquest cotxe del garatge?', [
-      { text: 'Cancel·lar', style: 'cancel' },
-      { text: 'Eliminar', style: 'destructive', onPress: async () => {
-        await supabase.from('user_garatge').delete().eq('id', id)
-        load()
-      }},
-    ])
+  async function esborra() {
+    if (!(await confirma(t('garatge.esborra'), obert!.model || t('garatge.senseNom'), t('common.delete'), t('common.cancel')))) return
+    const { error } = await supabase.from('user_garatge').delete().eq('id', obert!.id!)
+    if (error) { Alert.alert(t('common.error'), error.message); return }
+    setObert(null); carrega()
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScreenHeader title="El meu garatge" rightAction={{ icon: 'plus', label: 'Afegir', onPress: openAdd }} />
-
-      <ScrollView contentContainerStyle={styles.list}>
-        {loading ? (
-          <ActivityIndicator color={colors.primary[600]} style={{ marginTop: spacing[8] }} />
-        ) : cars.length === 0 ? (
-          <EmptyState icon="car-profile" title="Cap cotxe desat" subtitle="Desa els teus cotxes per a afegir-los de pressa als events" actionLabel="Afegir cotxe" onAction={openAdd} />
-        ) : (
-          cars.map(car => (
-            <View key={car.id} style={styles.card}>
-              <Cotxe color={car.color} places={car.places_totals} width={112} />
-              <View style={styles.cardInfo}>
-                <Text style={styles.carModel}>{car.model || 'Cotxe sense nom'}</Text>
-                <Text style={styles.carMeta}>{car.places_totals} places</Text>
+    <SafeAreaView style={styles.pantalla} edges={['top']}>
+      <ScreenHeader title={t('garatge')} rightAction={{ icon: 'plus', label: t('garatge.afig'), onPress: nou }} />
+      <ScrollView contentContainerStyle={styles.llista}>
+        {!cotxes ? <ActivityIndicator color={colors.primary[600]} style={{ marginTop: spacing[8] }} />
+          : cotxes.length === 0 ? <EmptyState icon="car-profile" title={t('garatge.buit')} subtitle={t('garatge.buit.sub')} actionLabel={t('garatge.afig')} onAction={nou} />
+          : cotxes.map(c => (
+            <Tap key={c.id} style={styles.cotxe} accessibilityLabel={t('garatge.editaEste', { nom: c.model || t('garatge.senseNom') })}
+              onPress={() => setObert({ id: c.id, model: c.model ?? '', color: c.color, places: c.places_totals })}>
+              <Cotxe color={c.color} places={c.places_totals} width={112} />
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={styles.model}>{c.model || t('garatge.senseNom')}</Text>
+                <Text style={styles.sub}>{t('garatge.places', { count: c.places_totals })}</Text>
               </View>
-              <Tap onPress={() => handleDelete(car.id)} style={styles.deleteBtn}>
-                <Icon name="trash" size={18} color={colors.danger[400]} />
-              </Tap>
-            </View>
-          ))
-        )}
+              <Icon name="pencil-simple" size={20} color={colors.primary[600]} />
+            </Tap>
+          ))}
       </ScrollView>
 
-      <Modal visible={showModal} transparent animationType="slide" onRequestClose={() => setShowModal(false)}>
-        <View style={styles.overlay}>
-          <View style={styles.modal}>
-            <Text style={styles.modalTitle}>Nou cotxe</Text>
-
-            <View style={styles.field}>
-              <Text style={styles.fieldLabel}>Model (opcional)</Text>
-              <TextInput
-                style={styles.input}
-                value={model}
-                onChangeText={setModel}
-                placeholder="Ex: Seat Ibiza, Volkswagen Golf..."
-                placeholderTextColor={colors.gray[400]}
-              />
-            </View>
-
-            <View>
-              <Text style={styles.fieldLabel}>Places per a passatgers</Text>
-              <View style={styles.row}>
+      <Full visible={!!obert} onClose={() => setObert(null)} title={t(obert?.id ? 'garatge.edita' : 'garatge.nou')} peu={<Button size="lg" label={t('common.save')} loading={guardant} onPress={guarda} />}>
+        {obert && (
+          <>
+            <TriaColorCotxe color={obert.color} places={obert.places} onChange={color => canvia({ color })} />
+            <Input label={t('garatge.model')} value={obert.model} onChangeText={model => canvia({ model })} maxLength={60} placeholder="Seat Ibiza, Volkswagen Golf…" />
+            <View style={{ gap: spacing[2] }}>
+              <Text style={styles.etiqueta}>{t('garatge.passatgers')}</Text>
+              <View style={styles.fila}>
                 {[1, 2, 3, 4, 5, 6].map(n => (
-                  <Tap key={n} style={[styles.placeBtn, places === n && styles.placeBtnOn]} onPress={() => setPlaces(n)}>
-                    <Text style={[styles.placeBtnTxt, places === n && styles.placeBtnTxtOn]}>{n}</Text>
+                  <Tap key={n} style={[styles.num, obert.places === n && styles.numTriat]} onPress={() => canvia({ places: n })} accessibilityRole="radio" accessibilityState={{ checked: obert.places === n }} accessibilityLabel={String(n)}>
+                    <Text style={[styles.numText, obert.places === n && { color: colors.white }]}>{n}</Text>
                   </Tap>
                 ))}
               </View>
             </View>
-
-            <View>
-              <Text style={styles.fieldLabel}>Color</Text>
-              <TriaColorCotxe color={color} places={places} onChange={setColor} />
-            </View>
-
-            <View style={styles.btns}>
-              <Button label="Cancel·lar" variant="secondary" size="md" onPress={() => setShowModal(false)} style={{ flex: 1 }} />
-              <Button label="Desar" size="md" loading={saving} onPress={handleSave} style={{ flex: 1 }} />
-            </View>
-          </View>
-        </View>
-      </Modal>
+            {obert.id && <Button variant="ghost" icon="trash" label={t('garatge.esborra.boto')} onPress={esborra} />}
+          </>
+        )}
+      </Full>
     </SafeAreaView>
   )
 }
 
 const styles = StyleSheet.create({
-  safe:         { flex: 1, backgroundColor: colors.gray[50] },
-  topBar:       { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.screenH, paddingVertical: spacing[3], borderBottomWidth: 1, borderBottomColor: colors.gray[100] },
-  backBtn:      { marginRight: spacing[2] },
-  topTitle:     { ...typography.h3, color: colors.gray[900], flex: 1 },
-  addBtn:       { backgroundColor: colors.primary[600], borderRadius: radius.xs, paddingHorizontal: spacing[3], paddingVertical: 6 },
-  addBtnText:   { ...typography.caption, color: colors.white, fontWeight: '700' },
-
-  list:         { padding: spacing.screenH, gap: spacing[3] },
-  empty:        { alignItems: 'center', paddingTop: spacing[12], gap: spacing[2] },
-  emptyEmoji:   { fontSize: 52 },
-  emptyTitle:   { ...typography.h3, color: colors.gray[600] },
-  emptySub:     { ...typography.bodySm, color: colors.gray[400], textAlign: 'center' },
-
-  card:         { backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[4], flexDirection: 'row', alignItems: 'center', gap: spacing[4], ...surfaces.card },
-  cardInfo:     { flex: 1, gap: 4 },
-  carModel:     { ...typography.body, color: colors.gray[900], fontWeight: '600' },
-  carMeta:      { ...typography.bodySm, color: colors.gray[500] },
-  deleteBtn:    { padding: spacing[2] },
-
-  overlay:      { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
-  modal:        { backgroundColor: colors.white, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing[5], gap: spacing[4] },
-  modalTitle:   { ...typography.h2, color: colors.gray[900], textAlign: 'center' },
-  field:        { gap: spacing[1] },
-  fieldLabel:   { ...typography.label, color: colors.gray[500], marginBottom: spacing[1] },
-  input:        { borderWidth: 1, borderColor: colors.gray[200], borderRadius: radius.sm, paddingHorizontal: spacing[3], paddingVertical: 10, ...typography.body, color: colors.gray[900] },
-  row:          { flexDirection: 'row', gap: spacing[2], flexWrap: 'wrap' },
-  placeBtn:     { width: 44, height: 44, borderRadius: radius.sm, backgroundColor: colors.gray[100], justifyContent: 'center', alignItems: 'center' },
-  placeBtnOn:   { backgroundColor: colors.primary[600] },
-  placeBtnTxt:  { fontSize: 18, fontWeight: '700', color: colors.gray[600] },
-  placeBtnTxtOn:{ color: colors.white },
-  btns:         { flexDirection: 'row', gap: spacing[2], marginTop: spacing[2] },
+  pantalla: { flex: 1, backgroundColor: colors.gray[50] },
+  llista:   { padding: spacing.screenH, gap: spacing[3] },
+  cotxe:    { flexDirection: 'row', alignItems: 'center', gap: spacing[4], backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing[4], ...surfaces.card },
+  model:    { ...typography.bodyLg, fontWeight: '600', color: colors.gray[900] },
+  sub:      { ...typography.body, color: colors.gray[500] },
+  etiqueta: { ...typography.label, color: colors.gray[700] },
+  fila:     { flexDirection: 'row', gap: spacing[2] },
+  num:      { flex: 1, height: 48, borderRadius: radius.md, backgroundColor: colors.gray[100], alignItems: 'center', justifyContent: 'center' },
+  numTriat: { backgroundColor: colors.primary[600] },
+  numText:  { ...typography.h3, color: colors.gray[700] },
 })

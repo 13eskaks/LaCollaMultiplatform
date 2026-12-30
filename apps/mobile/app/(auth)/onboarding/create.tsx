@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { View, ScrollView, StyleSheet, Switch, Share, Alert } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
 import { useRouter } from 'expo-router'
+import { useTranslation } from 'react-i18next'
 import { triaFoto } from '@/lib/fotos'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
+import { enllacColla } from '@/lib/enllac'
 import { uuid } from '@/lib/uuid'
 import { pujaImatge } from '@/lib/upload'
 import { useCollaStore } from '@/stores/colla'
@@ -45,7 +47,8 @@ const si = StyleSheet.create({
 
 export default function CreateCollaScreen() {
   const router = useRouter()
-  const { loadColles } = useCollaStore()
+  const { t } = useTranslation()
+  const { loadColles, setCollaActiva } = useCollaStore()
   const [step, setStep] = useState(0)
   const [loading, setLoading] = useState(false)
 
@@ -88,6 +91,14 @@ export default function CreateCollaScreen() {
     try {
       const { data: { user } } = await getUsuari()
       if (!user) return
+
+      // Si ja és al màxim, no es crea una colla que es quedaria sense ningú
+      const [{ count }, { data: perfil }] = await Promise.all([
+        supabase.from('colla_membres').select('id', { count: 'exact', head: true }).eq('user_id', user.id).in('estat', ['actiu', 'pendent']),
+        supabase.from('profiles').select('max_colles').eq('id', user.id).maybeSingle(),
+      ])
+      const max = perfil?.max_colles ?? 2
+      if ((count ?? 0) >= max) { Alert.alert(t('selector.max', { count: max }), t('selector.max.sub')); return }
 
       // Generem l'ID al client per evitar problemes de RLS en el RETURNING
       const collaId = uuid()
@@ -140,13 +151,13 @@ export default function CreateCollaScreen() {
       setCollaId(collaId)
       setStep(3)
     } catch (e: any) {
-      setErrors({ general: e.message })
+      Alert.alert(t('common.error'), e.message)
     } finally {
       setLoading(false)
     }
   }
 
-  const inviteLink = collaId ? `https://lacolla.app/colla/${collaId}` : ''
+  const inviteLink = collaId ? enllacColla(collaId) : ''
 
   const steps = [
     // PAS 1
@@ -157,7 +168,6 @@ export default function CreateCollaScreen() {
         <CityInput label="Localitat *" value={localitat} onChangeText={setLocalitat} placeholder="Ex: València, Gràcia..." error={errors.localitat} />
         <YearPicker label="Any de fundació" value={anyFundacio} onChange={setAnyFundacio} />
         <Input label="Descripció (opcional)" value={descripcio} onChangeText={setDescripcio} placeholder="Breu descripció de la colla..." multiline style={{ height: 80 }} />
-        {errors.general && <Text style={styles.errorText}>{errors.general}</Text>}
       </View>
     </ScrollView>,
 
@@ -240,7 +250,7 @@ export default function CreateCollaScreen() {
   async function handleNext() {
     if (step === 0 && !validateStep1()) return
     if (step === 2) { handleCreate(); return }
-    if (step === 3) { await loadColles(); router.replace('/(tabs)/' as any); return }
+    if (step === 3) { await loadColles(); if (collaId) setCollaActiva(collaId); router.dismissTo('/(tabs)' as any); return }
     setStep(s => s + 1)
   }
 
@@ -249,8 +259,8 @@ export default function CreateCollaScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.header}>
-        {step > 0 && step < 3 && (
-          <Tap onPress={() => setStep(s => s - 1)}>
+        {step < 3 && (step > 0 || router.canGoBack()) && (
+          <Tap hitSlop={10} onPress={() => (step ? setStep(s => s - 1) : router.back())}>
             <IconText icon="arrow-left" style={styles.backText}>Enrere</IconText>
           </Tap>
         )}
@@ -283,7 +293,6 @@ const styles = StyleSheet.create({
   stepTitle:      { ...typography.display, color: colors.gray[900], marginBottom: spacing[2] },
   stepSubtitle:   { ...typography.body, color: colors.gray[500], marginBottom: spacing[6] },
   stepForm:       { gap: spacing[4] },
-  errorText:      { color: colors.danger[500], fontSize: 13 },
   imgLabel:       { ...typography.label, color: colors.gray[700], marginBottom: spacing[2] },
   imgPicker:      { height: 120, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.gray[300], borderStyle: 'dashed', justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
   portadaPicker:  { height: 160 },

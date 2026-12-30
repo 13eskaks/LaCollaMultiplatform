@@ -1,6 +1,7 @@
 import { View, ScrollView, StyleSheet, Alert } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { useNovaColla } from '@/lib/novaColla'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { useCollaStore } from '@/stores/colla'
 import { colors, typography, spacing, radius } from '@/theme'
@@ -15,6 +16,7 @@ import { ScreenHeader } from '@/components/ui/ScreenHeader'
 
 export default function CollesScreen() {
   const router = useRouter()
+  const nova = useNovaColla()
   const { colles, collaActiva, setCollaActiva, loadColles } = useCollaStore()
 
   async function handleAbandonar(collaId: string, collaNom: string) {
@@ -85,12 +87,12 @@ export default function CollesScreen() {
           )
         })}
 
+        <Button label="Crear una colla" icon="plus" size="lg" onPress={nova} style={{ marginTop: spacing[2] }} />
         <Button
-          label="+ Unir-me a una altra colla"
+          label="Unir-me a una altra colla"
           variant="secondary"
           size="lg"
           onPress={() => router.push('/(auth)/onboarding/join' as any)}
-          style={{ marginTop: spacing[2] }}
         />
 
         <View style={styles.infoBox}>
