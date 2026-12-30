@@ -1,7 +1,8 @@
 import { View, StyleSheet, Alert } from 'react-native'
 import { useState } from 'react'
 import { useTorna } from '@/lib/enrere'
-import { useRouter } from 'expo-router'
+import { useTranslation } from 'react-i18next'
+import { useLocalSearchParams } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { supabase } from '@/lib/supabase'
 import { colors, typography, spacing, radius, surfaces } from '@/theme'
@@ -11,7 +12,8 @@ import { Button } from '@/components/ui/Button'
 import { Text } from '@/components/ui/Text'
 
 export default function PasswordScreen() {
-  const router = useRouter()
+  const { t } = useTranslation()
+  const { nova } = useLocalSearchParams<{ nova?: string }>()
   const torna = useTorna()
   const [current, setCurrent] = useState('')
   const [newPass, setNewPass] = useState('')
@@ -33,7 +35,7 @@ export default function PasswordScreen() {
     setSaving(false)
 
     if (error) {
-      Alert.alert('Error', error.message)
+      Alert.alert(t('common.error'), error.code === 'same_password' ? t('contrasenya.igual') : error.message)
     } else {
       Alert.alert('Canvi realitzat', 'La contrasenya s\'ha actualitzat correctament', [
         { text: 'D\'acord', onPress: () => torna() },
@@ -45,12 +47,12 @@ export default function PasswordScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <ScreenHeader title="Canviar contrasenya" />
+      <ScreenHeader title={t(nova ? 'contrasenya.nova' : 'contrasenya.canvia')} />
 
       <View style={styles.content}>
         <View style={styles.card}>
           <Text style={styles.hint}>
-            Introdueix la teua nova contrasenya. Ha de tenir almenys 8 caràcters.
+            {t('contrasenya.sub')}
           </Text>
 
           <View style={styles.fields}>

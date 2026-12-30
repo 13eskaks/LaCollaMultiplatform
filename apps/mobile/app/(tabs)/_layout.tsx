@@ -4,6 +4,7 @@ import { Tabs, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import { avisaCanvi, useVersio } from '@/lib/dades'
+import { uuid } from '@/lib/uuid'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/auth'
 import { useCollaStore } from '@/stores/colla'
@@ -31,14 +32,16 @@ function useXatsAlDia(collaId: string | undefined, userId: string | undefined) {
     carrega()
     const canvis = useVersio.subscribe(() => { carrega(); useCollaStore.getState().loadColles() })
     let espera: ReturnType<typeof setTimeout> | undefined
-    const canal = supabase.channel('xats-totals')
+    // Nom únic: amb el mateix nom, Supabase torna el canal que ja hi havia i peta en afegir-li res
+    const nom = uuid()
+    const canal = supabase.channel(`xats-totals-${nom}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'xat_missatges' }, () => {
         clearTimeout(espera)
         espera = setTimeout(carrega, 600) // una ràfega de missatges = una sola petició
       })
       .subscribe()
     // El que canvien els altres. La base de dades només envia el que cadascú pot veure.
-    const altres = TAULES.reduce((c, table) => c.on('postgres_changes', { event: '*', schema: 'public', table }, avisaCanvi), supabase.channel('canvis')).subscribe()
+    const altres = TAULES.reduce((c, table) => c.on('postgres_changes', { event: '*', schema: 'public', table }, avisaCanvi), supabase.channel(`canvis-${nom}`)).subscribe()
     const app = AppState.addEventListener('change', estat => { if (estat === 'active') carrega() })
     return () => { clearTimeout(espera); canvis(); supabase.removeChannel(altres); supabase.removeChannel(canal); app.remove() }
   }, [collaId, userId])

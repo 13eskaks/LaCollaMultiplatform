@@ -1,4 +1,6 @@
+import { obriEnllacCorreu, pendentDelCorreu } from '@/lib/enllacCorreu'
 import { useEffect, useState } from 'react'
+import { Alert } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { Stack, useRouter, useSegments } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
@@ -44,7 +46,7 @@ export default function RootLayout() {
   useNotificationNavigation(router)
 
   useEffect(() => {
-    Promise.allSettled([loadStoredLanguage(), useDataCache.getState().hydrate()]).then(() => setPreparat(true))
+    Promise.allSettled([loadStoredLanguage(), useDataCache.getState().hydrate(), obriEnllacCorreu()]).then(() => setPreparat(true))
     // Ací dins no es pot cridar a supabase: onAuthStateChange té el pany de la sessió
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nova) => setSession(nova))
     return () => subscription.unsubscribe()
@@ -72,6 +74,17 @@ export default function RootLayout() {
     if (!session && (!enAuth || enAlta) && !publica) router.replace('/(auth)/welcome')
     else if (session && enAuth && !enAlta && !enIdioma) router.replace('/(tabs)' as any)
   }, [session, llest, segments])
+
+  // Ha entrat per un enllaç del correu
+  useEffect(() => {
+    if (!llest) return
+    const que = pendentDelCorreu()
+    if (que === 'contrasenya') router.push('/perfil/password?nova=1' as any)
+    if (que === 'caducat') {
+      if (!session) router.push('/(auth)/login')
+      Alert.alert(i18n.t('correu.caducat'), i18n.t('correu.caducat.sub'))
+    }
+  }, [llest])
 
   if (!llest) return null
 

@@ -1,3 +1,4 @@
+import { uuid } from '@/lib/uuid'
 import { useEffect, useState } from 'react'
 import { View, StyleSheet, ActivityIndicator } from 'react-native'
 import { useRouter, useLocalSearchParams } from 'expo-router'
@@ -26,7 +27,7 @@ export default function PendingScreen() {
   useEffect(() => {
     if (!colla_id) return
     const channel = supabase
-      .channel('membership-status')
+      .channel(`membership-status-${uuid()}`)
       .on(
         'postgres_changes',
         {

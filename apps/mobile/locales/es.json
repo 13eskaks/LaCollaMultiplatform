@@ -787,5 +787,12 @@
   "torns.canvi.no": "Decir que no",
   "torns.canvi.tria": "Tu turno: {{dates}}\n¿Por cuál lo quieres cambiar?",
   "torns.canvi.esperant": "Has pedido cambiar tu turno ({{meu}}) por el de {{nom}} ({{seu}}). Cuando acepte, se cambiarán solos.",
-  "torns.canvi.retira": "Retirar la petición"
+  "torns.canvi.retira": "Retirar la petición",
+  "correu.caducat": "Este enlace ya no vale",
+  "correu.caducat.sub": "Ha caducado o ya se ha usado. Prueba a entrar, o pide otro correo.",
+  "correu.jaConfirmat": "Ya lo he confirmado: entrar",
+  "contrasenya.nova": "Contraseña nueva",
+  "contrasenya.canvia": "Cambiar contraseña",
+  "contrasenya.sub": "Elige una contraseña nueva, de 8 caracteres o más.",
+  "contrasenya.igual": "Es la misma que ya tenías. Elige otra."
 }

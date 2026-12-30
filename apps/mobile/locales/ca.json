@@ -787,5 +787,12 @@
   "torns.canvi.no": "Dir que no",
   "torns.canvi.tria": "El teu torn: {{dates}}\nPer quin el vols canviar?",
   "torns.canvi.esperant": "Has demanat canviar el teu torn ({{meu}}) pel de {{nom}} ({{seu}}). Quan accepte, es canviaran sols.",
-  "torns.canvi.retira": "Retirar la petició"
+  "torns.canvi.retira": "Retirar la petició",
+  "correu.caducat": "Este enllaç ja no val",
+  "correu.caducat.sub": "Ha caducat o ja s'ha usat. Prova d'entrar, o demana un altre correu.",
+  "correu.jaConfirmat": "Ja l'he confirmat: entrar",
+  "contrasenya.nova": "Contrasenya nova",
+  "contrasenya.canvia": "Canviar contrasenya",
+  "contrasenya.sub": "Tria una contrasenya nova, de 8 caràcters o més.",
+  "contrasenya.igual": "És la mateixa que ja tenies. Tria'n una altra."
 }

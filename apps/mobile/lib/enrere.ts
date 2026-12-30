@@ -76,6 +76,7 @@ export function useTorna() {
       if (!web) return router.back()
       propi = true
       window.history.back()
-    } else router.replace(pare(cami) as any)
+    } else if (router.canDismiss()) router.dismissTo(pare(cami) as any)
+    else router.replace(pare(cami) as any)
   }
 }

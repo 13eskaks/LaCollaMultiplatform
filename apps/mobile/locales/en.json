@@ -787,5 +787,12 @@
   "torns.canvi.no": "Decline",
   "torns.canvi.tria": "Your turn: {{dates}}\nWhich one do you want instead?",
   "torns.canvi.esperant": "You asked to swap your turn ({{meu}}) with {{nom}} ({{seu}}). They will switch once accepted.",
-  "torns.canvi.retira": "Withdraw request"
+  "torns.canvi.retira": "Withdraw request",
+  "correu.caducat": "This link no longer works",
+  "correu.caducat.sub": "It has expired or was already used. Try signing in, or request another email.",
+  "correu.jaConfirmat": "I've confirmed it: sign in",
+  "contrasenya.nova": "New password",
+  "contrasenya.canvia": "Change password",
+  "contrasenya.sub": "Choose a new password with at least 8 characters.",
+  "contrasenya.igual": "That is your current password. Choose another."
 }

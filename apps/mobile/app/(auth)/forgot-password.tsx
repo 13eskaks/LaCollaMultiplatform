@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { View, StyleSheet } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { ARREL } from '@/lib/enllac'
 import { supabase } from '@/lib/supabase'
 import { colors, typography, spacing } from '@/theme'
 import { Button } from '@/components/ui/Button'
@@ -23,7 +24,7 @@ export default function ForgotPasswordScreen() {
     setLoading(true)
     setError('')
     try {
-      const { error: e } = await supabase.auth.resetPasswordForEmail(email.trim())
+      const { error: e } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: ARREL })
       if (e) throw e
       setSent(true)
     } catch (e: any) {

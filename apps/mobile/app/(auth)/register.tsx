@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { View, ScrollView, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { ARREL } from '@/lib/enllac'
 import { supabase } from '@/lib/supabase'
 import { colors, typography, spacing, radius } from '@/theme'
 import { Button } from '@/components/ui/Button'
@@ -39,6 +40,7 @@ export default function RegisterScreen() {
         email: email.trim(),
         password,
         options: {
+          emailRedirectTo: ARREL,
           data: { nom: nom.trim(), cognoms: cognoms.trim() },
         },
       })

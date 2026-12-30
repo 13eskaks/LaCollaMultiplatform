@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { View, StyleSheet } from 'react-native'
 import { useRouter, useLocalSearchParams } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { useTranslation } from 'react-i18next'
+import { ARREL } from '@/lib/enllac'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { colors, typography, spacing } from '@/theme'
 import { Button } from '@/components/ui/Button'
@@ -11,6 +13,7 @@ import { Icon } from '@/components/ui/Icon'
 
 export default function VerifyEmailScreen() {
   const router = useRouter()
+  const { t } = useTranslation()
   const { email } = useLocalSearchParams<{ email: string }>()
   const [cooldown, setCooldown] = useState(0)
   const [resending, setResending] = useState(false)
@@ -30,7 +33,7 @@ export default function VerifyEmailScreen() {
   async function handleResend() {
     if (cooldown > 0 || !email) return
     setResending(true)
-    await supabase.auth.resend({ type: 'signup', email })
+    await supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: ARREL } })
     setResending(false)
     setCooldown(60)
   }
@@ -60,6 +63,8 @@ export default function VerifyEmailScreen() {
           onPress={handleResend}
           style={styles.btn}
         />
+
+        <Button label={t('correu.jaConfirmat')} onPress={() => router.replace('/(auth)/login')} style={{ width: '100%' }} />
 
         <Tap onPress={() => router.replace('/(auth)/register')}>
           <Text style={styles.changeEmail}>Canviar correu electrònic</Text>
