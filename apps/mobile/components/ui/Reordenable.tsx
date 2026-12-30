@@ -22,24 +22,25 @@ const NANSA = NATIU ? {} : { touchAction: 'none', cursor: 'grab' }
 
 /** Llista vertical que s'ordena arrossegant. Els elements poden tindre altures diferents. */
 export function Reordenable<T>({ items, clau, onReordena, renderItem, onToca, gap = 0, scroll }: Props<T>) {
-  const caixes = useRef(new Map<string, { y: number; h: number }>())
+  const caixes = useRef(new Map<string, number>())
   const [mou, setMou] = useState<{ de: number; a: number } | null>(null)
   return (
     <View style={{ gap }}>
       {items.map((x, i) => {
         const k = clau(x)
-        const alt = mou ? (caixes.current.get(clau(items[mou.de]))?.h ?? 0) + gap : 0
+        const alt = mou ? (caixes.current.get(clau(items[mou.de])) ?? 0) + gap : 0
         const des = !mou || i === mou.de ? 0 : i > mou.de && i <= mou.a ? -alt : i < mou.de && i >= mou.a ? alt : 0
         return (
           <Fila key={k} i={i} des={des} lliure={!mou} movent={mou?.de === i} scroll={scroll}
-            onCaixa={(y, h) => { if (!mou) caixes.current.set(k, { y, h }) }}
+            onAlt={h => caixes.current.set(k, h)}
             onMou={d => {
-              const jo = caixes.current.get(k)
-              if (!jo) return
+              // La posició ix de sumar altures: a la web, onLayout no avisa si una fila només canvia de lloc
+              let y = 0
+              const llocs = items.map(o => { const h = caixes.current.get(clau(o)) ?? 0, c = { y, h }; y += h + gap; return c })
+              const jo = llocs[i]
               let a = i
-              items.forEach((o, j) => {
-                const c = caixes.current.get(clau(o))
-                if (!c || j === i) return
+              llocs.forEach((c, j) => {
+                if (j === i) return
                 const mig = c.y + c.h / 2
                 if (j > i && jo.y + jo.h + d > mig) a = Math.max(a, j)
                 if (j < i && jo.y + d < mig) a = Math.min(a, j)
@@ -63,9 +64,9 @@ export function Reordenable<T>({ items, clau, onReordena, renderItem, onToca, ga
   )
 }
 
-function Fila({ des, lliure, movent, scroll, onCaixa, onMou, onAcaba, children }: {
+function Fila({ des, lliure, movent, scroll, onAlt, onMou, onAcaba, children }: {
   i: number; des: number; lliure: boolean; movent: boolean; scroll?: Desplaçament
-  onCaixa: (y: number, h: number) => void; onMou: (d: number) => void; onAcaba: (toc: boolean) => void
+  onAlt: (h: number) => void; onMou: (d: number) => void; onAcaba: (toc: boolean) => void
   children: (nansa: GestureResponderHandlers & { style: object }, movent: boolean) => ReactNode
 }) {
   const y = useRef(new Animated.Value(0)).current
@@ -110,7 +111,7 @@ function Fila({ des, lliure, movent, scroll, onCaixa, onMou, onAcaba, children }
   }, [])
 
   return (
-    <Animated.View onLayout={e => onCaixa(e.nativeEvent.layout.y, e.nativeEvent.layout.height)} style={{ transform: [{ translateY: y }], zIndex: movent ? 10 : 0, elevation: movent ? 8 : 0 }}>
+    <Animated.View onLayout={e => onAlt(e.nativeEvent.layout.height)} style={{ transform: [{ translateY: y }], zIndex: movent ? 10 : 0, elevation: movent ? 8 : 0 }}>
       {children({ ...pan.panHandlers, style: NANSA }, movent)}
     </Animated.View>
   )

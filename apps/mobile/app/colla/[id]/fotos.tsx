@@ -1,4 +1,4 @@
-import { View, ScrollView, StyleSheet, ActivityIndicator, Alert, FlatList, Dimensions, KeyboardAvoidingView, Platform } from 'react-native'
+import { View, ScrollView, StyleSheet, ActivityIndicator, Alert, FlatList, Dimensions } from 'react-native'
 import { useTancaAmbEnrere } from '@/lib/enrere'
 import { useAlEntrar } from '@/lib/dades'
 import { pujaImatge } from '@/lib/upload'
@@ -12,7 +12,12 @@ import { useCollaStore } from '@/stores/colla'
 import { colors, typography, spacing, radius, shadows } from '@/theme'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { Text, TextInput } from '@/components/ui/Text'
+import { Emoji } from '@/components/ui/Emoji'
+import { Button } from '@/components/ui/Button'
+import { Full } from '@/components/ui/Full'
+import { Input } from '@/components/ui/Input'
+import { TriaEmoji } from '@/components/ui/TriaEmoji'
+import { Text } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
 import { Image } from '@/components/ui/Image'
 import { Icon } from '@/components/ui/Icon'
@@ -209,7 +214,7 @@ export default function FotosScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
         <ScreenHeader
-          title={`${selectedAlbum.emoji ?? '📸'} ${selectedAlbum.nom}`}
+          title={selectedAlbum.nom}
           onBack={closeAlbum}
           right={
             <Tap onPress={handleUpload} disabled={uploading} style={styles.headerBtn}>
@@ -324,7 +329,7 @@ export default function FotosScreen() {
                 <View style={[styles.albumCover, { backgroundColor: gradientForAlbum(album.nom) }]} />
               )}
               <View style={styles.albumOverlay}>
-                <Text style={styles.albumEmoji}>{album.emoji ?? '📸'}</Text>
+                <Emoji e={album.emoji ?? '📸'} size={34} />
                 <View>
                   <Text style={styles.albumNom} numberOfLines={1}>{album.nom}</Text>
                   <Text style={styles.albumCount}>{album.foto_count} {album.foto_count === 1 ? 'foto' : 'fotos'}</Text>
@@ -337,50 +342,11 @@ export default function FotosScreen() {
       )}
 
       {/* New album modal */}
-      <Modal visible={showNewAlbum} transparent animationType="slide" onRequestClose={() => setShowNewAlbum(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalBackdrop}>
-          <Tap style={StyleSheet.absoluteFill} onPress={() => setShowNewAlbum(false)} />
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Nou àlbum</Text>
-
-            <Text style={styles.modalLabel}>Nom</Text>
-            <TextInput
-              style={styles.modalInput}
-              placeholder="Ex: Festa major 2026"
-              placeholderTextColor={colors.gray[400]}
-              value={newAlbumNom}
-              onChangeText={setNewAlbumNom}
-              autoFocus
-              maxLength={60}
-            />
-
-            <Text style={styles.modalLabel}>Emoji</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.emojiRow}>
-              {EMOJIS.map(e => (
-                <Tap
-                  key={e}
-                  style={[styles.emojiBtn, newAlbumEmoji === e && styles.emojiBtnActive]}
-                  onPress={() => setNewAlbumEmoji(e)}
-                >
-                  <Text style={styles.emojiText}>{e}</Text>
-                </Tap>
-              ))}
-            </ScrollView>
-
-            <Tap
-              style={[styles.modalCreateBtn, (!newAlbumNom.trim() || savingAlbum) && styles.modalCreateBtnDisabled]}
-              onPress={handleCreateAlbum}
-              disabled={!newAlbumNom.trim() || savingAlbum}
-            >
-              {savingAlbum
-                ? <ActivityIndicator color={colors.white} />
-                : <Text style={styles.modalCreateBtnText}>Crear àlbum</Text>
-              }
-            </Tap>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+      <Full visible={showNewAlbum} onClose={() => setShowNewAlbum(false)} title="Nou àlbum"
+        peu={<Button size="lg" label="Crear àlbum" loading={savingAlbum} disabled={!newAlbumNom.trim()} onPress={handleCreateAlbum} />}>
+        <Input label="Nom" value={newAlbumNom} onChangeText={setNewAlbumNom} placeholder="Ex: Festa major 2026" maxLength={60} autoFocus />
+        <TriaEmoji valor={newAlbumEmoji} rapids={EMOJIS} onChange={setNewAlbumEmoji} />
+      </Full>
     </SafeAreaView>
   )
 }
@@ -401,7 +367,6 @@ const styles = StyleSheet.create({
   albumCard:   { width: ALBUM_W, height: ALBUM_H, borderRadius: radius.lg, overflow: 'hidden', ...shadows.md },
   albumCover:  { ...StyleSheet.absoluteFillObject },
   albumOverlay:{ ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', padding: spacing[3], gap: spacing[1], backgroundColor: 'rgba(0,0,0,0.32)' },
-  albumEmoji:  { fontSize: 22 },
   albumNom:    { color: colors.white, fontWeight: '700', fontSize: 14, lineHeight: 18 },
   albumCount:  { color: 'rgba(255,255,255,0.75)', fontSize: 11, fontWeight: '500' },
 
@@ -411,19 +376,6 @@ const styles = StyleSheet.create({
   photoImg:    { width: '100%', height: '100%', backgroundColor: colors.gray[100] },
 
   // New album modal
-  modalBackdrop:   { flex: 1, justifyContent: 'flex-end' },
-  modalSheet:      { backgroundColor: colors.white, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing[5], paddingBottom: spacing[10], ...shadows.lg },
-  modalHandle:     { width: 40, height: 4, borderRadius: radius.full, backgroundColor: colors.gray[300], alignSelf: 'center', marginBottom: spacing[4] },
-  modalTitle:      { ...typography.h2, color: colors.gray[900], marginBottom: spacing[4] },
-  modalLabel:      { ...typography.label, color: colors.gray[600], marginBottom: spacing[2] },
-  modalInput:      { borderWidth: 1.5, borderColor: colors.gray[200], borderRadius: radius.md, paddingHorizontal: spacing[4], paddingVertical: spacing[3], ...typography.body, color: colors.gray[900], marginBottom: spacing[4], backgroundColor: colors.gray[50] },
-  emojiRow:        { marginBottom: spacing[5] },
-  emojiBtn:        { width: 44, height: 44, borderRadius: radius.md, justifyContent: 'center', alignItems: 'center', marginRight: spacing[2], backgroundColor: colors.gray[100] },
-  emojiBtnActive:  { backgroundColor: colors.primary[100], borderWidth: 2, borderColor: colors.primary[500] },
-  emojiText:       { fontSize: 22 },
-  modalCreateBtn:      { backgroundColor: colors.primary[600], borderRadius: radius.md, paddingVertical: spacing[4], alignItems: 'center', marginTop: spacing[2] },
-  modalCreateBtnDisabled: { opacity: 0.4 },
-  modalCreateBtnText:  { ...typography.body, color: colors.white, fontWeight: '700' },
 
   // Fullscreen viewer
   viewerBackdrop:  { flex: 1, backgroundColor: '#000', justifyContent: 'center' },

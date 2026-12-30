@@ -305,6 +305,7 @@ export default function EventScreen() {
             userId={userId}
             collaId={event?.colla_id}
             refreshKey={carpoolingKey}
+            desti={{ lat: event?.lloc_lat ?? null, lng: event?.lloc_lng ?? null }}
             onJoinedCar={() => {
               setMyRsvp('apuntat')
               setRsvps(r => [...r.filter(x => x.user_id !== userId), {
