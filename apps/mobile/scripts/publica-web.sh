@@ -4,8 +4,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a; source .env.development; set +a
-export WEB_BASE_URL="${WEB_BASE_URL:-/LaCollaMultiplatform}"
-DOCS=../../docs
+# DOMINI=lacolla.app publica a l'arrel del domini propi. El DNS ha d'apuntar abans a GitHub Pages:
+# amb el fitxer CNAME, l'adreça github.io redirigix al domini de seguida.
+DOMINI="${DOMINI:-}"
+if [ -n "$DOMINI" ]; then export WEB_BASE_URL=""; else export WEB_BASE_URL="/LaCollaMultiplatform"; fi
+DOCS="${DOCS:-../../docs}"
 npx expo export --platform web --clear --output-dir dist-web
 sed -i "s#%BASE%#$WEB_BASE_URL#g" dist-web/index.html
 rm -rf "$DOCS"
@@ -13,3 +16,4 @@ mv dist-web "$DOCS"
 # Qualsevol adreça interna obri l'app, i Jekyll no ha d'amagar la carpeta _expo
 cp "$DOCS/index.html" "$DOCS/404.html"
 touch "$DOCS/.nojekyll"
+if [ -n "$DOMINI" ]; then echo "$DOMINI" > "$DOCS/CNAME"; fi
