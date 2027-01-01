@@ -10,8 +10,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="LaColla" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <link rel="manifest" href="/LaCollaMultiplatform/manifest.json" />
-    <link rel="apple-touch-icon" href="/LaCollaMultiplatform/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <style id="expo-reset">
       html, body { height: 100%; }
       body { overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; background: #fff; }
@@ -30,12 +30,12 @@
       if (/[#&](access_token|error_code)=/.test(location.hash)) { window.__correu = location.hash.slice(1); history.replaceState(null, '', location.pathname + location.search) }
       // Chrome avisa que es pot instal·lar abans que l'app haja carregat
       window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__instala = e; window.dispatchEvent(new Event('instalable')) })
-      if ('serviceWorker' in navigator && location.protocol === 'https:') window.addEventListener('load', function () { navigator.serviceWorker.register('/LaCollaMultiplatform/sw.js') })
+      if ('serviceWorker' in navigator && location.protocol === 'https:') window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js') })
     </script>
-  <link rel="icon" href="/LaCollaMultiplatform/favicon.ico" /></head>
+  <link rel="icon" href="/favicon.ico" /></head>
   <body>
     <noscript>Activa JavaScript per a obrir LaColla.</noscript>
     <div id="root"></div>
-  <script src="/LaCollaMultiplatform/_expo/static/js/web/entry-e5f99f961075286274ed27bbad277ca6.js" defer></script>
+  <script src="/_expo/static/js/web/entry-18324105864a3f3de52cbc40eb7c44fd.js" defer></script>
 </body>
 </html>

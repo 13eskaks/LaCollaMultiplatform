@@ -30,7 +30,7 @@ L'estètica es definix en `apps/mobile/theme/` i, per a les webs, en `packages/s
 ## Versió web pública de l'app
 
 `cd apps/mobile && npm run publica-web` genera la carpeta `docs/`, que GitHub Pages servix a
-<https://13eskaks.github.io/LaCollaMultiplatform/>. Després, commit i push.
+<https://lacolla.app/>. Després, commit i push.
 
 ---
 

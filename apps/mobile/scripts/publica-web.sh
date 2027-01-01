@@ -4,9 +4,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a; source .env.development; set +a
-# DOMINI=lacolla.app publica a l'arrel del domini propi. El DNS ha d'apuntar abans a GitHub Pages:
+# Es publica a l'arrel del domini propi (DOMINI= buit torna a github.io). El DNS ha d'apuntar abans a GitHub Pages:
 # amb el fitxer CNAME, l'adreça github.io redirigix al domini de seguida.
-DOMINI="${DOMINI:-}"
+DOMINI="${DOMINI-lacolla.app}"
 if [ -n "$DOMINI" ]; then export WEB_BASE_URL=""; else export WEB_BASE_URL="/LaCollaMultiplatform"; fi
 DOCS="${DOCS:-../../docs}"
 npx expo export --platform web --clear --output-dir dist-web

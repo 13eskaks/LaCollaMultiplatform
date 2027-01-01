@@ -10,7 +10,7 @@ import { Tap } from './Tap'
 import { Text, TextInput } from './Text'
 
 // Dibuixos d'OpenMoji (CC BY-SA 4.0) amb vora blanca de pegatina. Els fitxers viuen amb la web: `public/pegatines`.
-const BASE = Platform.OS === 'web' ? `${process.env.EXPO_BASE_URL ?? ''}/pegatines/` : 'https://13eskaks.github.io/LaCollaMultiplatform/pegatines/'
+const BASE = Platform.OS === 'web' ? `${process.env.EXPO_BASE_URL ?? ''}/pegatines/` : 'https://lacolla.app/pegatines/'
 const FULL_COLUMNES = 12
 const codiDe = (e: string) => [...e].filter(c => c !== '\uFE0F').map(c => c.codePointAt(0)!.toString(16).padStart(4, '0')).join('-')
 
