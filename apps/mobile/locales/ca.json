@@ -828,5 +828,7 @@
   "explora.hola": "Hola, {{nom}}",
   "explora.hola.sub": "Busca la teua colla o crea'n una.",
   "explora.ix": "Tancar sessió",
-  "instala.entesos": "Entesos"
+  "instala.entesos": "Entesos",
+  "passos.desplega": "Mostra els {{count}} passos fets",
+  "passos.plega": "Amaga els passos fets"
 }

@@ -39,7 +39,13 @@ function useEstat(collaId: string) {
   const estat = useDataCache(s => s._d[`passos_${collaId}`]?.v) as Estat | undefined
   const carrega = useCallback(async () => {
     const { data } = await supabase.rpc('primers_passos', { p_colla: collaId })
-    if (data) useDataCache.getState().put(`passos_${collaId}`, data)
+    if (!data) return
+    const { get, put } = useDataCache.getState()
+    // El servidor no diu quan s'ha fet cada pas: l'últim és el que acaba de canviar
+    const abans = get<Estat>(`passos_${collaId}`)
+    const nou = abans && Object.keys(data).find(k => k !== 'exemple' && data[k] && !abans[k])
+    if (nou) put(`ultim_pas_${collaId}`, nou)
+    put(`passos_${collaId}`, data)
   }, [collaId])
   useAlEntrar(carrega, [carrega])
   return { estat, carrega }
@@ -71,11 +77,15 @@ export function PrimersPassos({ collaId, comissio }: { collaId: string; comissio
   const { estat } = useEstat(collaId)
   const clau = `guia_${collaId}`
   const amagada = useDataCache(s => s._d[clau]?.v) as boolean | undefined
+  const ultim = useDataCache(s => s._d[`ultim_pas_${collaId}`]?.v) as string | undefined
+  const [desplegat, setDesplegat] = useState(false)
   if (!estat) return null
 
   const passos = passosDe(collaId, comissio)
   const obligats = passos.filter(p => !p.opcional)
   const fets = obligats.filter(p => estat[p.clau]).length
+  const acabats = passos.filter(p => estat[p.clau])
+  const darrer = acabats.find(p => p.clau === ultim) ?? acabats[acabats.length - 1]
   const seguent = passos.find(p => !estat[p.clau] && !p.opcional)
 
   if (amagada || !seguent) {
@@ -97,15 +107,24 @@ export function PrimersPassos({ collaId, comissio }: { collaId: string; comissio
       <View style={styles.fites}>
         {obligats.map((p, i) => <View key={p.clau} style={[styles.fita, i < fets && styles.fitaFeta]} />)}
       </View>
-      {fets > 0 && (
-        <View style={styles.fetes}>
-          {passos.filter(p => estat[p.clau]).map(p => (
-            <View key={p.clau} style={styles.feta}>
-              <Icon name="check-circle" size={20} color={colors.success[500]} />
-              <Text style={styles.fetaText}>{t(`passos.${p.clau}`)}</Text>
+      {darrer && (
+        <Tap style={styles.fetes} disabled={acabats.length < 2} onPress={() => setDesplegat(d => !d)} accessibilityRole="button" accessibilityState={{ expanded: desplegat }}
+          accessibilityLabel={t(desplegat ? 'passos.plega' : 'passos.desplega', { count: acabats.length })}>
+          <View style={{ flex: 1 }}>
+            {(desplegat ? acabats : [darrer]).map(p => (
+              <View key={p.clau} style={styles.feta}>
+                <Icon name="check-circle" size={22} color={colors.success[500]} />
+                <Text style={styles.fetaText} numberOfLines={1}>{t(`passos.${p.clau}`)}</Text>
+              </View>
+            ))}
+          </View>
+          {acabats.length > 1 && (
+            <View style={styles.desplega}>
+              {!desplegat && <Text style={styles.sub}>+{acabats.length - 1}</Text>}
+              <Icon name={desplegat ? 'caret-up' : 'caret-down'} size={16} color={colors.gray[500]} />
             </View>
-          ))}
-        </View>
+          )}
+        </Tap>
       )}
       <Text style={styles.ara}>{t('passos.ara')}</Text>
       {passos.filter(p => !estat[p.clau]).sort((a, b) => Number(!!a.opcional) - Number(!!b.opcional)).map(p => {
@@ -140,10 +159,11 @@ const styles = StyleSheet.create({
   fites:    { flexDirection: 'row', gap: 4, paddingHorizontal: spacing[4], paddingTop: spacing[3], paddingBottom: spacing[2] },
   fita:     { flex: 1, height: 8, borderRadius: 2, backgroundColor: colors.gray[200] },
   fitaFeta: { backgroundColor: colors.gold[500] },
-  fetes:    { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing[4], rowGap: spacing[1], paddingHorizontal: spacing[4], paddingTop: spacing[1] },
-  feta:     { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  fetaText: { ...typography.bodySm, color: colors.gray[500], textDecorationLine: 'line-through' },
-  ara:      { ...typography.label, color: colors.primary[600], paddingHorizontal: spacing[4], paddingTop: spacing[4], paddingBottom: spacing[2] },
+  fetes:    { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3], paddingHorizontal: spacing[4] },
+  feta:     { flexDirection: 'row', alignItems: 'center', gap: spacing[3], minHeight: 40 },
+  fetaText: { ...typography.body, color: colors.gray[500], flex: 1 },
+  desplega: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], height: 40 },
+  ara:      { ...typography.label, color: colors.primary[600], paddingHorizontal: spacing[4], paddingTop: spacing[3], paddingBottom: spacing[2] },
   pas:      { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: spacing[4], minHeight: 48, paddingVertical: spacing[2] },
   pasAra:   { backgroundColor: colors.primary[50], paddingVertical: spacing[3] },
   pasTitol: { ...typography.body, fontWeight: '500', color: colors.gray[900] },

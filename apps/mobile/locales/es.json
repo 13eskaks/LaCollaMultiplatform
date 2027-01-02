@@ -828,5 +828,7 @@
   "explora.hola": "Hola, {{nom}}",
   "explora.hola.sub": "Busca tu colla o crea una.",
   "explora.ix": "Cerrar sesión",
-  "instala.entesos": "Entendido"
+  "instala.entesos": "Entendido",
+  "passos.desplega": "Mostrar los {{count}} pasos hechos",
+  "passos.plega": "Ocultar los pasos hechos"
 }

@@ -828,5 +828,7 @@
   "explora.hola": "Hi, {{nom}}",
   "explora.hola.sub": "Find your colla or create one.",
   "explora.ix": "Sign out",
-  "instala.entesos": "Got it"
+  "instala.entesos": "Got it",
+  "passos.desplega": "Show the {{count}} completed steps",
+  "passos.plega": "Hide completed steps"
 }

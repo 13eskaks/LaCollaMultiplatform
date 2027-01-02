@@ -10,12 +10,13 @@ import { useDataCache } from '@/stores/dataCache'
 import { colors, radius, spacing, surfaces, typography } from '@/theme'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
+import { Emoji } from '@/components/ui/Emoji'
 import { Icon } from '@/components/ui/Icon'
 import { Image } from '@/components/ui/Image'
 import { Input } from '@/components/ui/Input'
 import { Mapa } from '@/components/ui/Mapa'
 import { Modal } from '@/components/ui/Modal'
-import { Enrajolat } from '@/components/ui/Rajola'
+import { Enrajolat, Rajola } from '@/components/ui/Rajola'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Tap } from '@/components/ui/Tap'
@@ -144,7 +145,7 @@ export function Explora({ colles: donades, cerca: cercaFora, onCrea, creaDalt }:
 
   const crea = (
     <Tap style={styles.crea} onPress={onCrea} accessibilityRole="button">
-      <Icon name="sparkle" size={30} color={colors.gold[300]} />
+      <Rajola llavor="Manises" size={56} dins={<Emoji e="🏰" size={30} />} />
       <View style={{ flex: 1 }}>
         <Text style={styles.creaTitol}>{t('explora.crea')}</Text>
         <Text style={styles.creaSub}>{t('explora.crea.sub')}</Text>
@@ -227,7 +228,7 @@ const styles = StyleSheet.create({
   nom:       { ...typography.h3, color: colors.gray[900], paddingHorizontal: spacing[3], marginTop: 4 },
   meta:      { ...typography.bodySm, color: colors.gray[500], paddingHorizontal: spacing[3] },
   res:       { ...typography.body, color: colors.gray[500], textAlign: 'center', paddingVertical: spacing[6] },
-  crea:      { flexDirection: 'row', alignItems: 'center', gap: spacing[3], backgroundColor: colors.primary[600], borderRadius: radius.md, padding: spacing[4], minHeight: 76 },
+  crea:      { flexDirection: 'row', alignItems: 'center', gap: spacing[3], backgroundColor: colors.primary[600], borderRadius: radius.md, padding: spacing[3], minHeight: 80 },
   creaTitol: { ...typography.h3, color: colors.white },
   creaSub:   { ...typography.bodySm, color: 'rgba(255,255,255,0.85)' },
   peu:       { flexGrow: 0, maxHeight: 240, borderTopWidth: 1, borderTopColor: colors.gray[200] },
