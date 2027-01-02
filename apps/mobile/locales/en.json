@@ -795,7 +795,6 @@
   "contrasenya.igual": "That is your current password. Choose another.",
   "instala.boto": "Install",
   "instala.com": "How to",
-  "instala.ja": "I already have it",
   "instala.aviso": "Install LaColla",
   "instala.tanca": "Not now",
   "instala.nota": "It will ask you to sign in again the first time. Only once.",
@@ -828,5 +827,6 @@
   "explora.sensePermis.sub": "Allow location for lacolla.app in your browser, or search by town name.",
   "explora.hola": "Hi, {{nom}}",
   "explora.hola.sub": "Find your colla or create one.",
-  "explora.ix": "Sign out"
+  "explora.ix": "Sign out",
+  "instala.entesos": "Got it"
 }

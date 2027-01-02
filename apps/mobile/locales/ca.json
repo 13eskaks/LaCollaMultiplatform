@@ -795,7 +795,6 @@
   "contrasenya.igual": "És la mateixa que ja tenies. Tria'n una altra.",
   "instala.boto": "Instal·la",
   "instala.com": "Com es fa",
-  "instala.ja": "Ja la tinc instal·lada",
   "instala.aviso": "Instal·la LaColla",
   "instala.tanca": "Ara no",
   "instala.nota": "Al principi et demanarà entrar una altra vegada. Només passa una volta.",
@@ -828,5 +827,6 @@
   "explora.sensePermis.sub": "Activa la ubicació per a lacolla.app al navegador, o busca pel nom del teu poble.",
   "explora.hola": "Hola, {{nom}}",
   "explora.hola.sub": "Busca la teua colla o crea'n una.",
-  "explora.ix": "Tancar sessió"
+  "explora.ix": "Tancar sessió",
+  "instala.entesos": "Entesos"
 }

@@ -1,7 +1,9 @@
+import { useEffect } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useSegments } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import { useInstala, type Mode } from '@/lib/instala'
+import { useAuthStore } from '@/stores/auth'
 import { colors, radius, spacing, typography } from '@/theme'
 import { Button, IconButton } from '@/components/ui/Button'
 import { Full } from '@/components/ui/Full'
@@ -20,10 +22,12 @@ const PASSOS: Record<Exclude<Mode, 'boto'>, [string, IconName][]> = {
 export function InstalaAvis() {
   const { t } = useTranslation()
   const [grup, pantalla] = useSegments() as string[]
-  const { mode, avis, passos, instala, obriPassos, tancaPassos, araNo, jaLaTinc } = useInstala()
+  const { mode, avis, passos, instala, obriPassos, tancaPassos, araNo, mirat, mira } = useInstala()
+  const usuari = useAuthStore(s => s.session?.user)
+  useEffect(() => { if (usuari) mira(usuari).catch(() => {}) }, [usuari?.id])
   if (!mode) return null
-  // Només a les portades: mai enmig d'un formulari o d'un xat
-  const portada = grup === '(tabs)' || (grup === '(auth)' && pantalla === 'welcome')
+  // Només a la benvinguda i a Inici: mai enmig d'un formulari o d'un xat
+  const portada = grup === '(tabs)' ? (!pantalla || pantalla === 'index') && mirat : grup === '(auth)' && pantalla === 'welcome'
   return (
     <>
       {avis && portada && (
@@ -39,7 +43,7 @@ export function InstalaAvis() {
       )}
       {mode !== 'boto' && (
         <Full visible={passos} onClose={tancaPassos} title={t('instala.aviso')}
-          peu={mode === 'fora' ? undefined : <Button variant="secondary" size="lg" label={t('instala.ja')} onPress={jaLaTinc} />}>
+          peu={<Button size="lg" label={t('instala.entesos')} onPress={tancaPassos} />}>
           <View style={{ gap: spacing[4] }}>
             {PASSOS[mode].map(([clau, icona], i) => (
               <View key={clau} style={styles.pas}>
