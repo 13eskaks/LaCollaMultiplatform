@@ -24,7 +24,7 @@ export default function PerfilScreen() {
   const { t, i18n } = useTranslation()
   const { profile, session, signOut } = useAuthStore()
   const { collaActiva, membershipActiva } = useCollaStore()
-  const { mode, instala } = useInstala()
+  const { mode, instala, obriPassos } = useInstala()
   const nomSencer = [profile?.nom, profile?.cognoms].filter(Boolean).join(' ')
 
   const escriu = (assumpte: string) =>
@@ -37,7 +37,7 @@ export default function PerfilScreen() {
 
   const seccions: { titol: string; files: { icon: IconName; text: string; sub?: string; ruta?: string; fes?: () => void }[] }[] = [
     { titol: t('perfil.section.account'), files: [
-      ...(mode ? [{ icon: 'device-mobile' as const, text: t('instala'), sub: t('instala.sub'), fes: () => mode === 'boto' ? instala() : Alert.alert(t('instala'), t(`instala.${mode}`)) }] : []),
+      ...(mode ? [{ icon: 'device-mobile' as const, text: t('instala'), sub: t('instala.sub'), fes: () => mode === 'boto' ? instala() : obriPassos() }] : []),
       { icon: 'pencil-simple', text: t('perfil.edit'), ruta: '/perfil/edit' },
       { icon: 'car-profile', text: t('perfil.garage'), ruta: '/perfil/garatge' },
       { icon: 'key', text: t('perfil.password'), ruta: '/perfil/password' },

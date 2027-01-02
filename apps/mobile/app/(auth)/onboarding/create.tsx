@@ -7,6 +7,7 @@ import { triaFoto } from '@/lib/fotos'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getUsuari, supabase } from '@/lib/supabase'
 import { enllacColla } from '@/lib/enllac'
+import type { Punt } from '@/lib/mapes'
 import { uuid } from '@/lib/uuid'
 import { pujaImatge } from '@/lib/upload'
 import { useCollaStore } from '@/stores/colla'
@@ -55,6 +56,7 @@ export default function CreateCollaScreen() {
   // Pas 1
   const [nom, setNom] = useState('')
   const [localitat, setLocalitat] = useState('')
+  const [punt, setPunt] = useState<Punt | null>(null)
   const [comarca, setComarca] = useState('')
   const [anyFundacio, setAnyFundacio] = useState('')
   const [descripcio, setDescripcio] = useState('')
@@ -113,6 +115,8 @@ export default function CreateCollaScreen() {
         slug,
         localitat: localitat.trim(),
         comarca: comarca || null,
+        latitud: punt?.lat ?? null,
+        longitud: punt?.lon ?? null,
         any_fundacio: anyFundacio ? parseInt(anyFundacio) : null,
         descripcio: descripcio.trim() || null,
         estat: 'activa',
@@ -165,7 +169,7 @@ export default function CreateCollaScreen() {
       <Text style={styles.stepTitle}>Informació bàsica</Text>
       <View style={styles.stepForm}>
         <Input label="Nom de la colla *" value={nom} onChangeText={setNom} placeholder="Ex: Colla Fallera de l'Eixample" error={errors.nom} />
-        <CityInput label="Localitat *" value={localitat} onChangeText={setLocalitat} placeholder="Ex: València, Gràcia..." error={errors.localitat} />
+        <CityInput label="Localitat *" value={localitat} onChangeText={setLocalitat} onPunt={setPunt} placeholder="Ex: València, Gràcia..." error={errors.localitat} />
         <YearPicker label="Any de fundació" value={anyFundacio} onChange={setAnyFundacio} />
         <Input label="Descripció (opcional)" value={descripcio} onChangeText={setDescripcio} placeholder="Breu descripció de la colla..." multiline style={{ height: 80 }} />
       </View>

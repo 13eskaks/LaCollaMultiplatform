@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react'
 import { View, StyleSheet, ActivityIndicator } from 'react-native'
-import { CAPS } from '@/lib/mapes'
+import { CAPS, type Punt } from '@/lib/mapes'
 import { colors, typography, spacing, radius, shadows } from '@/theme'
 import { Text, TextInput } from '@/components/ui/Text'
 import { Tap } from '@/components/ui/Tap'
@@ -8,6 +8,8 @@ import { Icon } from '@/components/ui/Icon'
 
 interface NominatimResult {
   place_id: number
+  lat: string
+  lon: string
   display_name: string
   address: {
     city?: string
@@ -23,17 +25,20 @@ interface Props {
   label?: string
   value: string
   onChangeText: (text: string) => void
+  /** Coordenades del lloc triat de la llista; null si s'escriu a mà */
+  onPunt?: (punt: Punt | null) => void
   placeholder?: string
   error?: string
 }
 
-export function CityInput({ label, value, onChangeText, placeholder, error }: Props) {
+export function CityInput({ label, value, onChangeText, onPunt, placeholder, error }: Props) {
   const [suggestions, setSuggestions] = useState<NominatimResult[]>([])
   const [searching, setSearching] = useState(false)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   function handleChange(text: string) {
     onChangeText(text)
+    onPunt?.(null)
     setSuggestions([])
     if (debounceRef.current) clearTimeout(debounceRef.current)
     if (text.length < 2) return
@@ -88,7 +93,7 @@ export function CityInput({ label, value, onChangeText, placeholder, error }: Pr
             <Tap
               key={item.place_id}
               style={[styles.row, idx < suggestions.length - 1 && styles.rowBorder]}
-              onPress={() => { onChangeText(cityName(item)); setSuggestions([]) }}
+              onPress={() => { onChangeText(cityName(item)); onPunt?.({ lat: +item.lat, lon: +item.lon }); setSuggestions([]) }}
             >
               <Icon name="house-line" size={14} color={colors.gray[600]} />
               <View style={{ flex: 1 }}>

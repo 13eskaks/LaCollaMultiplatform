@@ -7,10 +7,9 @@ import { useTranslation } from 'react-i18next'
 import { supabase } from '@/lib/supabase'
 import { useDataCache } from '@/stores/dataCache'
 import { colors, fonts, radius, spacing, surfaces, typography } from '@/theme'
-import { Avatar } from '@/components/ui/Avatar'
+import { CAMPS_COLLA, Explora, type CollaPublica } from '@/components/Explora'
 import { Button, IconButton } from '@/components/ui/Button'
 import { EventDateBox } from '@/components/ui/EventDateBox'
-import { Image } from '@/components/ui/Image'
 import { Input } from '@/components/ui/Input'
 import { Enrajolat } from '@/components/ui/Rajola'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -18,7 +17,7 @@ import { Tap } from '@/components/ui/Tap'
 import { TextTitol } from '@/components/ui/Emoji'
 import { Text } from '@/components/ui/Text'
 
-interface Public { events: any[]; colles: any[] }
+interface Public { events: any[]; colles: CollaPublica[] }
 
 const conte = (q: string, ...camps: (string | null | undefined)[]) => camps.some(c => c?.toLowerCase().includes(q))
 
@@ -34,7 +33,7 @@ export default function WelcomeScreen() {
     Promise.all([
       supabase.from('events').select('id, titol, data_inici, data_fi, lloc, colla:colles(nom, localitat)')
         .eq('visible_extern', true).gte('data_inici', new Date().toISOString()).order('data_inici').limit(12),
-      supabase.from('colla_config').select('colla:colles(id, nom, localitat, comarca, avatar_url, portada_url)').eq('perfil_public', true).limit(24),
+      supabase.from('colla_config').select(`colla:colles(${CAMPS_COLLA})`).eq('perfil_public', true).limit(300),
     ]).then(([events, colles]) => {
       if (!events.error && !colles.error) {
         useDataCache.getState().put('public', { events: events.data, colles: colles.data.map((r: any) => r.colla).filter(Boolean) })
@@ -45,7 +44,6 @@ export default function WelcomeScreen() {
 
   const q = cerca.trim().toLowerCase()
   const events = useMemo(() => (dades?.events ?? []).filter(e => conte(q, e.titol, e.lloc, e.colla?.nom, e.colla?.localitat)), [dades, q])
-  const colles = useMemo(() => (dades?.colles ?? []).filter(c => conte(q, c.nom, c.localitat, c.comarca)), [dades, q])
   const hiHaPublic = !!dades && (dades.events.length > 0 || dades.colles.length > 0)
 
   return (
@@ -91,22 +89,11 @@ export default function WelcomeScreen() {
             </ScrollView>
           </View>
         )}
-        {colles.length > 0 && (
+        {!!dades && (
           <View style={styles.seccio}>
-            <Text style={styles.seccioTitol}>{t('benvinguda.colles')}</Text>
-            <View style={styles.graella}>
-              {colles.map(c => (
-                <Tap key={c.id} style={styles.colla} onPress={() => router.push(`/colla/${c.id}/landing` as any)}>
-                  <View style={styles.collaFoto}>{c.portada_url ? <Image source={{ uri: c.portada_url }} style={StyleSheet.absoluteFill} /> : <Enrajolat llavor={c.nom} mida={42} />}</View>
-                  <Avatar name={c.nom} uri={c.avatar_url} size="md" border style={styles.collaAvatar} />
-                  <Text style={styles.collaNom} numberOfLines={1}>{c.nom}</Text>
-                  <Text style={[styles.meta, { paddingHorizontal: spacing[3] }]} numberOfLines={1}>{c.localitat ?? c.comarca ?? ''}</Text>
-                </Tap>
-              ))}
-            </View>
+            <Explora colles={dades.colles} cerca={cerca} onCrea={() => router.push('/(auth)/register' as any)} />
           </View>
         )}
-        {q !== '' && !events.length && !colles.length && <Text style={styles.res}>{t('benvinguda.res', { q: cerca.trim() })}</Text>}
       </ScrollView>
 
       <View style={[styles.peu, { paddingBottom: Math.max(insets.bottom, spacing[4]) }]}>
@@ -133,11 +120,5 @@ const styles = StyleSheet.create({
   event:       { width: 280, flexDirection: 'row', alignItems: 'center', gap: spacing[3], backgroundColor: colors.white, borderRadius: radius.md, padding: spacing[3], ...surfaces.card },
   eventTitol:  { ...typography.h3, color: colors.gray[900] },
   meta:        { ...typography.bodySm, color: colors.gray[500] },
-  graella:     { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing[3], paddingHorizontal: spacing.screenH },
-  colla:       { width: '48.3%', backgroundColor: colors.white, borderRadius: radius.md, overflow: 'hidden', paddingBottom: spacing[3], ...surfaces.card },
-  collaFoto:   { height: 84, backgroundColor: colors.primary[600] },
-  collaAvatar: { marginTop: -24, marginLeft: spacing[3] },
-  collaNom:    { ...typography.h3, color: colors.gray[900], paddingHorizontal: spacing[3], marginTop: 4 },
-  res:         { ...typography.body, color: colors.gray[500], textAlign: 'center', padding: spacing[8] },
   peu:         { flexDirection: 'row', gap: spacing[3], paddingHorizontal: spacing.screenH, paddingTop: spacing[3], backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: colors.gray[200] },
 })

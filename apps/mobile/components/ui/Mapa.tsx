@@ -14,7 +14,7 @@ export function Mapa({ html, onMissatge }: { html: string; onMissatge?: (dades: 
   }, [onMissatge])
 
   if (Platform.OS === 'web') {
-    return <iframe ref={marc} title="Mapa" sandbox="allow-scripts allow-popups" style={{ flex: 1, border: 0, width: '100%' }}
+    return <iframe ref={marc} title="Mapa" loading="lazy" sandbox="allow-scripts allow-popups" style={{ flex: 1, border: 0, width: '100%' }}
       srcDoc={html.replace('<head>', '<head><script>window.ReactNativeWebView={postMessage:d=>parent.postMessage(d,"*")}</script>')} />
   }
   return (

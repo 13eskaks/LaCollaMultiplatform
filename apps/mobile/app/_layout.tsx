@@ -17,6 +17,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useCollaStore } from '@/stores/colla'
 import { useDataCache } from '@/stores/dataCache'
 import '@/lib/enrere'
+import { InstalaAvis } from '@/components/InstalaAvis'
 import { Avisos } from '@/components/ui/Avisos'
 import { Retall } from '@/components/ui/Retall'
 import i18n, { loadStoredLanguage } from '@/lib/i18n'
@@ -91,6 +92,7 @@ export default function RootLayout() {
   return (
     <I18nextProvider i18n={i18n}>
       <StatusBar style="dark" />
+      <InstalaAvis />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.gray[50] } }}>
         {MODALS.map(name => <Stack.Screen key={name} name={name} options={{ presentation: 'modal' }} />)}
       </Stack>
